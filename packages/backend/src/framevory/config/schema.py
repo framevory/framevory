@@ -1,0 +1,158 @@
+from enum import StrEnum
+from typing import Annotated, Literal, Self
+
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+SCHEMA_VERSION = 1
+
+SecretRef = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
+Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,62}$")]
+BucketName = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")]
+CronExpression = Annotated[str, StringConstraints(pattern=r"^\S+( \S+){4}$")]
+
+
+class StrictModel(BaseModel):
+    """Immutable model that rejects unknown keys and validates defaults."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, validate_default=True)
+
+
+class Registration(StrEnum):
+    """Who can create an account."""
+
+    INVITATION = "invitation"
+    OPEN = "open"
+
+
+class InstanceConfig(StrictModel):
+    """General instance settings."""
+
+    name: str = Field(default="Framevory", min_length=1, max_length=100)
+    public_url: AnyHttpUrl
+    telemetry: bool = False
+    registration: Registration = Registration.INVITATION
+
+
+class DatabaseConfig(StrictModel):
+    """PostgreSQL connection settings for the application and migration roles."""
+
+    host: str = "postgres"
+    port: int = Field(default=5432, ge=1, le=65535)
+    name: str = "framevory"
+    user: str = "framevory_app"
+    password_ref: SecretRef = "db_app_password"
+    owner_user: str = "framevory_owner"
+    owner_password_ref: SecretRef = "db_owner_password"
+
+
+class RedisConfig(StrictModel):
+    """Redis broker settings."""
+
+    host: str = "redis"
+    port: int = Field(default=6379, ge=1, le=65535)
+    db: int = Field(default=0, ge=0, le=15)
+    password_ref: SecretRef | None = "redis_password"
+
+
+class S3StorageConfig(StrictModel):
+    """S3-compatible managed storage."""
+
+    type: Literal["s3"] = "s3"
+    endpoint: AnyHttpUrl = AnyHttpUrl("http://rustfs:9000")
+    public_endpoint: AnyHttpUrl | None = None
+    region: str = "us-east-1"
+    bucket: BucketName = "framevory-media"
+    path_style: bool = True
+    access_key_ref: SecretRef = "storage_access_key"
+    secret_key_ref: SecretRef = "storage_secret_key"
+
+
+class StorageConfig(StrictModel):
+    """Storage settings."""
+
+    managed: S3StorageConfig = Field(default_factory=S3StorageConfig)
+
+
+class AiMode(StrEnum):
+    """Where AI inference runs."""
+
+    EXTERNAL = "external"
+    HYBRID = "hybrid"
+    LOCAL = "local"
+
+
+class ProviderName(StrEnum):
+    """Supported AI provider adapters."""
+
+    OPENAI = "openai"
+    GEMINI = "gemini"
+    ANTHROPIC = "anthropic"
+    OLLAMA = "ollama"
+    VLLM = "vllm"
+
+
+class AiTaskConfig(StrictModel):
+    """Provider and model for one AI task."""
+
+    provider: ProviderName
+    model: str = Field(min_length=1, max_length=200)
+    base_url: AnyHttpUrl | None = None
+    secret_ref: SecretRef | None = None
+
+
+class EmbeddingTaskConfig(AiTaskConfig):
+    """Embedding task with its compatibility profile."""
+
+    profile: Slug
+
+
+class AiTasksConfig(StrictModel):
+    """Instance default provider per AI task."""
+
+    vision: AiTaskConfig | None = None
+    embedding: EmbeddingTaskConfig | None = None
+    assistant: AiTaskConfig | None = None
+    transcription: AiTaskConfig | None = None
+
+
+class AiConfig(StrictModel):
+    """AI gateway defaults."""
+
+    mode: AiMode = AiMode.EXTERNAL
+    tasks: AiTasksConfig = Field(default_factory=AiTasksConfig)
+    allow_org_overrides: bool = False
+
+
+class BackupConfig(StrictModel):
+    """Scheduled backup settings."""
+
+    enabled: bool = False
+    schedule: CronExpression = "0 3 * * *"
+    destination_ref: SecretRef | None = None
+    retention_days: int = Field(default=14, ge=1, le=3650)
+
+    @model_validator(mode="after")
+    def require_destination(self) -> Self:
+        """Require a destination when backups are enabled."""
+        if self.enabled and self.destination_ref is None:
+            raise ValueError("destination_ref is required when backups are enabled")
+        return self
+
+
+class SecurityConfig(StrictModel):
+    """Instance key material references."""
+
+    secret_key_ref: SecretRef = "instance_secret_key"
+
+
+class FramevoryConfig(StrictModel):
+    """Complete instance configuration, schema version 1."""
+
+    schema_version: Literal[1]
+    instance: InstanceConfig
+    database: DatabaseConfig = Field(default_factory=DatabaseConfig)
+    redis: RedisConfig = Field(default_factory=RedisConfig)
+    storage: StorageConfig = Field(default_factory=StorageConfig)
+    ai: AiConfig = Field(default_factory=AiConfig)
+    backup: BackupConfig = Field(default_factory=BackupConfig)
+    security: SecurityConfig = Field(default_factory=SecurityConfig)
