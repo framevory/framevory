@@ -1,0 +1,160 @@
+from datetime import datetime
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from pydantic import AnyHttpUrl, Field, model_validator
+
+from framevory.assets.models import AssetStatus
+from framevory.config.schema import BucketName
+from framevory.jobs.models import JobState
+from framevory.sources.models import SourceAccess, SourceKind, SourceStatus
+from framevory.uploads.models import UploadStatus
+from framevory_api.schemas import ApiModel
+
+SourceName = Field(min_length=1, max_length=200)
+GroupIds: Any = Field(default_factory=list, max_length=100)
+
+
+class LocalRootOut(ApiModel):
+    """A server folder that the organization may add as a source."""
+
+    id: str
+    display_name: str
+
+
+class LocalSourceCreate(ApiModel):
+    """A read-only folder inside a configured local root."""
+
+    kind: Literal["local"]
+    name: str = SourceName
+    root_id: str = Field(min_length=1, max_length=63)
+    subpath: str = Field(default="", max_length=4096)
+    access: SourceAccess = SourceAccess.ORGANIZATION
+    group_ids: list[UUID] = GroupIds
+
+
+class S3SourceCreate(ApiModel):
+    """An external S3-compatible bucket that Framevory only reads."""
+
+    kind: Literal["s3"]
+    name: str = SourceName
+    endpoint: AnyHttpUrl
+    region: str = Field(default="us-east-1", min_length=1, max_length=64)
+    bucket: BucketName
+    prefix: str = Field(default="", max_length=1024)
+    path_style: bool = True
+    access_key: str = Field(min_length=1, max_length=256)
+    secret_key: str = Field(min_length=1, max_length=256)
+    access: SourceAccess = SourceAccess.ORGANIZATION
+    group_ids: list[UUID] = GroupIds
+
+
+SourceCreate = Annotated[LocalSourceCreate | S3SourceCreate, Field(discriminator="kind")]
+
+
+class SourceUpdate(ApiModel):
+    """Changes to a source; omitted fields stay as they are."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    access: SourceAccess | None = None
+    group_ids: list[UUID] | None = Field(default=None, max_length=100)
+    paused: bool | None = None
+    access_key: str | None = Field(default=None, min_length=1, max_length=256)
+    secret_key: str | None = Field(default=None, min_length=1, max_length=256)
+
+    @model_validator(mode="after")
+    def check_key_pair(self) -> "SourceUpdate":
+        """Require both keys or neither."""
+        if (self.access_key is None) != (self.secret_key is None):
+            raise ValueError("access_key and secret_key must be given together")
+        return self
+
+
+class SourceOut(ApiModel):
+    """A source without its credentials."""
+
+    id: UUID
+    kind: SourceKind
+    name: str
+    settings: dict[str, Any]
+    access: SourceAccess
+    group_ids: list[UUID]
+    status: SourceStatus
+    last_error_code: str | None
+    last_sync_at: datetime | None
+    created_at: datetime
+
+
+class AssetOut(ApiModel):
+    """An asset record."""
+
+    id: UUID
+    source_id: UUID
+    name: str
+    media_type: str | None
+    size: int
+    sha256: str | None
+    status: AssetStatus
+    modified_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class AssetPage(ApiModel):
+    """A page of assets with the cursor for the next one."""
+
+    items: list[AssetOut]
+    next_cursor: UUID | None
+
+
+class UploadCreate(ApiModel):
+    """A file the client is about to send."""
+
+    name: str = Field(min_length=1, max_length=1024)
+    size: int = Field(ge=1)
+    media_type: str = Field(min_length=1, max_length=127)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    idempotency_key: str = Field(min_length=8, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class UploadOut(ApiModel):
+    """State of an upload and the parts the server holds."""
+
+    id: UUID
+    name: str
+    size: int
+    part_size: int
+    part_count: int
+    status: UploadStatus
+    error_code: str | None
+    asset_id: UUID | None
+    expires_at: datetime
+    received_parts: list[int]
+
+
+class UploadPartOut(ApiModel):
+    """A part the server stored."""
+
+    number: int
+    size: int
+
+
+class JobOut(ApiModel):
+    """A background job of the organization."""
+
+    id: UUID
+    kind: str
+    state: JobState
+    attempt: int
+    max_attempts: int
+    error_code: str | None
+    created_at: datetime
+    updated_at: datetime
+    finished_at: datetime | None
+
+
+class JobPage(ApiModel):
+    """A page of jobs with the cursor for the next one."""
+
+    items: list[JobOut]
+    next_cursor: UUID | None
