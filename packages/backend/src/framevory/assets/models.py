@@ -1,0 +1,63 @@
+from datetime import datetime
+from enum import StrEnum
+from uuid import UUID
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    LargeBinary,
+    String,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from framevory.common.ids import uuid7
+from framevory.db.base import Base
+
+STATUS_CHECK = "status IN ('pending', 'ready', 'failed', 'missing', 'deleted')"
+
+
+class AssetStatus(StrEnum):
+    """Lifecycle of an asset record."""
+
+    PENDING = "pending"
+    READY = "ready"
+    FAILED = "failed"
+    MISSING = "missing"
+    DELETED = "deleted"
+
+
+class Asset(Base):
+    """One original file of a source; the original stays in the source."""
+
+    __tablename__ = "assets"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "source_id"], ["sources.tenant_id", "sources.id"], ondelete="CASCADE"
+        ),
+        UniqueConstraint("tenant_id", "source_id", "external_id"),
+        UniqueConstraint("tenant_id", "id"),
+        CheckConstraint(STATUS_CHECK, name="status"),
+        Index("ix_assets_tenant_id_status", "tenant_id", "status"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    source_id: Mapped[UUID]
+    external_id: Mapped[str] = mapped_column(String(4096))
+    version: Mapped[str] = mapped_column(String(255))
+    name: Mapped[str] = mapped_column(String(1024))
+    media_type: Mapped[str | None] = mapped_column(String(127))
+    size: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[bytes | None] = mapped_column(LargeBinary(32))
+    status: Mapped[str] = mapped_column(String(16), default=AssetStatus.PENDING)
+    modified_at: Mapped[datetime | None]
+    last_seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    deleted_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
