@@ -25,8 +25,10 @@ def database_url(config: DatabaseConfig, secrets: SecretResolver, *, owner: bool
 
 
 def create_engine(url: URL, *, pool_size: int = 10) -> AsyncEngine:
-    """Create an async engine that never logs statements."""
-    return create_async_engine(url, pool_size=pool_size, pool_pre_ping=True, echo=False)
+    """Create an async engine that never logs statements or their parameters."""
+    return create_async_engine(
+        url, pool_size=pool_size, pool_pre_ping=True, echo=False, hide_parameters=True
+    )
 
 
 def session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
