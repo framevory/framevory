@@ -161,6 +161,41 @@ class SecurityConfig(StrictModel):
         return self
 
 
+class OidcProviderConfig(StrictModel):
+    """An OpenID Connect provider for sign-in; identities map by issuer and subject."""
+
+    id: Slug
+    display_name: str = Field(min_length=1, max_length=100)
+    issuer: AnyHttpUrl
+    client_id: str = Field(min_length=1, max_length=255)
+    client_secret_ref: SecretRef | None = None
+    scopes: tuple[str, ...] = ("openid", "email", "profile")
+    allow_insecure_http: bool = False
+
+    @model_validator(mode="after")
+    def check_provider(self) -> Self:
+        """Require the openid scope and HTTPS unless HTTP is allowed explicitly."""
+        if "openid" not in self.scopes:
+            raise ValueError("scopes must include openid")
+        if self.issuer.scheme != "https" and not self.allow_insecure_http:
+            raise ValueError("issuer must use https unless allow_insecure_http is true")
+        return self
+
+
+class AuthConfig(StrictModel):
+    """External sign-in providers."""
+
+    oidc: tuple[OidcProviderConfig, ...] = ()
+
+    @model_validator(mode="after")
+    def check_unique_ids(self) -> Self:
+        """Keep provider ids unique because they appear in URLs."""
+        ids = [provider.id for provider in self.oidc]
+        if len(ids) != len(set(ids)):
+            raise ValueError("oidc provider ids must be unique")
+        return self
+
+
 class FramevoryConfig(StrictModel):
     """Complete instance configuration, schema version 1."""
 
@@ -172,3 +207,4 @@ class FramevoryConfig(StrictModel):
     ai: AiConfig = Field(default_factory=AiConfig)
     backup: BackupConfig = Field(default_factory=BackupConfig)
     security: SecurityConfig = Field(default_factory=SecurityConfig)
+    auth: AuthConfig = Field(default_factory=AuthConfig)
