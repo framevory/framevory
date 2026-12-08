@@ -1,0 +1,12 @@
+{
+  "app": {
+    "name": "Framevory",
+    "tagline": "Your company's visual memory"
+  },
+  "health": {
+    "label": "API status",
+    "checking": "Checking…",
+    "online": "Online",
+    "unavailable": "Unavailable"
+  }
+}
