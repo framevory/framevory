@@ -13,7 +13,35 @@ from framevory.common.errors import DomainError
 
 SCMP_ACT_ALLOW = 0x7FFF0000
 SCMP_ACT_ERRNO = 0x00050000
-DENIED_SYSCALLS = ("socket", "socketpair", "execve", "execveat", "ptrace")
+DENIED_SYSCALLS = (
+    "socket",
+    "socketpair",
+    "execve",
+    "execveat",
+    "ptrace",
+    "process_vm_readv",
+    "process_vm_writev",
+    "pidfd_getfd",
+    "open",
+    "openat",
+    "openat2",
+    "creat",
+    "open_by_handle_at",
+    "link",
+    "linkat",
+    "symlink",
+    "symlinkat",
+    "rename",
+    "renameat",
+    "renameat2",
+    "unlink",
+    "unlinkat",
+    "mknod",
+    "mknodat",
+    "io_uring_setup",
+    "io_uring_enter",
+    "io_uring_register",
+)
 CHILD_ENV = {
     "PATH": "/usr/bin:/bin",
     "LANG": "C.UTF-8",
@@ -71,7 +99,7 @@ def _deny_syscalls(names: Sequence[str]) -> None:
 
 
 def confine(limits: Limits) -> None:
-    """Limit this process's resources and deny it network sockets and new programs."""
+    """Limit resources and deny sockets, programs and file opens; open files first."""
     resource.setrlimit(resource.RLIMIT_AS, (limits.memory_bytes, limits.memory_bytes))
     resource.setrlimit(resource.RLIMIT_CPU, (limits.cpu_seconds, limits.cpu_seconds + 5))
     resource.setrlimit(resource.RLIMIT_FSIZE, (limits.file_bytes, limits.file_bytes))

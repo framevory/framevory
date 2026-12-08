@@ -1,9 +1,14 @@
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from framevory.common.errors import DomainError
+
+THUMBNAIL_FILE = "thumbnail.jpg"
+PREVIEW_FILE = "preview.jpg"
+RESOURCES_DIR = "resources"
+OUTPUT_BYTES = 64 * 1024**2
 
 
 class MediaError(DomainError):
@@ -43,9 +48,9 @@ class DerivativeFile(Frozen):
     """One generated JPEG in the output folder."""
 
     file: str
-    width: int
-    height: int
-    size: int
+    width: int = Field(ge=1)
+    height: int = Field(ge=1)
+    size: int = Field(ge=1, le=OUTPUT_BYTES)
 
 
 class DecodeResult(Frozen):
@@ -61,6 +66,13 @@ class DecodeResult(Frozen):
     phash: int = Field(ge=-(2**63), lt=2**63)
     thumbnail: DerivativeFile
     preview: DerivativeFile
+
+    @model_validator(mode="after")
+    def check_files(self) -> Self:
+        """Accept only the two output names, so a reply cannot point at other files."""
+        if (self.thumbnail.file, self.preview.file) != (THUMBNAIL_FILE, PREVIEW_FILE):
+            raise ValueError("unexpected output file")
+        return self
 
 
 class DecodeFailure(Frozen):

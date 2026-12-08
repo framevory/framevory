@@ -1,9 +1,11 @@
 import dataclasses
+import importlib
 import io
 import struct
 import sys
 import warnings
 from pathlib import Path
+from typing import BinaryIO
 
 import numpy as np
 import pi_heif
@@ -14,6 +16,9 @@ from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
 from framevory.media.exif import PhotoMetadata, read_metadata
 from framevory.media.formats import RAW_TYPES, SVG_TYPE
 from framevory.media.protocol import (
+    PREVIEW_FILE,
+    RESOURCES_DIR,
+    THUMBNAIL_FILE,
     DecodeFailure,
     DecodeReply,
     DecodeRequest,
@@ -36,6 +41,7 @@ PILLOW_FORMATS: dict[str, tuple[str, ...]] = {
     "image/heif": ("HEIF",),
 }
 MAX_SVG_BYTES = 32 * 1024**2
+LAZY_MODULES = ("multiprocessing",)  # rawpy imports it on first use
 RAW_FLIP_ORIENTATION = {0: 1, 3: 3, 5: 8, 6: 6}
 TRANSPOSE = {
     2: Image.Transpose.FLIP_LEFT_RIGHT,
@@ -51,12 +57,12 @@ SIXTEEN_BIT_MODES = ("I;16", "I;16L", "I;16B", "I;16N")
 SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
 
 
-def _open_pillow(request: DecodeRequest) -> tuple[Image.Image, PhotoMetadata, tuple[int, int]]:
+def _open_pillow(
+    request: DecodeRequest, source: BinaryIO
+) -> tuple[Image.Image, PhotoMetadata, tuple[int, int]]:
     """Decode a raster image, reduced while decoding when the format allows it."""
     try:
-        image: Image.Image = Image.open(
-            request.input_path, formats=PILLOW_FORMATS[request.media_type]
-        )
+        image: Image.Image = Image.open(source, formats=PILLOW_FORMATS[request.media_type])
         width, height = image.size
         metadata = read_metadata(image.getexif(), store_location=request.store_location)
         if image.format in ("JPEG", "MPO"):
@@ -74,19 +80,22 @@ def _open_pillow(request: DecodeRequest) -> tuple[Image.Image, PhotoMetadata, tu
     return image, metadata, (width, height)
 
 
-def _raw_metadata(request: DecodeRequest) -> PhotoMetadata:
+def _raw_metadata(request: DecodeRequest, source: BinaryIO) -> PhotoMetadata:
     """Read EXIF data of TIFF-based raw files; other raw files have none here."""
     try:
-        with Image.open(request.input_path, formats=("TIFF",)) as container:
+        source.seek(0)
+        with Image.open(source, formats=("TIFF",)) as container:
             return read_metadata(container.getexif(), store_location=request.store_location)
     except (Image.DecompressionBombError, Image.DecompressionBombWarning, *DECODE_ERRORS):
         return PhotoMetadata()
 
 
-def _open_raw(request: DecodeRequest) -> tuple[Image.Image, PhotoMetadata, tuple[int, int]]:
+def _open_raw(
+    request: DecodeRequest, source: BinaryIO
+) -> tuple[Image.Image, PhotoMetadata, tuple[int, int]]:
     """Use the embedded preview of a raw file when it is large enough, else demosaic."""
     try:
-        raw = rawpy.imread(request.input_path)
+        raw = rawpy.imread(source)
     except (rawpy.LibRawError, *DECODE_ERRORS) as exc:
         raise MediaError("The raw file cannot be read") from exc
     with raw:
@@ -114,7 +123,8 @@ def _open_raw(request: DecodeRequest) -> tuple[Image.Image, PhotoMetadata, tuple
                 )
             except (rawpy.LibRawError, *DECODE_ERRORS) as exc:
                 raise MediaError("The raw image data is damaged or incomplete") from exc
-    return image, dataclasses.replace(_raw_metadata(request), orientation=orientation), size
+    metadata = _raw_metadata(request, source)
+    return image, dataclasses.replace(metadata, orientation=orientation), size
 
 
 def _orient(image: Image.Image, orientation: int) -> Image.Image:
@@ -123,15 +133,16 @@ def _orient(image: Image.Image, orientation: int) -> Image.Image:
     return image.transpose(method) if method is not None else image
 
 
-def _open_svg(request: DecodeRequest) -> tuple[Image.Image, PhotoMetadata, tuple[int, int]]:
+def _open_svg(
+    request: DecodeRequest, source: BinaryIO
+) -> tuple[Image.Image, PhotoMetadata, tuple[int, int]]:
     """Rasterize an SVG document after removing every link to files and URLs."""
-    data = Path(request.input_path).read_bytes()
+    data = source.read(MAX_SVG_BYTES + 1)
     if len(data) > MAX_SVG_BYTES:
         raise MediaError("The SVG document is too large", code="media_too_large")
     document, (width, height) = sanitize_svg(data)
     scale = request.preview_size / max(width, height)
-    resources = Path(request.output_dir) / "resources"
-    resources.mkdir(exist_ok=True)
+    resources = Path(request.output_dir) / RESOURCES_DIR
     try:
         png = resvg_py.svg_to_bytes(
             svg_string=document,
@@ -182,12 +193,11 @@ def _fit(image: Image.Image, size: int) -> Image.Image:
     return copy
 
 
-def _save(image: Image.Image, path: Path, quality: int) -> DerivativeFile:
+def _save(image: Image.Image, target: BinaryIO, name: str, quality: int) -> DerivativeFile:
     """Write a JPEG without metadata and describe it."""
-    image.save(path, "JPEG", quality=quality, optimize=True)
-    return DerivativeFile(
-        file=path.name, width=image.width, height=image.height, size=path.stat().st_size
-    )
+    image.save(target, "JPEG", quality=quality, optimize=True)
+    target.flush()
+    return DerivativeFile(file=name, width=image.width, height=image.height, size=target.tell())
 
 
 def dhash(image: Image.Image) -> int:
@@ -199,26 +209,24 @@ def dhash(image: Image.Image) -> int:
     return value - (1 << 64) if value >= 1 << 63 else value
 
 
-def decode(request: DecodeRequest) -> DecodeResult:
-    """Decode one file, write its thumbnail and preview, and return its metadata."""
-    Image.MAX_IMAGE_PIXELS = request.max_pixels
-    Image.init()
-    pi_heif.register_heif_opener()
+def decode(
+    request: DecodeRequest, source: BinaryIO, thumbnail: BinaryIO, preview: BinaryIO
+) -> DecodeResult:
+    """Decode an open file, write its thumbnail and preview, and return its metadata."""
     with warnings.catch_warnings():
         warnings.simplefilter("error", Image.DecompressionBombWarning)
         if request.media_type == SVG_TYPE:
-            image, metadata, size = _open_svg(request)
+            image, metadata, size = _open_svg(request, source)
         elif request.media_type in RAW_TYPES:
-            image, metadata, size = _open_raw(request)
+            image, metadata, size = _open_raw(request, source)
         elif request.media_type in PILLOW_FORMATS:
-            image, metadata, size = _open_pillow(request)
+            image, metadata, size = _open_pillow(request, source)
         else:
             raise MediaError(
                 f"{request.media_type} files are not supported", code="unsupported_media_type"
             )
-    preview = _fit(_to_srgb(image), request.preview_size)
-    thumbnail = _fit(preview, request.thumbnail_size)
-    output = Path(request.output_dir)
+    large = _fit(_to_srgb(image), request.preview_size)
+    small = _fit(large, request.thumbnail_size)
     return DecodeResult(
         width=size[0],
         height=size[1],
@@ -226,25 +234,42 @@ def decode(request: DecodeRequest) -> DecodeResult:
         captured_at=metadata.captured_at,
         latitude=metadata.latitude,
         longitude=metadata.longitude,
-        phash=dhash(preview),
-        thumbnail=_save(thumbnail, output / "thumbnail.jpg", 80),
-        preview=_save(preview, output / "preview.jpg", 85),
+        phash=dhash(large),
+        thumbnail=_save(small, thumbnail, THUMBNAIL_FILE, 80),
+        preview=_save(large, preview, PREVIEW_FILE, 85),
     )
 
 
+def _preload() -> None:
+    """Load image plugins and lazily imported modules while files can still be opened."""
+    for name in LAZY_MODULES:
+        importlib.import_module(name)
+    Image.init()
+    pi_heif.register_heif_opener()
+
+
 def main() -> int:
-    """Read one request, confine this process, decode and write one reply."""
+    """Read one request, open its files, confine this process, decode and write one reply."""
     request = DecodeRequest.model_validate_json(sys.stdin.buffer.read())
     limits = request.limits
-    confine(Limits(limits.memory_bytes, limits.cpu_seconds, limits.file_bytes))
-    try:
-        reply = DecodeReply(reply=decode(request))
-    except MediaError as exc:
-        reply = DecodeReply(reply=DecodeFailure(code=exc.code, detail=str(exc)[:500]))
-    except MemoryError:
-        reply = DecodeReply(
-            reply=DecodeFailure(code="decoder_limit", detail="The decoder ran out of memory")
-        )
+    Image.MAX_IMAGE_PIXELS = request.max_pixels
+    _preload()
+    output = Path(request.output_dir)
+    (output / RESOURCES_DIR).mkdir(exist_ok=True)
+    with (
+        Path(request.input_path).open("rb") as source,
+        (output / THUMBNAIL_FILE).open("xb") as thumbnail,
+        (output / PREVIEW_FILE).open("xb") as preview,
+    ):
+        confine(Limits(limits.memory_bytes, limits.cpu_seconds, limits.file_bytes))
+        try:
+            reply = DecodeReply(reply=decode(request, source, thumbnail, preview))
+        except MediaError as exc:
+            reply = DecodeReply(reply=DecodeFailure(code=exc.code, detail=str(exc)[:500]))
+        except MemoryError:
+            reply = DecodeReply(
+                reply=DecodeFailure(code="decoder_limit", detail="The decoder ran out of memory")
+            )
     sys.stdout.write(reply.model_dump_json())
     return 0
 

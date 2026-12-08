@@ -1,15 +1,17 @@
+import shutil
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from PIL import Image, ImageStat
+from pydantic import ValidationError
 
 from framevory.config.schema import MediaConfig
 from framevory.media.decoder import dhash
 from framevory.media.decoding import MediaDecoder
 from framevory.media.duplicates import has_detail
-from framevory.media.protocol import DecodeResult, MediaError
+from framevory.media.protocol import DecodeReply, DecodeResult, DerivativeFile, MediaError
 from framevory.media.sandbox import SandboxError, run_confined
 from media_files import FORMATS, encode, jpeg, picture, png_bomb, svg
 
@@ -29,7 +31,8 @@ async def decode(
     source = tmp_path / name
     source.write_bytes(data)
     output = tmp_path / "output"
-    output.mkdir(exist_ok=True)
+    shutil.rmtree(output, ignore_errors=True)
+    output.mkdir()
     return await decoder.decode(source, media_type, output)
 
 
@@ -175,6 +178,8 @@ for name, action in (
     ("socket", lambda: socket.socket()),
     ("exec", lambda: os.execv("/bin/true", ["true"])),
     ("memory", lambda: bytearray(1024**3)),
+    ("file", lambda: open("/etc/hostname", "rb")),
+    ("link", lambda: os.symlink("/etc/hostname", "/tmp/framevory-link")),
 ):
     try:
         action()
@@ -184,10 +189,16 @@ for name, action in (
 """
 
 
-async def test_sandbox_denies_network_exec_and_memory() -> None:
-    """The confined process cannot open sockets, start programs or exceed its memory."""
+async def test_sandbox_denies_network_exec_files_and_memory() -> None:
+    """The confined process cannot open sockets, programs or files, nor exceed its memory."""
     output = await run_confined([sys.executable, "-I", "-c", CONFINED], b"", 30)
-    assert output.decode().split("\n")[:3] == ["socket denied", "exec denied", "memory denied"]
+    assert output.decode().split("\n")[:5] == [
+        "socket denied",
+        "exec denied",
+        "memory denied",
+        "file denied",
+        "link denied",
+    ]
 
 
 async def test_sandbox_stops_runaway_processes() -> None:
@@ -210,3 +221,31 @@ def test_flat_pictures_are_not_compared() -> None:
     assert not has_detail(dhash(Image.new("RGB", (64, 48), "blue")))
     assert not has_detail(-1)
     assert has_detail(dhash(picture()))
+
+
+def test_reply_cannot_point_at_other_files() -> None:
+    """A decoder reply that names another file is refused."""
+    size = {"width": 1, "height": 1, "size": 1}
+    reply = {
+        "reply": {
+            "status": "ok",
+            "width": 1,
+            "height": 1,
+            "phash": 0,
+            "thumbnail": {"file": "/run/secrets/instance_secret_key", **size},
+            "preview": {"file": "preview.jpg", **size},
+        }
+    }
+    with pytest.raises(ValidationError):
+        DecodeReply.model_validate(reply)
+
+
+def test_output_links_are_not_followed(tmp_path: Path) -> None:
+    """The worker refuses an output file that is a link to another file."""
+    secret = tmp_path / "secret"
+    secret.write_bytes(b"secret")
+    (tmp_path / "thumbnail.jpg").symlink_to(secret)
+    derivative = DerivativeFile(file="thumbnail.jpg", width=1, height=1, size=6)
+    with pytest.raises(MediaError) as refused:
+        MediaDecoder.read(tmp_path, derivative)
+    assert refused.value.code == "decoder_failed"

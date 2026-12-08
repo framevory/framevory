@@ -120,7 +120,7 @@ class AssetIndexer:
             except (MediaError, SandboxError) as exc:
                 raise PermanentJobError(exc.code) from exc
             for kind, file in self._derivatives(result):
-                data = await asyncio.to_thread((output / file.file).read_bytes)
+                data = await asyncio.to_thread(self._decoder.read, output, file)
                 key = self._managed.derivative_key(target.tenant_id, target.asset_id, kind)
                 await self._managed.bucket.put(key, data, DERIVATIVE_TYPE)
         describe = await self._vision_configured(target)

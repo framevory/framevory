@@ -1,3 +1,5 @@
+import os
+import stat
 import sys
 from pathlib import Path
 
@@ -5,11 +7,13 @@ from pydantic import ValidationError
 
 from framevory.config.schema import MediaConfig
 from framevory.media.protocol import (
+    OUTPUT_BYTES,
     DecodeFailure,
     DecodeLimits,
     DecodeReply,
     DecodeRequest,
     DecodeResult,
+    DerivativeFile,
     MediaError,
 )
 from framevory.media.sandbox import run_confined
@@ -38,7 +42,7 @@ class MediaDecoder:
             limits=DecodeLimits(
                 memory_bytes=config.sandbox.memory_mb * 1024**2,
                 cpu_seconds=config.sandbox.cpu_seconds,
-                file_bytes=64 * 1024**2,
+                file_bytes=OUTPUT_BYTES,
             ),
         )
         output = await run_confined(
@@ -51,3 +55,16 @@ class MediaDecoder:
         if isinstance(reply, DecodeFailure):
             raise MediaError(reply.detail, code=reply.code)
         return reply
+
+    @staticmethod
+    def read(output_dir: Path, derivative: DerivativeFile) -> bytes:
+        """Read a file that the decoder wrote, refusing links, special files and large files."""
+        try:
+            fd = os.open(output_dir / derivative.file, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except OSError as exc:
+            raise MediaError("The decoder output is missing", code="decoder_failed") from exc
+        with os.fdopen(fd, "rb") as file:
+            info = os.fstat(file.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_size != derivative.size:
+                raise MediaError("The decoder output is not valid", code="decoder_failed")
+            return file.read(OUTPUT_BYTES)
