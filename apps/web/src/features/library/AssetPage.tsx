@@ -152,11 +152,13 @@ function Preview({ asset }: { asset: AssetDetail }) {
   const { t } = useTranslation();
   if (asset.preview_url) {
     return (
-      <img
-        src={asset.preview_url}
-        alt={t("asset.previewOf", { name: asset.name })}
-        className="max-h-[75vh] w-full rounded-lg bg-neutral-100 object-contain dark:bg-neutral-900"
-      />
+      <div className="flex justify-center rounded-lg bg-neutral-100 p-2 dark:bg-neutral-900">
+        <img
+          src={asset.preview_url}
+          alt={t("asset.previewOf", { name: asset.name })}
+          className="max-h-[75vh] max-w-full object-contain"
+        />
+      </div>
     );
   }
   const message =
