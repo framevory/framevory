@@ -44,6 +44,14 @@ async def active_profile(db: AsyncSession) -> EmbeddingProfile | None:
     return profile
 
 
+async def named_profile(db: AsyncSession, name: str) -> EmbeddingProfile | None:
+    """Return the profile with this name, if it exists."""
+    profile: EmbeddingProfile | None = await db.scalar(
+        select(EmbeddingProfile).where(EmbeddingProfile.name == name)
+    )
+    return profile
+
+
 async def activate_profile(db: AsyncSession, name: str) -> EmbeddingProfile:
     """Make one profile the active one in a single transaction."""
     profile = await db.scalar(

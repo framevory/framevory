@@ -23,7 +23,7 @@ from framevory.config.schema import SearchConfig
 from framevory.media.models import Description, Embedding, EmbeddingProfile
 from framevory.orgs.access import OrgAccess
 from framevory.search.models import SearchDocument
-from framevory.search.profiles import active_profile
+from framevory.search.profiles import active_profile, named_profile
 from framevory.search.query import (
     Orientation,
     ParsedFilter,
@@ -61,13 +61,14 @@ class MatchedField(StrEnum):
 
 @dataclass(frozen=True)
 class SearchRequest:
-    """Text, explicit filters and the page that a member asks for."""
+    """Text, explicit filters and the page to return; a profile name overrides the active one."""
 
     query: str
     filters: SearchFilters = field(default_factory=SearchFilters)
     parse_query: bool = True
     limit: int = 50
     offset: int = 0
+    profile: str | None = None
 
 
 @dataclass(frozen=True)
@@ -239,7 +240,7 @@ class SearchService:
             next_offset = request.offset + request.limit if more else None
             return SearchResult(hits, next_offset, SearchMode.FILTERS, "", filters, names)
         lexical, fields = await self._lexical(db, where, text)
-        semantic = await self._semantic(db, access, where, text)
+        semantic = await self._semantic(db, access, where, text, request.profile)
         mode = SearchMode.KEYWORD if semantic is None else SearchMode.HYBRID
         rankings = [lexical] if semantic is None else [lexical, semantic]
         for asset_id in semantic or ():
@@ -310,11 +311,12 @@ class SearchService:
         access: OrgAccess,
         where: list[ColumnElement[bool]],
         text: str,
+        profile_name: str | None,
     ) -> list[UUID] | None:
         """Rank assets by vector similarity, or return None when vectors are unavailable."""
         if self._embedder is None:
             return None
-        profile = await active_profile(db)
+        profile = await (named_profile(db, profile_name) if profile_name else active_profile(db))
         if profile is None or not self._embedder.serves(profile):
             return None
         vector = await self._embedder.vector(access.tenant_id, profile, text)
