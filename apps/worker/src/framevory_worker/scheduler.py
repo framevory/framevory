@@ -20,7 +20,11 @@ from framevory_worker.celery_app import RUN_JOB_TASK, create_celery
 logger = logging.getLogger("framevory.scheduler")
 
 POLL_SECONDS = 1.0
-RECURRING = (("uploads.cleanup", 15 * 60), ("assets.purge", 6 * 3600))
+RECURRING = (
+    ("uploads.cleanup", 15 * 60),
+    ("assets.purge", 6 * 3600),
+    ("assistant.purge", 6 * 3600),
+)
 
 Publish = Callable[[DueJob], None]
 

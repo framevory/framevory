@@ -15,6 +15,7 @@ from framevory.media.describer import AssetDescriber, AssetEmbedder
 from framevory.media.duplicates import DuplicateFinder
 from framevory.media.indexer import AssetIndexer
 from framevory.media.jobs import DESCRIBE_KIND, EMBED_KIND, INDEX_KIND
+from framevory.search.assistant import ConversationPurge
 from framevory.sources.service import SourceService
 from framevory.sources.sync import SourceSyncer
 from framevory.storage.managed import ManagedStore
@@ -51,6 +52,9 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
         "uploads.cleanup": UploadCleanup(factory, managed),
         "assets.purge": AssetPurge(
             factory, managed, timedelta(days=config.storage.deleted_retention_days)
+        ),
+        "assistant.purge": ConversationPurge(
+            factory, timedelta(days=config.search.assistant.retention_days)
         ),
         CLEANUP_KIND: DerivativeCleanup(managed),
         INDEX_KIND: AssetIndexer(
