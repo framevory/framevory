@@ -3,8 +3,9 @@ from typing import Any
 
 import pytest
 
+from framevory.ai.registry import ProviderName
 from framevory.config.loader import ConfigError, config_path_from_env, load_config, parse_config
-from framevory.config.schema import ProviderName, Registration
+from framevory.config.schema import Registration
 
 MINIMAL: dict[str, Any] = {
     "schema_version": 1,
