@@ -11,6 +11,7 @@ docker run --rm \
   --workdir /web node:24.23.0-alpine sh -c '
     set -e
     npm ci --no-audit --no-fund --loglevel=error
+    npm run api:check
     npm run lint
     npm run format:check
     npm test
