@@ -1,0 +1,189 @@
+import { createMemoryHistory } from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { App } from "../../app/App";
+import { assetOut, mockApi, ORGANIZATION, USER } from "../../test/mockApi";
+import { type AppliedFilters, answerParts, searchParams, withoutFilter } from "./search";
+
+const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
+const BEACH = assetOut("0190a000-0000-7000-8000-000000000101", "beach.jpg", "ready");
+const WALK = assetOut("0190a000-0000-7000-8000-000000000102", "walk.jpg", "ready");
+const APPLIED: AppliedFilters = {
+  media: "image",
+  orientation: "portrait",
+  captured_from: "2024-01-01",
+  captured_to: "2024-12-31",
+  source_ids: [],
+};
+
+/** Return a search answer like the API does. */
+function searchOut(overrides: Record<string, unknown> = {}) {
+  return {
+    hits: [
+      {
+        asset_id: WALK.id,
+        segment_id: null,
+        start_ms: null,
+        score: 0,
+        matched_fields: [],
+        summary: null,
+        asset: WALK,
+      },
+    ],
+    next_cursor: null,
+    mode: "filters",
+    query: "",
+    filters: APPLIED,
+    parsed: ["captured", "orientation", "media"],
+    ...overrides,
+  };
+}
+
+/** Render a page with a search handler and the assistant switched on or off. */
+function renderAt(path: string, answer: () => Response, assistant = false) {
+  const calls = mockApi({
+    "GET /api/v1/me": () => Response.json(USER),
+    "GET /api/v1/orgs": () => Response.json([ORGANIZATION]),
+    [`GET ${ORG}/search/features`]: () => Response.json({ semantic: true, assistant }),
+    [`POST ${ORG}/search`]: answer,
+    [`POST ${ORG}/assistant`]: () =>
+      Response.json({
+        conversation_id: "0190a000-0000-7000-8000-0000000000f1",
+        answer: `I found [asset:${BEACH.id}].`,
+        assets: [BEACH],
+        results: [],
+      }),
+    [`GET ${ORG}/assets`]: () => Response.json({ items: [BEACH], next_cursor: null }),
+  });
+  render(<App history={createMemoryHistory({ initialEntries: [path] })} />);
+  return calls;
+}
+
+/** Return the decoded bodies of the search requests. */
+async function searchBodies(calls: Request[]): Promise<Record<string, unknown>[]> {
+  const requests = calls.filter((request) => request.url.endsWith("/search"));
+  return Promise.all(
+    requests.map(async (request) => (await request.clone().json()) as Record<string, unknown>),
+  );
+}
+
+describe("search helpers", () => {
+  it("keeps only valid address parameters", () => {
+    expect(
+      searchParams({
+        q: " ",
+        media: "audio",
+        orientation: "square",
+        from: "2024-1-1",
+        to: "2024-02-01",
+      }),
+    ).toEqual({
+      q: undefined,
+      media: undefined,
+      orientation: "square",
+      from: undefined,
+      to: "2024-02-01",
+    });
+  });
+
+  it("removes one applied filter and keeps the others", () => {
+    expect(withoutFilter("beach", APPLIED, "captured")).toEqual({
+      q: "beach",
+      media: "image",
+      orientation: "portrait",
+      from: undefined,
+      to: undefined,
+    });
+  });
+
+  it("splits answers into text and citations", () => {
+    expect(answerParts(`See [asset:${BEACH.id.toUpperCase()}] now`)).toEqual([
+      { text: "See " },
+      { assetId: BEACH.id },
+      { text: " now" },
+    ]);
+  });
+});
+
+describe("search page", () => {
+  it("shows parsed filters as chips and searches again without a removed one", async () => {
+    const calls = renderAt("/app/studio/search?q=vertical%20photos%20from%202024", () =>
+      Response.json(searchOut()),
+    );
+    const chips = await screen.findByRole("list", { name: "Applied filters" });
+    expect(within(chips).getByText("Vertical")).toBeInTheDocument();
+    expect(within(chips).getAllByText("from your words")).toHaveLength(3);
+    expect(screen.getByRole("link", { name: "walk.jpg" })).toHaveAttribute(
+      "href",
+      `/app/studio/assets/${WALK.id}`,
+    );
+    expect(screen.getByRole("link", { name: "Search" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByRole("button", { name: "Remove the filter Vertical" }));
+    await waitFor(async () => {
+      const bodies = await searchBodies(calls);
+      expect(bodies.at(-1)).toMatchObject({
+        query: "",
+        filters: { media: "image", captured_from: "2024-01-01", captured_to: "2024-12-31" },
+      });
+      expect((bodies.at(-1)?.filters as Record<string, unknown>).orientation).toBeUndefined();
+    });
+    expect((await searchBodies(calls))[0]).toMatchObject({ query: "vertical photos from 2024" });
+  });
+
+  it("explains keyword mode and an empty result", async () => {
+    renderAt("/app/studio/search?q=xylophone&media=video", () =>
+      Response.json(
+        searchOut({
+          hits: [],
+          mode: "keyword",
+          query: "xylophone",
+          filters: {
+            ...APPLIED,
+            orientation: null,
+            captured_from: null,
+            captured_to: null,
+            media: "video",
+          },
+          parsed: [],
+        }),
+      ),
+    );
+    expect(await screen.findByText("No assets match your search.")).toBeInTheDocument();
+    expect(screen.getByText(/Only word matches are shown/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Applied filters: Videos. Remove a filter or use other words."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Type")).toHaveValue("video");
+  });
+
+  it("starts a search from the library", async () => {
+    const calls = renderAt("/app/studio", () => Response.json(searchOut({ parsed: [] })));
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Search the library" }), {
+      target: { value: "beach" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByRole("heading", { name: "Search" })).toBeInTheDocument();
+    await waitFor(async () => {
+      expect((await searchBodies(calls)).at(-1)).toMatchObject({ query: "beach" });
+    });
+  });
+
+  it("asks the assistant and links the cited assets", async () => {
+    const calls = renderAt("/app/studio/search", () => Response.json(searchOut()), true);
+    fireEvent.change(await screen.findByLabelText("Question"), {
+      target: { value: "Where is the beach?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    const links = await screen.findAllByRole("link", { name: "beach.jpg" });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      `/app/studio/assets/${BEACH.id}`,
+      `/app/studio/assets/${BEACH.id}`,
+    ]);
+    expect(screen.getByText("Where is the beach?")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Cited assets" })).toBeInTheDocument();
+    const asked = calls.find((request) => request.url.endsWith("/assistant"));
+    expect(await asked?.json()).toEqual({ message: "Where is the beach?" });
+    expect(calls.some((request) => request.url.endsWith("/search"))).toBe(false);
+  });
+});

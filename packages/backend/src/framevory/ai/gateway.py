@@ -73,6 +73,9 @@ class TaskPlanner(Protocol):
     async def plan(self, tenant_id: UUID | None, task: AiTask) -> TaskPlan:
         """Return the routes of a task."""
 
+    async def plan_profile(self, profile: str) -> TaskPlan:
+        """Return the routes of the embedding configuration with this profile name."""
+
 
 @dataclass(frozen=True)
 class Served:
@@ -251,11 +254,16 @@ class AiGateway:
         *,
         purpose: str = "indexing",
         idempotency_key: str | None = None,
+        profile: str | None = None,
     ) -> EmbeddedTexts:
-        """Embed texts with the active profile; fallback uses the same model."""
+        """Embed texts with a profile, by default the configured one; fallback uses its model."""
         if not texts:
             raise AiInputError("There is no text to embed")
-        plan = await self._planner.plan(tenant_id, AiTask.EMBEDDING)
+        plan = await (
+            self._planner.plan_profile(profile)
+            if profile is not None
+            else self._planner.plan(tenant_id, AiTask.EMBEDDING)
+        )
         _check_size(sum(len(text.encode()) for text in texts), plan.limits)
 
         async def call(
@@ -311,6 +319,14 @@ class AiGateway:
 
         generation, served = await self._run(plan, tenant_id, purpose, idempotency_key, call)
         return GeneratedReply(generation, served)
+
+    async def available(self, tenant_id: UUID | None, task: AiTask) -> bool:
+        """Return whether a task has a configured route that the mode allows."""
+        try:
+            plan = await self._planner.plan(tenant_id, task)
+        except AiNotConfiguredError:
+            return False
+        return any(self._refusal(task, route) is None for route in plan.routes)
 
     async def check(self, task: AiTask, tenant_id: UUID | None = None) -> list[HealthResult]:
         """Send a small test request to each endpoint of a task, without retries."""

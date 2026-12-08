@@ -764,6 +764,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Assistant
+         * @description Answer a question about the library with assets the member may see.
+         */
+        post: operations["ask_assistant_api_v1_orgs__org_id__assistant_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/assistant/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Conversation
+         * @description Return the questions and answers of an own conversation.
+         */
+        get: operations["get_conversation_api_v1_orgs__org_id__assistant_conversations__conversation_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Conversation
+         * @description Delete an own conversation.
+         */
+        delete: operations["delete_conversation_api_v1_orgs__org_id__assistant_conversations__conversation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/audit": {
         parameters: {
             query?: never;
@@ -1062,6 +1106,46 @@ export interface paths {
          * @description Change a member's role.
          */
         patch: operations["change_member_role_api_v1_orgs__org_id__members__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search
+         * @description Find the assets that match a query and filters, best first.
+         */
+        post: operations["search_api_v1_orgs__org_id__search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/search/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Features
+         * @description Report whether semantic search and the assistant are available.
+         */
+        get: operations["search_features_api_v1_orgs__org_id__search_features_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/orgs/{org_id}/sources": {
@@ -1503,6 +1587,33 @@ export interface components {
          */
         AssetStatus: "pending" | "ready" | "failed" | "missing" | "deleted";
         /**
+         * AssistantOut
+         * @description The answer with the assets it cites and the results of the last search.
+         */
+        AssistantOut: {
+            /** Answer */
+            answer: string;
+            /** Assets */
+            assets: components["schemas"]["AssetOut"][];
+            /**
+             * Conversation Id
+             * Format: uuid
+             */
+            conversation_id: string;
+            /** Results */
+            results: components["schemas"]["SearchHitOut"][];
+        };
+        /**
+         * AssistantRequestBody
+         * @description A question, optionally in an existing conversation.
+         */
+        AssistantRequestBody: {
+            /** Conversation Id */
+            conversation_id?: string | null;
+            /** Message */
+            message: string;
+        };
+        /**
          * AuditEventOut
          * @description One audit event.
          */
@@ -1550,6 +1661,44 @@ export interface components {
          * @enum {string}
          */
         ConfiguredBy: "instance" | "organization";
+        /**
+         * ConversationOut
+         * @description The questions and answers of an own conversation.
+         */
+        ConversationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Turns */
+            turns: components["schemas"]["ConversationTurnOut"][];
+        };
+        /**
+         * ConversationTurnOut
+         * @description A question or an answer of a conversation.
+         */
+        ConversationTurnOut: {
+            /** Assets */
+            assets: components["schemas"]["AssetOut"][];
+            /** Content */
+            content: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+        };
         /**
          * CurrentUser
          * @description The signed-in user.
@@ -1976,6 +2125,18 @@ export interface components {
             password: string;
         };
         /**
+         * MatchedField
+         * @description Evidence for why an asset is a result.
+         * @enum {string}
+         */
+        MatchedField: "name" | "folder" | "description" | "semantic";
+        /**
+         * MediaKind
+         * @description Broad kind of an asset.
+         * @enum {string}
+         */
+        MediaKind: "image" | "video";
+        /**
          * MemberOut
          * @description A member of an organization.
          */
@@ -2079,6 +2240,12 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * Orientation
+         * @description Shape of a picture or video frame.
+         * @enum {string}
+         */
+        Orientation: "landscape" | "portrait" | "square";
         /**
          * OverrideIn
          * @description An organization provider for one task; leave api_key out to keep the stored key.
@@ -2198,6 +2365,98 @@ export interface components {
             region: string;
             /** Secret Key */
             secret_key: string;
+        };
+        /**
+         * SearchFeaturesOut
+         * @description Which search features the organization can use now.
+         */
+        SearchFeaturesOut: {
+            /** Assistant */
+            assistant: boolean;
+            /** Semantic */
+            semantic: boolean;
+        };
+        /**
+         * SearchFiltersBody
+         * @description Filters that narrow a search; dates are inclusive UTC days.
+         */
+        SearchFiltersBody: {
+            /** Captured From */
+            captured_from?: string | null;
+            /** Captured To */
+            captured_to?: string | null;
+            media?: components["schemas"]["MediaKind"] | null;
+            orientation?: components["schemas"]["Orientation"] | null;
+            /** Source Ids */
+            source_ids?: string[];
+        };
+        /**
+         * SearchHitOut
+         * @description One result with the evidence for why it matched; segments are for video moments.
+         */
+        SearchHitOut: {
+            asset: components["schemas"]["AssetOut"];
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Matched Fields */
+            matched_fields: components["schemas"]["MatchedField"][];
+            /** Score */
+            score: number;
+            /** Segment Id */
+            segment_id?: string | null;
+            /** Start Ms */
+            start_ms?: number | null;
+            /** Summary */
+            summary: string | null;
+        };
+        /**
+         * SearchMode
+         * @description How a search found its results.
+         * @enum {string}
+         */
+        SearchMode: "hybrid" | "keyword" | "filters";
+        /**
+         * SearchOut
+         * @description A page of results and what the search applied.
+         */
+        SearchOut: {
+            filters: components["schemas"]["SearchFiltersBody"];
+            /** Hits */
+            hits: components["schemas"]["SearchHitOut"][];
+            mode: components["schemas"]["SearchMode"];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Parsed */
+            parsed: ("media" | "orientation" | "captured")[];
+            /** Query */
+            query: string;
+        };
+        /**
+         * SearchRequestBody
+         * @description Search text, explicit filters and the page to return.
+         */
+        SearchRequestBody: {
+            /** Cursor */
+            cursor?: string | null;
+            filters?: components["schemas"]["SearchFiltersBody"];
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /**
+             * Parse Query
+             * @default true
+             */
+            parse_query: boolean;
+            /**
+             * Query
+             * @default
+             */
+            query: string;
         };
         /**
          * SessionInfo
@@ -3752,6 +4011,103 @@ export interface operations {
             };
         };
     };
+    ask_assistant_api_v1_orgs__org_id__assistant_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_conversation_api_v1_orgs__org_id__assistant_conversations__conversation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_conversation_api_v1_orgs__org_id__assistant_conversations__conversation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_audit_events_api_v1_orgs__org_id__audit_get: {
         parameters: {
             query?: {
@@ -4353,6 +4709,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_v1_orgs__org_id__search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_features_api_v1_orgs__org_id__search_features_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchFeaturesOut"];
                 };
             };
             /** @description Validation Error */

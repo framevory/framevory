@@ -209,6 +209,7 @@ class AiConfig(StrictModel):
 
     mode: AiMode = AiMode.EXTERNAL
     tasks: AiTasksConfig = Field(default_factory=AiTasksConfig)
+    embedding_next: EmbeddingTaskConfig | None = None
     allow_org_overrides: bool = False
     org_providers: tuple[ProviderName, ...] = ()
     org_endpoints: tuple[AnyHttpUrl, ...] = ()
@@ -231,7 +232,47 @@ class AiConfig(StrictModel):
         for provider in self.org_providers:
             if not provider_allowed(self.mode, provider):
                 raise ValueError(f"org provider {provider} is not allowed in {self.mode} mode")
+        self._check_next_profile()
         return self
+
+    def _check_next_profile(self) -> None:
+        """Require a candidate profile to sit beside a default one under another name."""
+        candidate, current = self.embedding_next, self.tasks.embedding
+        if candidate is None:
+            return
+        if current is None:
+            raise ValueError("embedding_next needs tasks.embedding")
+        if candidate.profile == current.profile:
+            raise ValueError("embedding_next must use another profile name")
+        for endpoint in [candidate] + ([candidate.fallback] if candidate.fallback else []):
+            if not provider_allowed(self.mode, endpoint.provider):
+                raise ValueError(f"embedding_next provider {endpoint.provider} is not allowed")
+            if not provider_supports(endpoint.provider, AiTask.EMBEDDING):
+                raise ValueError(f"provider {endpoint.provider} does not support embedding")
+
+    def embedding_profiles(self) -> tuple[EmbeddingTaskConfig, ...]:
+        """Return the configured embedding profiles, the default one first."""
+        return tuple(item for item in (self.tasks.embedding, self.embedding_next) if item)
+
+
+class AssistantConfig(StrictModel):
+    """Limits of the search assistant."""
+
+    max_tool_rounds: int = Field(default=3, ge=1, le=5)
+    max_results: int = Field(default=12, ge=1, le=50)
+    history_messages: int = Field(default=20, ge=2, le=100)
+    retention_days: int = Field(default=30, ge=1, le=3650)
+
+
+class SearchConfig(StrictModel):
+    """Ranking, relevance threshold and query embedding of hybrid search."""
+
+    rrf_k: int = Field(default=60, ge=1, le=1000)
+    min_similarity: float = Field(default=0.3, ge=-1.0, le=1.0)
+    max_candidates: int = Field(default=200, ge=10, le=2000)
+    query_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
+    query_cache_seconds: int = Field(default=600, ge=0, le=86_400)
+    assistant: AssistantConfig = Field(default_factory=AssistantConfig)
 
 
 class BackupConfig(StrictModel):
@@ -316,6 +357,7 @@ class FramevoryConfig(StrictModel):
     storage: StorageConfig = Field(default_factory=StorageConfig)
     media: MediaConfig = Field(default_factory=MediaConfig)
     ai: AiConfig = Field(default_factory=AiConfig)
+    search: SearchConfig = Field(default_factory=SearchConfig)
     backup: BackupConfig = Field(default_factory=BackupConfig)
     security: SecurityConfig = Field(default_factory=SecurityConfig)
     auth: AuthConfig = Field(default_factory=AuthConfig)

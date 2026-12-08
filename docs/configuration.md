@@ -243,6 +243,26 @@ An embedding fallback must use the same model, because vectors of two models can
 compared. Framevory checks that image descriptions are JSON objects with the expected fields
 and treats their text as data, never as instructions.
 
+### Changing the embedding model
+
+Vectors of two models are never compared. To move search to another model without a gap,
+add the new model as `ai.embedding_next`, with the same keys as `ai.tasks.embedding` and
+another `profile` name:
+
+```yaml
+ai:
+  embedding_next:
+    provider: openai
+    model: select-the-new-embedding-model
+    secret_ref: ai_default
+    profile: text-v2
+    dimensions: 1024
+```
+
+After a restart, Framevory makes vectors of new descriptions for both profiles. Search uses
+only the active profile. See [Administration](administration.md#search-profiles) for the
+commands that fill, measure and activate the new profile.
+
 ### Organization providers
 
 | Key | Default | Meaning |
@@ -260,10 +280,30 @@ instance default without the organization's choice.
 
 ### Development without keys
 
-`scripts/fake-ai-provider.py` is a fake OpenAI-compatible server. It returns fixed answers
-and runs no model. Use it to develop and test without accounts:
+`scripts/fake-ai-provider.py` is a fake OpenAI-compatible server that runs no model. It
+gives each image one of a few fixed descriptions, makes vectors from the words of a text, and
+answers assistant questions with one search. Use it to develop and test without accounts:
 
 ```bash
 FRAMEVORY_CONFIG_FILE=./framevory.fake-ai.yaml \
   bash scripts/dev-stack.sh -f deploy/compose/compose.fake-ai.yaml up -d --build --wait
 ```
+
+## `search`
+
+Search combines word matches with embedding similarity. Without an `embedding` task, or when
+the provider does not answer, search uses only word matches.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `min_similarity` | `0.3` | Lowest cosine similarity for a match by meaning. This value is not yet measured with real models; test it with `framevory-admin search evaluate`. |
+| `rrf_k` | `60` | Constant of reciprocal rank fusion. Larger values give lower ranks more weight. |
+| `max_candidates` | `200` | Results that each method keeps before fusion. |
+| `query_timeout_seconds` | `5` | Time to embed the search text. After it, search uses only word matches. |
+| `query_cache_seconds` | `600` | Time that Redis keeps the vector of a search text. `0` turns the cache off. |
+| `assistant.max_tool_rounds` | `3` | Searches that the assistant can make for one question. |
+| `assistant.max_results` | `12` | Results of each assistant search. |
+| `assistant.history_messages` | `20` | Earlier messages that the assistant gets with a question. |
+| `assistant.retention_days` | `30` | Days after the last question before Framevory deletes a conversation. |
+
+Word matches use English word forms. The assistant needs the `assistant` AI task.

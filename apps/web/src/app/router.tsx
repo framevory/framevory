@@ -26,6 +26,8 @@ import { LibraryPage } from "../features/library/LibraryPage";
 import { MembersPage } from "../features/org/MembersPage";
 import { OrgAuditPage } from "../features/org/OrgAuditPage";
 import { SourcesPage } from "../features/org/SourcesPage";
+import { searchParams } from "../features/search/search";
+import { SearchPage } from "../features/search/SearchPage";
 import { HomeRedirect } from "./HomeRedirect";
 
 interface LoginSearch {
@@ -77,6 +79,16 @@ const routes = [
     component: () => (
       <RequireSession>
         <AssetPage />
+      </RequireSession>
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/app/$orgSlug/search",
+    validateSearch: searchParams,
+    component: () => (
+      <RequireSession>
+        <SearchPage />
       </RequireSession>
     ),
   }),

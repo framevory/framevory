@@ -106,6 +106,48 @@ docker compose exec api framevory-admin media reindex
   `FRAMEVORY_WORKER_MEMORY` larger than the decoder limit multiplied by the concurrency, or
   lower the limit or the concurrency.
 
+## Search
+
+Members search on the **Search** page or with the field above the library. Results contain
+only files of sources that the member can see. Framevory finds dates, orientation and file
+types in the words, for example "vertical photos from 2024", and shows them as filters.
+Remove a filter to search again without it. The filters below the field replace filters
+that Framevory finds in the words. When search by meaning is not available, the page shows
+that it shows only word matches.
+
+When the `assistant` AI task is configured, the **Assistant** panel answers questions about
+the library. It searches with the permissions of the member and cites only files that its
+searches returned and that the member can still see. The assistant sends the question and
+the names, dates and descriptions of matching files to the AI provider. Each member sees
+only their own conversations. **Clear conversation** deletes one. Framevory deletes
+conversations `search.assistant.retention_days` after the last question.
+
+### Search profiles
+
+A profile is the vector space of one embedding model. Search uses one active profile. To
+change the model, add it as `ai.embedding_next` (see
+[Configuration](configuration.md#changing-the-embedding-model)), restart Framevory and run
+these commands from a shell on the server:
+
+```bash
+docker compose exec api framevory-admin search profiles
+docker compose exec api framevory-admin search backfill --profile text-v2
+docker compose exec -T api framevory-admin search evaluate --org studio --queries /dev/stdin < gold.json
+docker compose exec api framevory-admin search activate text-v2
+```
+
+| Command | Effect |
+|---|---|
+| `search profiles` | Shows each profile, whether it is active and how many descriptions have a vector. |
+| `search backfill --profile NAME` | Queues vectors for descriptions that have none in the profile. This uses AI quota. |
+| `search evaluate --org SLUG --queries FILE` | Shows recall@20 and nDCG@20 of each configured profile. Add `--profile NAME` for one profile. |
+| `search activate NAME` | Makes search use the profile. It refuses a profile with missing vectors; `--force` activates it anyway. |
+
+The query file is a JSON list such as
+`[{"query": "red car at night", "relevant": ["ASSET-ID"]}]`. The evaluation sees all sources
+of the organization. To go back, activate the previous profile; the command prints its name.
+Keep the previous model in the configuration until you do not need to go back.
+
 ## AI providers
 
 Instance admins see the AI configuration on **Instance > AI providers**: the mode, the

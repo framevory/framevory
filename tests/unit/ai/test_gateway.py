@@ -96,6 +96,10 @@ class FakePlanner:
         """Return the plan with the requested task."""
         return TaskPlan(task, self.plan_value.limits, self.plan_value.routes, "text-v1")
 
+    async def plan_profile(self, profile: str) -> TaskPlan:
+        """Return the plan for an embedding profile."""
+        return TaskPlan(AiTask.EMBEDDING, self.plan_value.limits, self.plan_value.routes, profile)
+
 
 @dataclass
 class FakeLimiter:

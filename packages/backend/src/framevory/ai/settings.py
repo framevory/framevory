@@ -295,6 +295,18 @@ class AiSettingsService:
                 return TaskPlan(task, limits, (self._override_route(override, limits),))
         if settings is None:
             raise AiNotConfiguredError(f"No provider is configured for {task}")
+        return self._instance_plan(task, settings)
+
+    async def plan_profile(self, profile: str) -> TaskPlan:
+        """Return the routes of the embedding configuration with this profile name."""
+        for settings in self._config.embedding_profiles():
+            if settings.profile == profile:
+                return self._instance_plan(AiTask.EMBEDDING, settings)
+        raise AiNotConfiguredError(f"No embedding provider is configured for profile {profile}")
+
+    def _instance_plan(self, task: AiTask, settings: AiTaskConfig) -> TaskPlan:
+        """Build the primary and fallback routes of an instance task configuration."""
+        limits = TaskLimits.of(settings)
         routes = [self._instance_route(task, settings, settings, limits, fallback=False)]
         if settings.fallback is not None:
             routes.append(

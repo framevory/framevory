@@ -8,6 +8,7 @@ import {
   Home,
   LogOut,
   ScrollText,
+  Search,
   Settings,
   ShieldCheck,
   Users,
@@ -91,6 +92,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 icon={<Home aria-hidden className={icon} />}
               >
                 {t("nav.library")}
+              </NavLink>
+              <NavLink
+                to="/app/$orgSlug/search"
+                params={{ orgSlug: current.slug }}
+                icon={<Search aria-hidden className={icon} />}
+              >
+                {t("nav.search")}
               </NavLink>
               <NavLink
                 to="/app/$orgSlug/duplicates"

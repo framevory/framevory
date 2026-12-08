@@ -4,13 +4,16 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
+import respx
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from redis.asyncio import Redis
 
-from framevory.config.schema import FramevoryConfig, LocalRootConfig
+from fake_ai import FakeProvider
+from framevory.config.schema import AiConfig, FramevoryConfig, LocalRootConfig
 from framevory.config.secrets import SecretResolver
 from framevory_api.app import create_app
+from integration.search_support import OPENAI, SEARCH_AI_SETTINGS
 from integration.support import ClientFactory
 
 
@@ -89,3 +92,40 @@ async def storage_client(storage_app: FastAPI) -> AsyncIterator[ClientFactory]:
 async def client(new_client: ClientFactory) -> AsyncClient:
     """Return a single anonymous client."""
     return new_client()
+
+
+@pytest_asyncio.fixture
+async def search_app(
+    config: FramevoryConfig,
+    secrets: SecretResolver,
+    migrated: None,
+    redis: Redis,
+    media_root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> AsyncIterator[FastAPI]:
+    """Run the API with hosted AI, a low similarity floor and a local root for alpha."""
+    monkeypatch.setenv("FRAMEVORY_SECRET_AI_TEST", "instance-key")
+    root = LocalRootConfig(
+        id="media", display_name="Media", path=str(media_root), organizations=("alpha",)
+    )
+    storage = config.storage.model_copy(update={"local_roots": (root,)})
+    search = config.search.model_copy(update={"min_similarity": 0.2})
+    ai = AiConfig.model_validate(SEARCH_AI_SETTINGS)
+    app = create_app(
+        config.model_copy(update={"storage": storage, "ai": ai, "search": search}), secrets
+    )
+    async with app.router.lifespan_context(app):
+        yield app
+
+
+@pytest_asyncio.fixture
+async def search_clients(search_app: FastAPI) -> AsyncIterator[ClientFactory]:
+    """Create clients of the search test application."""
+    async for factory in _client_factory(search_app):
+        yield factory
+
+
+@pytest.fixture
+def fake_provider(respx_mock: respx.MockRouter) -> FakeProvider:
+    """Mock the hosted provider with deterministic answers; other requests fail the test."""
+    return FakeProvider(respx_mock, OPENAI)

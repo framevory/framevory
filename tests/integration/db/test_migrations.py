@@ -1,4 +1,5 @@
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import Connection, text
@@ -7,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from framevory.config.schema import FramevoryConfig
 from framevory.config.secrets import SecretResolver
-from framevory.db.migrate import upgrade_database
+from framevory.db.migrate import alembic_config, upgrade_database
 from framevory.db.models import Base
 
 
@@ -28,6 +29,37 @@ async def test_models_match_migrated_schema(owner_engine: AsyncEngine) -> None:
     async with owner_engine.connect() as connection:
         differences = await connection.run_sync(_schema_differences)
     assert differences == []
+
+
+async def test_search_revision_rolls_back_and_applies_again(
+    config: FramevoryConfig, secrets: SecretResolver, owner_engine: AsyncEngine
+) -> None:
+    """Revision 0005 removes its tables and functions, then applies again cleanly."""
+    async with owner_engine.begin() as connection:
+        await connection.run_sync(lambda sync: command.downgrade(alembic_config(sync), "0004"))
+        tables = set(
+            await connection.scalars(
+                text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+            )
+        )
+        functions = set(
+            await connection.scalars(
+                text("SELECT proname FROM pg_proc WHERE proname LIKE 'search_document%'")
+            )
+        )
+        active = await connection.scalar(
+            text(
+                "SELECT count(*) FROM information_schema.columns"
+                " WHERE table_name = 'embedding_profiles' AND column_name = 'active'"
+            )
+        )
+    assert not tables & {"search_documents", "assistant_conversations", "assistant_messages"}
+    assert (functions, active) == (set(), 0)
+    await upgrade_database(config.database, secrets)
+    async with owner_engine.connect() as connection:
+        assert await connection.run_sync(_schema_differences) == []
+        version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
+    assert version == "0005"
 
 
 async def test_application_role_cannot_bypass_security(app_engine: AsyncEngine) -> None:
