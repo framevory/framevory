@@ -28,6 +28,7 @@ TOOL_NAME = "search_assets"
 CITATION = re.compile(r"\[asset:([^\]\s]{1,64})\]")
 EXTRA_SPACES = re.compile(r"[ \t]{2,}")
 RESULT_DESCRIPTION_CHARS = 200
+MAX_CALLS_PER_ROUND = 3
 SYSTEM_PROMPT = """You help members of an organization find pictures and videos in their library.
 Use the search_assets tool to look for assets; you may refine the search a few times.
 Answer only from tool results and never invent assets.
@@ -192,8 +193,11 @@ class AssistantService:
             ]
             self._store(db, conversation, "assistant", generation.text, tool_calls=calls)
             messages.append(Message("assistant", generation.text, tuple(generation.tool_calls)))
-            for call in generation.tool_calls:
-                content, hits = await self._run_tool(db, access, call)
+            for index, call in enumerate(generation.tool_calls):
+                if index < MAX_CALLS_PER_ROUND:
+                    content, hits = await self._run_tool(db, access, call)
+                else:
+                    content, hits = json.dumps({"error": "too_many_calls"}), None
                 if hits is not None:
                     results = hits
                     returned.update(hit.asset.id for hit in hits)
