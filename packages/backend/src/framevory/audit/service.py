@@ -40,15 +40,15 @@ class AuditLog:
             db.add(_to_event(entry))
 
     async def list_for_tenant(
-        self, db: AsyncSession, tenant_id: UUID, *, limit: int, before: UUID | None = None
+        self, db: AsyncSession, tenant_id: UUID | None, *, limit: int, before: UUID | None = None
     ) -> Sequence[AuditEvent]:
-        """Return a tenant's events, newest first, older than an optional cursor."""
-        statement = (
-            select(AuditEvent)
-            .where(AuditEvent.tenant_id == tenant_id)
-            .order_by(AuditEvent.id.desc())
-            .limit(limit)
+        """Return a tenant's events, or instance events for None, newest first before a cursor."""
+        scope = (
+            AuditEvent.tenant_id.is_(None)
+            if tenant_id is None
+            else AuditEvent.tenant_id == tenant_id
         )
+        statement = select(AuditEvent).where(scope).order_by(AuditEvent.id.desc()).limit(limit)
         if before is not None:
             statement = statement.where(AuditEvent.id < before)
         return (await db.scalars(statement)).all()
