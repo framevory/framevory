@@ -1,8 +1,11 @@
-import os
-
 from celery import Celery
 
 QUEUES = ("sync", "media_cpu", "inference", "embeddings", "maintenance")
+
+
+def ping() -> str:
+    """Return a constant to prove the worker consumes tasks."""
+    return "pong"
 
 
 def create_celery(broker_url: str) -> Celery:
@@ -16,13 +19,5 @@ def create_celery(broker_url: str) -> Celery:
         broker_connection_retry_on_startup=True,
         result_backend=None,
     )
+    app.task(name="framevory.ping")(ping)
     return app
-
-
-app = create_celery(os.environ.get("FRAMEVORY_BROKER_URL", "redis://redis:6379/0"))
-
-
-@app.task(name="framevory.ping")
-def ping() -> str:
-    """Return a constant to prove the worker consumes tasks."""
-    return "pong"
