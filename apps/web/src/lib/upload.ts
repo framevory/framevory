@@ -1,4 +1,5 @@
-import { createSHA256 } from "hash-wasm";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 
 import { api, ApiProblem, readCookie, unwrap, type Schemas } from "./api/client";
 
@@ -39,22 +40,18 @@ function resumeId(orgId: string, file: File): string {
 
 /** Return the SHA-256 of a file, read in chunks so that large files fit in memory. */
 async function hashFile(file: File, onProgress: (fraction: number) => void): Promise<string> {
-  const hasher = await createSHA256();
-  hasher.init();
+  const hasher = sha256.create();
   for (let offset = 0; offset < file.size; offset += HASH_CHUNK_BYTES) {
     const chunk = await file.slice(offset, offset + HASH_CHUNK_BYTES).arrayBuffer();
     hasher.update(new Uint8Array(chunk));
     onProgress(Math.min(1, (offset + chunk.byteLength) / file.size));
   }
-  return hasher.digest("hex");
+  return bytesToHex(hasher.digest());
 }
 
 /** Return the base64 SHA-256 of one part. */
-async function hashPart(data: ArrayBuffer): Promise<string> {
-  const hasher = await createSHA256();
-  hasher.init();
-  hasher.update(new Uint8Array(data));
-  return toBase64(hasher.digest("binary"));
+function hashPart(data: ArrayBuffer): string {
+  return toBase64(sha256(new Uint8Array(data)));
 }
 
 /** Send one part with its checksum and the CSRF header. */
@@ -67,7 +64,7 @@ async function sendPart(
 ): Promise<void> {
   const headers = new Headers({
     "Content-Type": "application/octet-stream",
-    "Content-Digest": `sha-256=:${await hashPart(data)}:`,
+    "Content-Digest": `sha-256=:${hashPart(data)}:`,
   });
   const csrf = readCookie("fv_csrf");
   if (csrf) headers.set("X-CSRF-Token", csrf);
@@ -128,10 +125,10 @@ async function sendFile(
   const saved = localStorage.getItem(storageKey);
   let resume = saved ? (JSON.parse(saved) as Resume) : undefined;
   if (!resume) {
-    const sha256 = await hashFile(file, (fraction) => {
+    const digest = await hashFile(file, (fraction) => {
       onProgress({ phase: "hashing", fraction });
     });
-    resume = { key: newKey(), sha256 };
+    resume = { key: newKey(), sha256: digest };
     localStorage.setItem(storageKey, JSON.stringify(resume));
   }
   let upload = await unwrap(
