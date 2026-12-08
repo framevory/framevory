@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import CheckConstraint, ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
+from framevory.common.clock import utcnow
 from framevory.common.ids import uuid7
 from framevory.db.base import Base
 
@@ -38,4 +39,7 @@ class AuditEvent(Base):
     result: Mapped[str] = mapped_column(String(16))
     request_id: Mapped[str | None] = mapped_column(String(64))
     details: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
-    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        default=utcnow,
+        server_default=func.now(),  # client default avoids RETURNING blocked by RLS
+    )
