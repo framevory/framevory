@@ -3,29 +3,14 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
-import { mockApi, ORGANIZATION, USER } from "../../test/mockApi";
+import { assetOut, mockApi, ORGANIZATION, USER } from "../../test/mockApi";
 
 const ASSETS = `/api/v1/orgs/${ORGANIZATION.id}/assets`;
-
-/** Return an asset as the API describes it. */
-function asset(id: string, name: string, status: string) {
-  return {
-    id,
-    source_id: "0190a000-0000-7000-8000-0000000000cc",
-    name,
-    media_type: "image/jpeg",
-    size: 2048,
-    status,
-    modified_at: null,
-    created_at: "2026-12-08T10:00:00Z",
-    updated_at: "2026-12-08T10:00:00Z",
-  };
-}
 
 /** Render the library of the test organization with a role. */
 function renderLibrary(
   role: string,
-  assets: ReturnType<typeof asset>[],
+  assets: ReturnType<typeof assetOut>[],
   handlers: Parameters<typeof mockApi>[0] = {},
 ) {
   const calls = mockApi({
@@ -41,8 +26,8 @@ function renderLibrary(
 describe("library", () => {
   it("lists assets with download links", async () => {
     renderLibrary("editor", [
-      asset("0190a000-0000-7000-8000-000000000101", "beach.jpg", "ready"),
-      asset("0190a000-0000-7000-8000-000000000102", "gone.jpg", "missing"),
+      assetOut("0190a000-0000-7000-8000-000000000101", "beach.jpg", "ready"),
+      assetOut("0190a000-0000-7000-8000-000000000102", "gone.jpg", "missing"),
     ]);
     expect(await screen.findByText("beach.jpg")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Download beach.jpg" })).toHaveAttribute(
@@ -52,6 +37,18 @@ describe("library", () => {
     expect(screen.queryByRole("link", { name: "Download gone.jpg" })).not.toBeInTheDocument();
     expect(screen.getByText("Missing")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
+  });
+
+  it("shows thumbnails that open the asset page", async () => {
+    const id = "0190a000-0000-7000-8000-000000000101";
+    renderLibrary("viewer", [
+      { ...assetOut(id, "beach.jpg", "ready"), thumbnail_url: `${ASSETS}/${id}/thumbnail?v=1` },
+      assetOut("0190a000-0000-7000-8000-000000000102", "busy.jpg", "pending"),
+    ]);
+    const link = await screen.findByRole("link", { name: "beach.jpg" });
+    expect(link).toHaveAttribute("href", `/app/studio/assets/${id}`);
+    expect(link.querySelector("img")).toHaveAttribute("src", `${ASSETS}/${id}/thumbnail?v=1`);
+    expect(screen.getByText("Processing")).toBeInTheDocument();
   });
 
   it("hides uploads from viewers", async () => {

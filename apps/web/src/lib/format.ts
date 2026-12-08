@@ -18,3 +18,12 @@ export function formatDateTime(value: string, locale?: string): string {
     new Date(value),
   );
 }
+
+/** Format a capture time as stored, without a shift to the local time zone. */
+export function formatCaptureTime(value: string, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}
