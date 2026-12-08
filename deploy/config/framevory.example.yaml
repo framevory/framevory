@@ -11,6 +11,12 @@ storage:
     bucket: framevory-media
     access_key_ref: storage_access_key
     secret_key_ref: storage_secret_key
+  local_roots:
+    - id: archive
+      display_name: Photo archive
+      path: /media/local
+      organizations: [my-studio]
+  max_upload_bytes: 53687091200
 ai:
   mode: external
   tasks:

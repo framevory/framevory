@@ -132,18 +132,12 @@ services:
 
   scheduler:
     <<: *backend
-    command:
-      - celery
-      - -A
-      - framevory_worker.main
-      - beat
-      - --schedule
-      - /tmp/celerybeat-schedule
-      - --loglevel
-      - INFO
+    command: ["python", "-m", "framevory_worker.scheduler"]
     networks:
       - data
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     deploy:

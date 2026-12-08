@@ -5,9 +5,11 @@ description = "Framevory domain modules shared by the API and workers."
 license = "AGPL-3.0-only"
 requires-python = ">=3.12"
 dependencies = [
+    "aiobotocore>=2.23",
     "alembic>=1.16",
     "argon2-cffi>=25.1",
     "asyncpg>=0.30",
+    "cryptography>=44",
     "httpx>=0.28",
     "pydantic>=2.10",
     "pyjwt[crypto]>=2.10",

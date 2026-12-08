@@ -1,5 +1,14 @@
 import { Link, type LinkProps, useNavigate, useParams, useRouter } from "@tanstack/react-router";
-import { Building2, Home, LogOut, ScrollText, Settings, ShieldCheck, Users } from "lucide-react";
+import {
+  Building2,
+  FolderTree,
+  Home,
+  LogOut,
+  ScrollText,
+  Settings,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -77,7 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 params={{ orgSlug: current.slug }}
                 icon={<Home aria-hidden className={icon} />}
               >
-                {t("nav.home")}
+                {t("nav.library")}
               </NavLink>
               <NavLink
                 to="/org-admin/$orgSlug/members"
@@ -87,13 +96,22 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {t("nav.members")}
               </NavLink>
               {current.role === "admin" && (
-                <NavLink
-                  to="/org-admin/$orgSlug/audit"
-                  params={{ orgSlug: current.slug }}
-                  icon={<ScrollText aria-hidden className={icon} />}
-                >
-                  {t("nav.orgAudit")}
-                </NavLink>
+                <>
+                  <NavLink
+                    to="/org-admin/$orgSlug/sources"
+                    params={{ orgSlug: current.slug }}
+                    icon={<FolderTree aria-hidden className={icon} />}
+                  >
+                    {t("nav.sources")}
+                  </NavLink>
+                  <NavLink
+                    to="/org-admin/$orgSlug/audit"
+                    params={{ orgSlug: current.slug }}
+                    icon={<ScrollText aria-hidden className={icon} />}
+                  >
+                    {t("nav.orgAudit")}
+                  </NavLink>
+                </>
               )}
             </>
           )}

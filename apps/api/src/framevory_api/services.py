@@ -1,24 +1,31 @@
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 
 import httpx
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from framevory.assets.service import AssetService
 from framevory.audit.service import AuditLog
 from framevory.auth.admin import UserAdminService
 from framevory.auth.oidc import OidcService
 from framevory.auth.passwords import Passwords
 from framevory.auth.service import AuthService
 from framevory.auth.sessions import SessionService
+from framevory.common.crypto import SecretBox
 from framevory.common.ratelimit import FailureLimiter
 from framevory.config.schema import FramevoryConfig
 from framevory.config.secrets import SecretResolver
 from framevory.config.urls import redis_url
 from framevory.db.engine import create_engine, database_url, session_factory
+from framevory.jobs.service import JobQueue
 from framevory.orgs.groups import GroupService
 from framevory.orgs.invitations import InvitationService
 from framevory.orgs.service import OrganizationService
+from framevory.sources.service import SourceService
+from framevory.storage.managed import ManagedStore, open_managed_store
 from framevory.system.setup import SetupService
+from framevory.uploads.service import UploadService
 
 
 @dataclass(frozen=True)
@@ -40,6 +47,12 @@ class Services:
     user_admin: UserAdminService
     oidc: OidcService
     http: httpx.AsyncClient
+    managed: ManagedStore
+    jobs: JobQueue
+    sources: SourceService
+    uploads: UploadService
+    assets: AssetService
+    stack: AsyncExitStack
 
     @property
     def secure_cookies(self) -> bool:
@@ -51,14 +64,17 @@ class Services:
         return str(self.config.instance.public_url).rstrip("/") + path
 
     async def close(self) -> None:
-        """Release database and Redis connections."""
+        """Release storage, database and Redis connections."""
+        await self.stack.aclose()
         await self.http.aclose()
         await self.redis.aclose()
         await self.engine.dispose()
 
 
-def build_services(config: FramevoryConfig, secrets: SecretResolver) -> Services:
-    """Create the shared resources from configuration."""
+async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Services:
+    """Create the shared resources from configuration and open managed storage."""
+    stack = AsyncExitStack()
+    managed = await stack.enter_async_context(open_managed_store(config.storage.managed, secrets))
     engine = create_engine(database_url(config.database, secrets))
     factory = session_factory(engine)
     redis = Redis.from_url(redis_url(config.redis, secrets))
@@ -70,6 +86,9 @@ def build_services(config: FramevoryConfig, secrets: SecretResolver) -> Services
     auth = AuthService(security, sessions, passwords, limiter, audit)
     organizations = OrganizationService(audit)
     http = httpx.AsyncClient(timeout=10.0, follow_redirects=False)
+    box = SecretBox(secrets.resolve(security.secret_key_ref).get_secret_value().encode())
+    jobs = JobQueue()
+    sources = SourceService(config.storage, box, managed, jobs, audit)
     return Services(
         config=config,
         engine=engine,
@@ -86,4 +105,10 @@ def build_services(config: FramevoryConfig, secrets: SecretResolver) -> Services
         user_admin=UserAdminService(auth, sessions, audit),
         oidc=OidcService(config.auth.oidc, secrets, redis, audit, http),
         http=http,
+        managed=managed,
+        jobs=jobs,
+        sources=sources,
+        uploads=UploadService(config.storage, managed, sources, jobs, audit),
+        assets=AssetService(audit),
+        stack=stack,
     )

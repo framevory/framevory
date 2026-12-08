@@ -9,6 +9,7 @@ _SET_CONTEXT = text(
     " set_config('app.instance_admin', :instance_admin, true)"
 )
 _SET_INVITATION = text("SELECT set_config('app.invitation_token_hash', :token_hash, true)")
+_SET_WORKER = text("SELECT set_config('app.worker', 'on', true)")
 
 
 async def set_request_context(
@@ -32,3 +33,9 @@ async def set_request_context(
 async def allow_invitation_lookup(session: AsyncSession, token_hash: bytes) -> None:
     """Let the current transaction read the invitation that matches a token hash."""
     await session.execute(_SET_INVITATION, {"token_hash": token_hash.hex()})
+
+
+async def set_worker_context(session: AsyncSession, tenant_id: UUID | None = None) -> None:
+    """Let a background worker claim jobs and act for one organization in this transaction."""
+    await set_request_context(session, tenant_id=tenant_id)
+    await session.execute(_SET_WORKER)

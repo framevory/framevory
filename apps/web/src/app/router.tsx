@@ -17,9 +17,10 @@ import { InvitePage } from "../features/auth/InvitePage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { ResetPasswordPage } from "../features/auth/ResetPasswordPage";
 import { SetupPage } from "../features/auth/SetupPage";
+import { LibraryPage } from "../features/library/LibraryPage";
 import { MembersPage } from "../features/org/MembersPage";
 import { OrgAuditPage } from "../features/org/OrgAuditPage";
-import { OrgHomePage } from "../features/org/OrgHomePage";
+import { SourcesPage } from "../features/org/SourcesPage";
 import { HomeRedirect } from "./HomeRedirect";
 
 interface LoginSearch {
@@ -61,7 +62,7 @@ const routes = [
     path: "/app/$orgSlug",
     component: () => (
       <RequireSession>
-        <OrgHomePage />
+        <LibraryPage />
       </RequireSession>
     ),
   }),
@@ -71,6 +72,15 @@ const routes = [
     component: () => (
       <RequireSession>
         <MembersPage />
+      </RequireSession>
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/org-admin/$orgSlug/sources",
+    component: () => (
+      <RequireSession>
+        <SourcesPage />
       </RequireSession>
     ),
   }),

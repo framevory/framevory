@@ -48,3 +48,9 @@ class RateLimitedError(DomainError):
     def __init__(self, retry_after_seconds: int) -> None:
         super().__init__("Too many attempts. Try again later.")
         self.retry_after_seconds = retry_after_seconds
+
+
+class ServiceUnavailableError(DomainError):
+    """A dependency such as storage cannot serve the request now."""
+
+    code = "service_unavailable"

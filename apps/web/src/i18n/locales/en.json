@@ -67,7 +67,6 @@
   "nav": {
     "main": "Main navigation",
     "organization": "Organization",
-    "home": "Home",
     "members": "Members and groups",
     "orgAudit": "Audit log",
     "account": "Account",
@@ -75,7 +74,9 @@
     "users": "Users",
     "organizations": "Organizations",
     "instanceAudit": "Instance audit log",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "library": "Library",
+    "sources": "Sources"
   },
   "members": {
     "title": "Members of {{organization}}",
@@ -180,6 +181,136 @@
     "oidc_failed": "The external sign-in did not succeed. Try again.",
     "oidc_unmapped": "This external account is not linked to a Framevory user. Sign in with your password and link it in your account settings.",
     "identity_in_use": "This external account is linked to another user.",
-    "last_sign_in_method": "Set a password before you remove your last sign-in method."
+    "last_sign_in_method": "Set a password before you remove your last sign-in method.",
+    "path_escape": "This path is outside the media folder.",
+    "folder_not_found": "This folder does not exist on the server.",
+    "local_root_not_found": "This media folder is not available to the organization.",
+    "endpoint_not_allowed": "Framevory does not connect to this address.",
+    "storage_unavailable": "The storage cannot be reached. Try again later.",
+    "service_unavailable": "A service is not available. Try again later.",
+    "source_name_taken": "A source with this name already exists.",
+    "managed_source": "You cannot change the uploads source.",
+    "not_syncable": "This source does not need a sync.",
+    "source_paused": "This source is paused. Resume it first.",
+    "credentials_unreadable": "The stored credentials cannot be read. Enter them again.",
+    "missing_credentials": "Enter the access key and the secret key.",
+    "empty_file": "The file is empty.",
+    "file_too_large": "The file is larger than the instance limit.",
+    "unsupported_media_type": "This file type is not supported.",
+    "idempotency_conflict": "Another upload of this file is different. Try again.",
+    "invalid_part": "A part of the upload is not valid.",
+    "upload_closed": "This upload is closed.",
+    "upload_expired": "This upload expired. Start it again.",
+    "part_size_mismatch": "A part of the upload has the wrong size.",
+    "checksum_mismatch": "The file changed during the upload. Try again.",
+    "parts_missing": "Some parts of the upload are missing.",
+    "digest_required": "A part of the upload has no checksum.",
+    "invalid_file_name": "The file name is not valid.",
+    "read_only_source": "Files of this source are read-only in Framevory.",
+    "job_not_failed": "Only failed jobs can be retried.",
+    "range_not_satisfiable": "The requested part of the file does not exist.",
+    "payload_too_large": "The request is too large.",
+    "internal_error": "An unexpected error occurred.",
+    "unknown_job_kind": "This job type is not known.",
+    "lease_expired": "The job stopped unexpectedly.",
+    "not_supported": "This action is not supported."
+  },
+  "library": {
+    "chooseFiles": "Choose files to upload",
+    "upload": "Upload",
+    "uploaded": "Uploaded",
+    "uploadFailed": "Upload failed",
+    "waiting": "Waiting",
+    "phase": {
+      "hashing": "Checking file {{percent}}%",
+      "sending": "Sending {{percent}}%",
+      "verifying": "Verifying"
+    },
+    "name": "Name",
+    "type": "Type",
+    "size": "Size",
+    "status": "Status",
+    "added": "Added",
+    "download": "Download",
+    "downloadName": "Download {{name}}",
+    "loadMore": "Load more",
+    "statuses": {
+      "pending": "Processing",
+      "ready": "Ready",
+      "failed": "Failed",
+      "missing": "Missing",
+      "deleted": "Deleted"
+    },
+    "uploads": "Uploads"
+  },
+  "sources": {
+    "title": "Sources of {{organization}}",
+    "list": "Sources",
+    "none": "No sources yet.",
+    "kinds": {
+      "managed": "Uploads",
+      "local": "Server folder",
+      "s3": "S3 bucket"
+    },
+    "statuses": {
+      "active": "Active",
+      "paused": "Paused",
+      "error": "Error"
+    },
+    "restricted": "Restricted",
+    "lastSync": "Last sync {{time}}",
+    "errorCode": "Last error: {{code}}",
+    "actions": {
+      "sync": "Sync",
+      "test": "Test",
+      "pause": "Pause",
+      "resume": "Resume",
+      "delete": "Delete"
+    },
+    "confirmDelete": "Delete the source {{name}}? Its assets are removed from the library. The files stay in the source.",
+    "syncQueued": "A sync of {{name}} is queued.",
+    "testPassed": "Framevory can read {{name}}.",
+    "addLocal": "Add a server folder",
+    "noRoots": "The server has no media folders for this organization. An instance operator adds them in the configuration file.",
+    "name": "Name",
+    "root": "Media folder",
+    "chooseRoot": "Choose a folder",
+    "subpath": "Subfolder",
+    "subpathHint": "Optional. A path inside the media folder, for example 2026/events.",
+    "access": "Access",
+    "accessOrganization": "All members",
+    "accessRestricted": "Only selected groups",
+    "groups": "Groups with access",
+    "noGroups": "No groups yet. Admins always have access.",
+    "addS3": "Add an S3 bucket",
+    "endpoint": "Endpoint",
+    "endpointHint": "For example https://s3.eu-west-1.amazonaws.com.",
+    "bucket": "Bucket",
+    "region": "Region",
+    "prefix": "Prefix",
+    "prefixHint": "Optional. Only keys that start with this text.",
+    "accessKey": "Access key",
+    "secretKey": "Secret key",
+    "pathStyle": "Use path-style addresses",
+    "add": "Add source"
+  },
+  "jobs": {
+    "title": "Recent background jobs",
+    "none": "No jobs yet.",
+    "retry": "Retry",
+    "kinds": {
+      "upload.verify": "Verify upload",
+      "source.sync": "Sync source",
+      "uploads.cleanup": "Clean up expired uploads",
+      "assets.purge": "Purge deleted assets"
+    },
+    "states": {
+      "pending": "Pending",
+      "running": "Running",
+      "retry_wait": "Waiting to retry",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    }
   }
 }
