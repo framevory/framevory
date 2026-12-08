@@ -229,7 +229,10 @@
     "ai_request_rejected": "The AI provider refused the request.",
     "ai_auth_failed": "The AI provider refused the key. Check the key and the model.",
     "ai_invalid_output": "The AI provider returned an answer that Framevory cannot use.",
-    "ai_refused": "The AI provider refused to answer this request."
+    "ai_refused": "The AI provider refused to answer this request.",
+    "endpoint_required": "This provider needs an address. Choose one of the approved addresses.",
+    "api_key_required": "This provider needs an API key.",
+    "endpoint_not_approved": "The instance admin did not approve this address for organizations."
   },
   "library": {
     "chooseFiles": "Choose files to upload",

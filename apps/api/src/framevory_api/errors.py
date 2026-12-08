@@ -1,3 +1,4 @@
+import math
 from collections.abc import Mapping
 from http import HTTPStatus
 from typing import Any
@@ -7,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from framevory.ai.errors import AiUnavailableError
 from framevory.common.errors import (
     AuthenticationError,
     BadGatewayError,
@@ -88,6 +90,8 @@ def install_error_handlers(app: FastAPI) -> None:
         headers = None
         if isinstance(exc, RateLimitedError):
             headers = {"Retry-After": str(exc.retry_after_seconds)}
+        elif isinstance(exc, AiUnavailableError) and exc.retry_after is not None:
+            headers = {"Retry-After": str(math.ceil(exc.retry_after))}
         return problem(request, status, exc.code, exc.detail, headers=headers)
 
     @app.exception_handler(RequestValidationError)

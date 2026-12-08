@@ -166,10 +166,12 @@ async def test_org_admin_override_stays_inside_policy(ai_app: FastAPI, make_user
     denied = await put(root, "vision", {"provider": "gemini", "model": "m", "api_key": "k"})
     assert denied.json()["code"] == "provider_not_allowed"
     elsewhere = await put(root, "vision", {**local, "base_url": "http://127.0.0.2:11434"})
-    assert elsewhere.json()["code"] == "endpoint_not_allowed"
+    assert elsewhere.json()["code"] == "endpoint_not_approved"
     assert (await put(root, "embedding", local)).json()["code"] == "provider_not_allowed"
     missing_key = await put(root, "assistant", {"provider": "openai", "model": "m"})
-    assert missing_key.json()["code"] == "invalid_input"
+    assert missing_key.json()["code"] == "api_key_required"
+    no_address = await put(root, "vision", {"provider": "ollama", "model": "m"})
+    assert no_address.json()["code"] == "endpoint_required"
 
     saved = await put(root, "vision", local)
     assert saved.status_code == 200, saved.text

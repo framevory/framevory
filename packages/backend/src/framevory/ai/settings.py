@@ -390,13 +390,15 @@ class AiSettingsService:
         info = PROVIDERS[value.provider]
         if value.base_url is None:
             if info.default_base_url is None:
-                raise InvalidInputError(f"{value.provider} needs an endpoint address")
+                raise InvalidInputError(
+                    f"{value.provider} needs an endpoint address", code="endpoint_required"
+                )
             return None
         base_url = _normalize(str(value.base_url))
         if base_url not in self.allowed_endpoints():
             raise ProviderNotAllowedError(
                 "This endpoint is not in the list that the instance admin approved",
-                code="endpoint_not_allowed",
+                code="endpoint_not_approved",
             )
         await check_endpoint(base_url, allow_private=True)
         return base_url
@@ -422,7 +424,7 @@ class AiSettingsService:
         )
         credentials = existing.credentials if existing is not None and unchanged else None
         if credentials is None and PROVIDERS[value.provider].requires_key:
-            raise InvalidInputError(f"{value.provider} needs an API key")
+            raise InvalidInputError(f"{value.provider} needs an API key", code="api_key_required")
         return credentials
 
     async def _deny(self, access: OrgAccess, task: AiTask, provider: ProviderName) -> None:
