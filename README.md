@@ -40,6 +40,12 @@ scripts/check-web.sh
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and code style.
 
+## Documentation
+
+- [Configuration](docs/configuration.md)
+- [Administration](docs/administration.md)
+- [API errors](docs/api-errors.md)
+
 ## License
 
 Framevory is free software under the [GNU Affero General Public License v3.0](LICENSE).

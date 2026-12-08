@@ -6,17 +6,129 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 
-import { HomePage } from "./HomePage";
+import { RequireInstanceAdmin, RequireSession } from "../components/AppShell";
+import { AccountPage } from "../features/account/AccountPage";
+import {
+  AdminAuditPage,
+  AdminOrganizationsPage,
+  AdminUsersPage,
+} from "../features/admin/AdminPages";
+import { InvitePage } from "../features/auth/InvitePage";
+import { LoginPage } from "../features/auth/LoginPage";
+import { ResetPasswordPage } from "../features/auth/ResetPasswordPage";
+import { SetupPage } from "../features/auth/SetupPage";
+import { MembersPage } from "../features/org/MembersPage";
+import { OrgAuditPage } from "../features/org/OrgAuditPage";
+import { OrgHomePage } from "../features/org/OrgHomePage";
+import { HomeRedirect } from "./HomeRedirect";
+
+interface LoginSearch {
+  redirect?: string;
+  error?: string;
+}
+
+interface AccountSearch {
+  linked?: string;
+}
+
+/** Keep only string values of a search object. */
+function pickString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
 
 const rootRoute = createRootRoute({ component: Outlet });
 
-const homeRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/",
-  component: HomePage,
-});
+const routes = [
+  createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomeRedirect }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/login",
+    component: LoginPage,
+    validateSearch: (search): LoginSearch => ({
+      redirect: pickString(search.redirect),
+      error: pickString(search.error),
+    }),
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/setup", component: SetupPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/invite", component: InvitePage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/reset-password",
+    component: ResetPasswordPage,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/app/$orgSlug",
+    component: () => (
+      <RequireSession>
+        <OrgHomePage />
+      </RequireSession>
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/org-admin/$orgSlug/members",
+    component: () => (
+      <RequireSession>
+        <MembersPage />
+      </RequireSession>
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/org-admin/$orgSlug/audit",
+    component: () => (
+      <RequireSession>
+        <OrgAuditPage />
+      </RequireSession>
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/settings/account",
+    validateSearch: (search): AccountSearch => ({ linked: pickString(search.linked) }),
+    component: () => (
+      <RequireSession>
+        <AccountPage />
+      </RequireSession>
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/admin/users",
+    component: () => (
+      <RequireSession>
+        <RequireInstanceAdmin>
+          <AdminUsersPage />
+        </RequireInstanceAdmin>
+      </RequireSession>
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/admin/organizations",
+    component: () => (
+      <RequireSession>
+        <RequireInstanceAdmin>
+          <AdminOrganizationsPage />
+        </RequireInstanceAdmin>
+      </RequireSession>
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/admin/audit",
+    component: () => (
+      <RequireSession>
+        <RequireInstanceAdmin>
+          <AdminAuditPage />
+        </RequireInstanceAdmin>
+      </RequireSession>
+    ),
+  }),
+] as const;
 
-const routeTree = rootRoute.addChildren([homeRoute]);
+const routeTree = rootRoute.addChildren(routes);
 
 /** Create the application router, optionally with a custom history for tests. */
 export function createAppRouter(history?: RouterHistory) {

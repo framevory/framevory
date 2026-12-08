@@ -23,3 +23,14 @@ backup:
   enabled: true
   schedule: "0 3 * * *"
   destination_ref: backup_target
+security:
+  session_idle_hours: 168
+  session_absolute_hours: 720
+  min_password_length: 12
+auth:
+  oidc:
+    - id: corp
+      display_name: Corp SSO
+      issuer: https://login.example.com/realms/corp
+      client_id: framevory
+      client_secret_ref: oidc_corp_secret
