@@ -17,5 +17,6 @@ compose run --rm tests sh -c '
   ruff check .
   ruff format --check .
   mypy packages/backend/src apps/api/src apps/worker/src tests
+  python -m framevory_api.openapi | diff -q - apps/web/src/lib/api/openapi.json     || { echo "OpenAPI document is stale: run scripts/generate-api-types.sh"; exit 1; }
   pytest -q "$@"
 ' -- "$@"
