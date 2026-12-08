@@ -63,6 +63,49 @@ see all sources. Framevory encrypts the keys of S3 buckets and never shows them 
 The **Sources** page also lists recent background jobs. Select **Retry** on a failed job to
 run it again.
 
+## Media indexing
+
+After an upload or a sync, the worker indexes each new or changed image. The library then
+shows a thumbnail. Select a file to see its preview, metadata and AI description. Editors
+and admins can select **Index again** to make the thumbnail, preview, description and
+embedding again. This uses AI quota.
+
+If indexing fails, the file shows **Failed** with the reason. Framevory does not retry a
+file that it cannot decode. It retries storage and network errors with increasing delays.
+
+**Duplicates** lists pairs of files that are the same file or look almost the same.
+Framevory never deletes a file because of a duplicate. Editors and admins select
+**Not duplicates** to hide a pair. Images that are almost flat, for example one colour,
+are only compared byte for byte.
+
+After an upgrade, existing files are indexed when a source syncs. To index them at once,
+run this command from a shell on the server:
+
+```bash
+docker compose exec api framevory-admin media reindex
+```
+
+| Option | Effect |
+|---|---|
+| `--org SLUG` | Only the organization with this address. |
+| `--failed` | Also files whose indexing failed. |
+| `--all` | All files again, also files that are ready. This uses AI quota. |
+
+### Requirements
+
+- PostgreSQL must have the `pgvector` extension. The Compose stack uses an image that
+  includes it. On an external server, install `pgvector` before the upgrade. The migration
+  runs `CREATE EXTENSION IF NOT EXISTS vector`, so the database owner must have the right
+  to create it, or an administrator must create it first.
+- The worker must be able to load a seccomp filter with `libseccomp`. The image includes the
+  library. Docker and Podman allow the filter with their default security profiles. If the
+  filter cannot load, indexing fails with `sandbox_unavailable` and Framevory does not
+  decode the file without it.
+- The decoder can use up to `media.sandbox.memory_mb` for each running job. The worker runs
+  `FRAMEVORY_WORKER_CONCURRENCY` jobs at the same time, with a default of 2. Keep
+  `FRAMEVORY_WORKER_MEMORY` larger than the decoder limit multiplied by the concurrency, or
+  lower the limit or the concurrency.
+
 ## AI providers
 
 Instance admins see the AI configuration on **Instance > AI providers**: the mode, the

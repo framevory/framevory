@@ -123,6 +123,50 @@ FRAMEVORY_LOCAL_MEDIA=/srv/photos docker compose \
 The folder is then at `/media/local`. Add a `local_roots` entry with that path. Framevory
 does not follow symbolic links and refuses paths outside the folder.
 
+## `media`
+
+Framevory indexes each image in the background. It makes a thumbnail and a preview, reads
+the metadata and looks for duplicates. When the `vision` and `embedding` AI tasks are
+configured, it also stores a description and a search embedding.
+
+```yaml
+media:
+  thumbnail_size: 400
+  preview_size: 1600
+  store_location: false
+  description_language: English
+  sandbox:
+    memory_mb: 1536
+    cpu_seconds: 120
+    timeout_seconds: 180
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `thumbnail_size` | `400` | Longest side of a thumbnail in pixels, from 64 to 1024. |
+| `preview_size` | `1600` | Longest side of a preview in pixels, from 256 to 4096. It must be larger than `thumbnail_size`. Framevory sends the preview to the `vision` provider. |
+| `max_pixels` | `120000000` | Largest image, in pixels, that Framevory decodes. A larger image fails with `media_too_large`. |
+| `max_file_bytes` | 2 GiB | Largest file that Framevory indexes. |
+| `temp_dir` | system default | Folder for work files. The Compose worker keeps them on the `worker_scratch` volume. |
+| `store_location` | `false` | Store the GPS position from the EXIF data. A position is personal data, so it is off by default. |
+| `description_language` | `English` | Language of AI descriptions. |
+| `duplicate_distance` | `6` | Largest difference, in bits of the 64-bit perceptual hash, between two similar images. `0` finds only images that look identical. The maximum is 16. |
+| `sandbox.memory_mb` | `1536` | Memory limit of the decoder process. |
+| `sandbox.cpu_seconds` | `120` | CPU time limit of the decoder process. |
+| `sandbox.timeout_seconds` | `180` | Time limit of the decoder process. |
+
+Framevory decodes JPEG, PNG, GIF (first frame), WebP, TIFF, BMP, AVIF, HEIC and HEIF,
+the raw formats DNG, CR2, CR3, NEF, ARW, ORF, RW2, RAF, PEF and SRW, and SVG. It does not
+index videos yet. A raw file uses its embedded JPEG when it is large enough. Otherwise
+Framevory develops the raw data at half size.
+
+Each file is decoded in a separate process with the `sandbox` limits. This process cannot
+open network connections or start programs. SVG files cannot load other files or addresses,
+and their text uses no system fonts.
+
+Capture times without a time zone are stored as they appear in the file. Framevory shows them
+without a time zone change.
+
 ## `ai`
 
 The AI gateway sends work to providers for four tasks: image descriptions (`vision`), search
