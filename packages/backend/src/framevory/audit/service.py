@@ -1,6 +1,8 @@
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from framevory.audit.models import AuditEvent, AuditResult
@@ -36,6 +38,20 @@ class AuditLog:
         async with self._session_factory() as db, db.begin():
             await set_request_context(db, user_id=entry.actor_user_id, tenant_id=entry.tenant_id)
             db.add(_to_event(entry))
+
+    async def list_for_tenant(
+        self, db: AsyncSession, tenant_id: UUID, *, limit: int, before: UUID | None = None
+    ) -> Sequence[AuditEvent]:
+        """Return a tenant's events, newest first, older than an optional cursor."""
+        statement = (
+            select(AuditEvent)
+            .where(AuditEvent.tenant_id == tenant_id)
+            .order_by(AuditEvent.id.desc())
+            .limit(limit)
+        )
+        if before is not None:
+            statement = statement.where(AuditEvent.id < before)
+        return (await db.scalars(statement)).all()
 
 
 def _to_event(entry: AuditEntry) -> AuditEvent:
