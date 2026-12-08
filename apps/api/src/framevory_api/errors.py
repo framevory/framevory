@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException
 
 from framevory.common.errors import (
     AuthenticationError,
+    BadGatewayError,
     ConflictError,
     DomainError,
     InvalidInputError,
@@ -28,6 +29,7 @@ STATUS_BY_ERROR: dict[type[DomainError], int] = {
     ConflictError: 409,
     InvalidInputError: 422,
     RateLimitedError: 429,
+    BadGatewayError: 502,
     ServiceUnavailableError: 503,
 }
 
@@ -43,6 +45,7 @@ CODE_BY_STATUS = {
     416: "range_not_satisfiable",
     422: "invalid_input",
     429: "rate_limited",
+    502: "bad_gateway",
     503: "service_unavailable",
 }
 
