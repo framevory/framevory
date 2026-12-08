@@ -160,9 +160,10 @@ the raw formats DNG, CR2, CR3, NEF, ARW, ORF, RW2, RAF, PEF and SRW, and SVG. It
 index videos yet. A raw file uses its embedded JPEG when it is large enough. Otherwise
 Framevory develops the raw data at half size.
 
-Each file is decoded in a separate process with the `sandbox` limits. This process cannot
-open network connections or start programs. SVG files cannot load other files or addresses,
-and their text uses no system fonts.
+Each file is decoded in a separate process with the `sandbox` limits. This process opens
+only the file and its two outputs. After that it cannot open other files, open network
+connections or start programs. SVG files cannot load other files or addresses, and their
+text uses no system fonts.
 
 Capture times without a time zone are stored as they appear in the file. Framevory shows them
 without a time zone change.
