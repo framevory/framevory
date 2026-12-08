@@ -4,6 +4,13 @@ from framevory.audit.models import AuditEvent
 from framevory.auth.models import OidcIdentity, PasswordReset, User, UserSession
 from framevory.db.base import Base
 from framevory.jobs.models import Job
+from framevory.media.models import (
+    Derivative,
+    Description,
+    DuplicateCandidate,
+    Embedding,
+    EmbeddingProfile,
+)
 from framevory.orgs.models import Group, GroupMembership, Invitation, Membership, Organization
 from framevory.sources.models import Source, SourceGrant, SyncRun
 from framevory.system.models import SetupToken
@@ -14,6 +21,11 @@ __all__ = [
     "Asset",
     "AuditEvent",
     "Base",
+    "Derivative",
+    "Description",
+    "DuplicateCandidate",
+    "Embedding",
+    "EmbeddingProfile",
     "Group",
     "GroupMembership",
     "Invitation",
