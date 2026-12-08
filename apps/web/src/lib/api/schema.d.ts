@@ -1064,6 +1064,46 @@ export interface paths {
         patch: operations["change_member_role_api_v1_orgs__org_id__members__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search
+         * @description Find the assets that match a query and filters, best first.
+         */
+        post: operations["search_api_v1_orgs__org_id__search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/search/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Features
+         * @description Report whether semantic search and the assistant are available.
+         */
+        get: operations["search_features_api_v1_orgs__org_id__search_features_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/sources": {
         parameters: {
             query?: never;
@@ -1976,6 +2016,18 @@ export interface components {
             password: string;
         };
         /**
+         * MatchedField
+         * @description Evidence for why an asset is a result.
+         * @enum {string}
+         */
+        MatchedField: "name" | "folder" | "description" | "semantic";
+        /**
+         * MediaKind
+         * @description Broad kind of an asset.
+         * @enum {string}
+         */
+        MediaKind: "image" | "video";
+        /**
          * MemberOut
          * @description A member of an organization.
          */
@@ -2079,6 +2131,12 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * Orientation
+         * @description Shape of a picture or video frame.
+         * @enum {string}
+         */
+        Orientation: "landscape" | "portrait" | "square";
         /**
          * OverrideIn
          * @description An organization provider for one task; leave api_key out to keep the stored key.
@@ -2198,6 +2256,98 @@ export interface components {
             region: string;
             /** Secret Key */
             secret_key: string;
+        };
+        /**
+         * SearchFeaturesOut
+         * @description Which search features the organization can use now.
+         */
+        SearchFeaturesOut: {
+            /** Assistant */
+            assistant: boolean;
+            /** Semantic */
+            semantic: boolean;
+        };
+        /**
+         * SearchFiltersBody
+         * @description Filters that narrow a search; dates are inclusive UTC days.
+         */
+        SearchFiltersBody: {
+            /** Captured From */
+            captured_from?: string | null;
+            /** Captured To */
+            captured_to?: string | null;
+            media?: components["schemas"]["MediaKind"] | null;
+            orientation?: components["schemas"]["Orientation"] | null;
+            /** Source Ids */
+            source_ids?: string[];
+        };
+        /**
+         * SearchHitOut
+         * @description One result with the evidence for why it matched; segments are for video moments.
+         */
+        SearchHitOut: {
+            asset: components["schemas"]["AssetOut"];
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Matched Fields */
+            matched_fields: components["schemas"]["MatchedField"][];
+            /** Score */
+            score: number;
+            /** Segment Id */
+            segment_id?: string | null;
+            /** Start Ms */
+            start_ms?: number | null;
+            /** Summary */
+            summary: string | null;
+        };
+        /**
+         * SearchMode
+         * @description How a search found its results.
+         * @enum {string}
+         */
+        SearchMode: "hybrid" | "keyword" | "filters";
+        /**
+         * SearchOut
+         * @description A page of results and what the search applied.
+         */
+        SearchOut: {
+            filters: components["schemas"]["SearchFiltersBody"];
+            /** Hits */
+            hits: components["schemas"]["SearchHitOut"][];
+            mode: components["schemas"]["SearchMode"];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Parsed */
+            parsed: ("media" | "orientation" | "captured")[];
+            /** Query */
+            query: string;
+        };
+        /**
+         * SearchRequestBody
+         * @description Search text, explicit filters and the page to return.
+         */
+        SearchRequestBody: {
+            /** Cursor */
+            cursor?: string | null;
+            filters?: components["schemas"]["SearchFiltersBody"];
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /**
+             * Parse Query
+             * @default true
+             */
+            parse_query: boolean;
+            /**
+             * Query
+             * @default
+             */
+            query: string;
         };
         /**
          * SessionInfo
@@ -4353,6 +4503,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_v1_orgs__org_id__search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_features_api_v1_orgs__org_id__search_features_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchFeaturesOut"];
                 };
             };
             /** @description Validation Error */

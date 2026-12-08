@@ -1,0 +1,87 @@
+import hashlib
+import json
+
+from fastapi import APIRouter
+
+from framevory.ai.registry import AiTask
+from framevory.common.errors import InvalidInputError
+from framevory.media.service import MediaService
+from framevory.search.service import SearchRequest
+from framevory_api.deps import Db, Member, ServicesDep
+from framevory_api.routes.assets import asset_out
+from framevory_api.search_schemas import (
+    SearchFeaturesOut,
+    SearchFiltersBody,
+    SearchHitOut,
+    SearchOut,
+    SearchRequestBody,
+)
+
+router = APIRouter(prefix="/orgs/{org_id}/search", tags=["search"])
+
+MAX_OFFSET = 10_000
+DIGEST_CHARS = 16
+
+
+def _digest(body: SearchRequestBody) -> str:
+    """Return a short hash of the query and filters that a cursor belongs to."""
+    data = body.model_dump(mode="json", exclude={"cursor", "limit"})
+    encoded = json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()[:DIGEST_CHARS]
+
+
+def cursor_offset(body: SearchRequestBody) -> int:
+    """Return the offset of a cursor after checking that it belongs to this search."""
+    if body.cursor is None:
+        return 0
+    offset, _, digest = body.cursor.partition(".")
+    if not offset.isdigit() or int(offset) > MAX_OFFSET or digest != _digest(body):
+        raise InvalidInputError("The cursor belongs to another search", code="invalid_cursor")
+    return int(offset)
+
+
+@router.post("")
+async def search(
+    body: SearchRequestBody, access: Member, services: ServicesDep, db: Db
+) -> SearchOut:
+    """Find the assets that match a query and filters, best first."""
+    result = await services.search.search(
+        db,
+        access,
+        SearchRequest(
+            query=body.query,
+            filters=body.filters.domain(),
+            parse_query=body.parse_query,
+            limit=body.limit,
+            offset=cursor_offset(body),
+        ),
+    )
+    assets = [hit.asset for hit in result.hits]
+    versions = await MediaService.current_derivatives(db, access.tenant_id, assets)
+    more = result.next_offset is not None and result.next_offset <= MAX_OFFSET
+    return SearchOut(
+        hits=[
+            SearchHitOut(
+                asset_id=hit.asset.id,
+                score=hit.score,
+                matched_fields=list(hit.matched_fields),
+                summary=hit.summary,
+                asset=asset_out(hit.asset, versions),
+            )
+            for hit in result.hits
+        ],
+        next_cursor=f"{result.next_offset}.{_digest(body)}" if more else None,
+        mode=result.mode,
+        query=result.text,
+        filters=SearchFiltersBody.of(result.filters),
+        parsed=list(result.parsed),
+    )
+
+
+@router.get("/features")
+async def search_features(access: Member, services: ServicesDep, db: Db) -> SearchFeaturesOut:
+    """Report whether semantic search and the assistant are available."""
+    return SearchFeaturesOut(
+        semantic=await services.search.semantic_available(db),
+        assistant=await services.ai.gateway.available(access.tenant_id, AiTask.ASSISTANT),
+    )

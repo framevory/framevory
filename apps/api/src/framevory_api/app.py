@@ -23,6 +23,7 @@ from framevory_api.routes import (
     me,
     oidc,
     orgs,
+    search,
     setup,
     sources,
     uploads,
@@ -72,6 +73,7 @@ def create_app(
         uploads,
         assets,
         duplicates,
+        search,
         jobs,
         ai,
     )
