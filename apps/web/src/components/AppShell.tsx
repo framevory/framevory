@@ -2,6 +2,7 @@ import { Link, type LinkProps, useNavigate, useParams, useRouter } from "@tansta
 import {
   BarChart3,
   Building2,
+  Copy,
   Cpu,
   FolderTree,
   Home,
@@ -86,9 +87,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               <NavLink
                 to="/app/$orgSlug"
                 params={{ orgSlug: current.slug }}
+                activeOptions={{ exact: true }}
                 icon={<Home aria-hidden className={icon} />}
               >
                 {t("nav.library")}
+              </NavLink>
+              <NavLink
+                to="/app/$orgSlug/duplicates"
+                params={{ orgSlug: current.slug }}
+                icon={<Copy aria-hidden className={icon} />}
+              >
+                {t("nav.duplicates")}
               </NavLink>
               <NavLink
                 to="/org-admin/$orgSlug/members"

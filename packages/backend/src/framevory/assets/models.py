@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
@@ -9,6 +10,8 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     LargeBinary,
+    Numeric,
+    SmallInteger,
     String,
     UniqueConstraint,
     func,
@@ -42,7 +45,9 @@ class Asset(Base):
         UniqueConstraint("tenant_id", "source_id", "external_id"),
         UniqueConstraint("tenant_id", "id"),
         CheckConstraint(STATUS_CHECK, name="status"),
+        CheckConstraint("orientation BETWEEN 1 AND 8", name="orientation"),
         Index("ix_assets_tenant_id_status", "tenant_id", "status"),
+        Index("ix_assets_tenant_id_sha256", "tenant_id", "sha256"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
@@ -55,6 +60,15 @@ class Asset(Base):
     size: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[bytes | None] = mapped_column(LargeBinary(32))
     status: Mapped[str] = mapped_column(String(16), default=AssetStatus.PENDING)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    width: Mapped[int | None]
+    height: Mapped[int | None]
+    orientation: Mapped[int | None] = mapped_column(SmallInteger)
+    captured_at: Mapped[datetime | None]
+    latitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
+    longitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
+    phash: Mapped[int | None] = mapped_column(BigInteger)
+    indexed_at: Mapped[datetime | None]
     modified_at: Mapped[datetime | None]
     last_seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
     created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

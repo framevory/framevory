@@ -31,7 +31,7 @@ COPY packages packages
 COPY apps/api apps/api
 COPY apps/worker apps/worker
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-editable \
-    && rm -rf packages apps
+    && rm -rf packages apps     && install -d -o framevory -g framevory -m 0700 /var/tmp/framevory
 USER framevory
 EXPOSE 8000
 CMD ["uvicorn", "framevory_api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]

@@ -8,11 +8,13 @@ dependencies = ["framevory", "framevory-api", "framevory-worker"]
 dev = [
     "httpx>=0.28",
     "mypy>=1.15",
+    "pillow-heif>=1.9",
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
     "respx>=0.22",
     "ruff>=0.11",
     "types-aiobotocore[s3]>=2.23",
+    "types-defusedxml>=0.7",
     "types-pyyaml>=6.0",
 ]
 
@@ -49,7 +51,7 @@ mypy_path = ["packages/backend/src", "apps/api/src", "apps/worker/src", "tests"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["celery.*"]
+module = ["celery.*", "pi_heif.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

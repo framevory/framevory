@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { Download, ImageIcon, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,9 +7,11 @@ import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, PageHeader, Spinner } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
-import { formatBytes, formatDateTime } from "../../lib/format";
+import { formatBytes } from "../../lib/format";
 import { type Organization, useOrganization } from "../../lib/session";
 import { uploadFile, type UploadProgress } from "../../lib/upload";
+import { type Asset, POLL_MS } from "./assets";
+import { AssetThumbnail } from "./AssetThumbnail";
 
 const ACCEPT = "image/*,video/*,.dng,.cr2,.cr3,.nef,.arw,.orf,.rw2,.raf,.pef,.srw,.heic,.heif";
 const PAGE_SIZE = 50;
@@ -79,7 +81,7 @@ function Library({ organization }: { organization: Organization }) {
             </ul>
           </Card>
         )}
-        <AssetList orgId={organization.id} role={organization.role} />
+        <AssetList organization={organization} />
       </div>
     </>
   );
@@ -130,9 +132,10 @@ function queueStatus(item: QueueItem, t: ReturnType<typeof useTranslation>["t"])
   return t(`library.phase.${item.progress.phase}`, { percent });
 }
 
-/** Assets of the organization, newest first, with download links. */
-function AssetList({ orgId, role }: { orgId: string; role: string }) {
-  const { t, i18n } = useTranslation();
+/** Assets of the organization, newest first, as a grid of thumbnails. */
+function AssetList({ organization }: { organization: Organization }) {
+  const { t } = useTranslation();
+  const orgId = organization.id;
   const assets = useInfiniteQuery({
     queryKey: ["assets", orgId],
     initialPageParam: undefined as string | undefined,
@@ -144,6 +147,10 @@ function AssetList({ orgId, role }: { orgId: string; role: string }) {
         }),
       ),
     getNextPageParam: (page) => page.next_cursor ?? undefined,
+    refetchInterval: (query) =>
+      query.state.data?.pages.some((page) => page.items.some((item) => item.status === "pending"))
+        ? POLL_MS
+        : false,
   });
   if (assets.isPending) return <Spinner label={t("common.loading")} />;
   if (assets.isError) return <Alert>{errorMessage(assets.error, t)}</Alert>;
@@ -155,58 +162,21 @@ function AssetList({ orgId, role }: { orgId: string; role: string }) {
           <ImageIcon aria-hidden className="size-10 text-neutral-400" />
           <h2 className="text-lg font-semibold">{t("home.emptyLibraryTitle")}</h2>
           <p className="max-w-md text-sm text-neutral-600 dark:text-neutral-300">
-            {t("home.emptyLibrary", { role: t(`roles.${role}`) })}
+            {t("home.emptyLibrary", { role: t(`roles.${organization.role}`) })}
           </p>
         </div>
       </Card>
     );
   }
   return (
-    <Card>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs uppercase text-neutral-500">
-            <tr>
-              <th className="py-2 pr-4 font-medium">{t("library.name")}</th>
-              <th className="py-2 pr-4 font-medium">{t("library.type")}</th>
-              <th className="py-2 pr-4 font-medium">{t("library.size")}</th>
-              <th className="py-2 pr-4 font-medium">{t("library.status")}</th>
-              <th className="py-2 pr-4 font-medium">{t("library.added")}</th>
-              <th className="py-2 font-medium">
-                <span className="sr-only">{t("library.download")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {items.map((asset) => (
-              <tr key={asset.id}>
-                <td className="max-w-xs truncate py-2 pr-4 font-medium">{asset.name}</td>
-                <td className="py-2 pr-4 text-neutral-600 dark:text-neutral-300">
-                  {asset.media_type ?? "—"}
-                </td>
-                <td className="py-2 pr-4 tabular-nums">{formatBytes(asset.size, i18n.language)}</td>
-                <td className="py-2 pr-4">{t(`library.statuses.${asset.status}`)}</td>
-                <td className="py-2 pr-4 text-neutral-600 dark:text-neutral-300">
-                  {formatDateTime(asset.created_at, i18n.language)}
-                </td>
-                <td className="py-2 text-right">
-                  {asset.status !== "missing" && (
-                    <a
-                      href={`/api/v1/orgs/${orgId}/assets/${asset.id}/download`}
-                      className="inline-flex items-center gap-1 text-indigo-600 hover:underline dark:text-indigo-400"
-                      aria-label={t("library.downloadName", { name: asset.name })}
-                    >
-                      <Download aria-hidden className="size-4" />
-                    </a>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+    <div className="space-y-6">
+      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+        {items.map((asset) => (
+          <AssetTile key={asset.id} asset={asset} organization={organization} />
+        ))}
+      </ul>
       {assets.hasNextPage && (
-        <div className="mt-4 flex justify-center">
+        <div className="flex justify-center">
           <Button
             variant="secondary"
             busy={assets.isFetchingNextPage}
@@ -216,6 +186,39 @@ function AssetList({ orgId, role }: { orgId: string; role: string }) {
           </Button>
         </div>
       )}
-    </Card>
+    </div>
+  );
+}
+
+/** One asset in the grid: thumbnail, name, state and download link. */
+function AssetTile({ asset, organization }: { asset: Asset; organization: Organization }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <li className="rounded-lg bg-white p-2 shadow-sm ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-800">
+      <Link
+        to="/app/$orgSlug/assets/$assetId"
+        params={{ orgSlug: organization.slug, assetId: asset.id }}
+        className="block rounded-md focus-visible:outline-2 focus-visible:outline-indigo-600"
+      >
+        <AssetThumbnail asset={asset} />
+        <span className="mt-2 block truncate px-1 text-sm font-medium">{asset.name}</span>
+      </Link>
+      <div className="mt-1 flex items-center justify-between gap-2 px-1 text-xs text-neutral-500">
+        <span className="truncate">
+          {asset.status === "ready"
+            ? formatBytes(asset.size, i18n.language)
+            : t(`library.statuses.${asset.status}`)}
+        </span>
+        {asset.status !== "missing" && (
+          <a
+            href={`/api/v1/orgs/${organization.id}/assets/${asset.id}/download`}
+            className="shrink-0 rounded p-1 text-indigo-600 hover:bg-neutral-100 dark:text-indigo-400 dark:hover:bg-neutral-800"
+            aria-label={t("library.downloadName", { name: asset.name })}
+          >
+            <Download aria-hidden className="size-4" />
+          </a>
+        )}
+      </div>
+    </li>
   );
 }

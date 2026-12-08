@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from framevory.assets.models import Asset, AssetStatus
 from framevory.db.context import set_worker_context
 from framevory.jobs.models import Job
+from framevory.media.models import DerivativeKind
 from framevory.sources.models import Source, SourceKind
 from framevory.storage.managed import ManagedStore
 from framevory.uploads.models import Upload, UploadStatus
@@ -75,7 +76,7 @@ class AssetPurge:
             await self._purge(tenant_id, asset_id)
 
     async def _purge(self, tenant_id: UUID, asset_id: UUID) -> None:
-        """Delete one trashed asset and, for uploads, its stored file."""
+        """Delete one trashed asset, its derivatives and, for uploads, its stored file."""
         async with self._session_factory() as db, db.begin():
             await set_worker_context(db, tenant_id)
             asset = await db.get(Asset, asset_id, with_for_update=True)
@@ -85,5 +86,9 @@ class AssetPurge:
             if kind == SourceKind.MANAGED:
                 await self._managed.bucket.delete(
                     self._managed.tenant_prefix(tenant_id) + asset.external_id
+                )
+            for derivative in DerivativeKind:
+                await self._managed.bucket.delete(
+                    self._managed.derivative_key(tenant_id, asset_id, derivative)
                 )
             await db.delete(asset)

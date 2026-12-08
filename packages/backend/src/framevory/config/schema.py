@@ -106,6 +106,35 @@ class StorageConfig(StrictModel):
         return self
 
 
+class SandboxConfig(StrictModel):
+    """Limits of the child process that decodes one media file."""
+
+    memory_mb: int = Field(default=1536, ge=256, le=65_536)
+    cpu_seconds: int = Field(default=120, ge=5, le=3600)
+    timeout_seconds: int = Field(default=180, ge=5, le=7200)
+
+
+class MediaConfig(StrictModel):
+    """Media decoding, derivatives, metadata privacy and duplicate detection."""
+
+    thumbnail_size: int = Field(default=400, ge=64, le=1024)
+    preview_size: int = Field(default=1600, ge=256, le=4096)
+    max_pixels: int = Field(default=120_000_000, ge=1_000_000, le=1_000_000_000)
+    max_file_bytes: int = Field(default=2 * 1024**3, ge=1024**2)
+    temp_dir: str | None = Field(default=None, pattern=r"^/", max_length=4096)
+    store_location: bool = False
+    description_language: str = Field(default="English", pattern=r"^[A-Za-z][A-Za-z ()-]{1,39}$")
+    duplicate_distance: int = Field(default=6, ge=0, le=16)
+    sandbox: SandboxConfig = Field(default_factory=SandboxConfig)
+
+    @model_validator(mode="after")
+    def check_sizes(self) -> Self:
+        """Keep thumbnails smaller than previews."""
+        if self.thumbnail_size >= self.preview_size:
+            raise ValueError("thumbnail_size must be smaller than preview_size")
+        return self
+
+
 class AiPricing(StrictModel):
     """Operator-supplied prices that turn token counts into estimated costs."""
 
@@ -285,6 +314,7 @@ class FramevoryConfig(StrictModel):
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)
     redis: RedisConfig = Field(default_factory=RedisConfig)
     storage: StorageConfig = Field(default_factory=StorageConfig)
+    media: MediaConfig = Field(default_factory=MediaConfig)
     ai: AiConfig = Field(default_factory=AiConfig)
     backup: BackupConfig = Field(default_factory=BackupConfig)
     security: SecurityConfig = Field(default_factory=SecurityConfig)

@@ -15,6 +15,7 @@ from framevory_api.routes import (
     assets,
     audit,
     auth,
+    duplicates,
     groups,
     health,
     invitations,
@@ -70,6 +71,7 @@ def create_app(
         sources,
         uploads,
         assets,
+        duplicates,
         jobs,
         ai,
     )

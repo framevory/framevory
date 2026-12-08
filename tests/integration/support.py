@@ -8,7 +8,7 @@ from httpx import AsyncClient, Response
 
 from framevory.auth.models import User
 from framevory.db.context import set_worker_context
-from framevory.jobs.handlers import build_handlers
+from framevory.jobs.handlers import HandlerContext, build_handlers
 from framevory.jobs.runner import JobRunner
 from framevory_api.cookies import CSRF_COOKIE, CSRF_HEADER
 from framevory_api.services import Services
@@ -112,12 +112,15 @@ async def run_jobs(app: FastAPI) -> int:
     """Run every due job of the application, as the worker would, and count them."""
     services = cast("Services", app.state.services)
     handlers = build_handlers(
-        services.session_factory,
-        services.config.storage,
-        services.managed,
-        services.sources,
-        services.jobs,
-        services.audit,
+        HandlerContext(
+            services.session_factory,
+            services.config,
+            services.managed,
+            services.sources,
+            services.jobs,
+            services.audit,
+            services.ai,
+        )
     )
     runner = JobRunner(services.session_factory, services.jobs, handlers)
     count = 0

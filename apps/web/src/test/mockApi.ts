@@ -38,3 +38,25 @@ export const ORGANIZATION = {
   role: "admin",
   created_at: "2026-12-01T10:00:00Z",
 };
+
+/** Return an asset as the API lists it. */
+export function assetOut(id: string, name: string, status: string) {
+  return {
+    id,
+    source_id: "0190a000-0000-7000-8000-0000000000cc",
+    name,
+    media_type: "image/jpeg",
+    size: 2048,
+    sha256: null,
+    status,
+    error_code: null as string | null,
+    width: null as number | null,
+    height: null as number | null,
+    captured_at: null as string | null,
+    thumbnail_url: null as string | null,
+    preview_url: null as string | null,
+    modified_at: null,
+    created_at: "2026-12-08T10:00:00Z",
+    updated_at: "2026-12-08T10:00:00Z",
+  };
+}

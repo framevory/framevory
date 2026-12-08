@@ -39,6 +39,10 @@ class ManagedStore:
         """Return the full key of the object that an upload writes."""
         return self.tenant_prefix(tenant_id) + self.upload_external_id(upload_id)
 
+    def derivative_key(self, tenant_id: UUID, asset_id: UUID, kind: str) -> str:
+        """Return the key of a generated image of an asset."""
+        return f"{self.tenant_prefix(tenant_id)}derivatives/{asset_id}/{kind}.jpg"
+
     def reader(self, tenant_id: UUID) -> S3SourceReader:
         """Return a reader limited to one organization's objects."""
         return S3SourceReader(self.bucket, self.tenant_prefix(tenant_id))

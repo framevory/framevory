@@ -20,6 +20,8 @@ import { InvitePage } from "../features/auth/InvitePage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { ResetPasswordPage } from "../features/auth/ResetPasswordPage";
 import { SetupPage } from "../features/auth/SetupPage";
+import { AssetPage } from "../features/library/AssetPage";
+import { DuplicatesPage } from "../features/library/DuplicatesPage";
 import { LibraryPage } from "../features/library/LibraryPage";
 import { MembersPage } from "../features/org/MembersPage";
 import { OrgAuditPage } from "../features/org/OrgAuditPage";
@@ -66,6 +68,24 @@ const routes = [
     component: () => (
       <RequireSession>
         <LibraryPage />
+      </RequireSession>
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/app/$orgSlug/assets/$assetId",
+    component: () => (
+      <RequireSession>
+        <AssetPage />
+      </RequireSession>
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/app/$orgSlug/duplicates",
+    component: () => (
+      <RequireSession>
+        <DuplicatesPage />
       </RequireSession>
     ),
   }),

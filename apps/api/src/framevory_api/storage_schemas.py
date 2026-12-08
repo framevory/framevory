@@ -95,6 +95,12 @@ class AssetOut(ApiModel):
     size: int
     sha256: str | None
     status: AssetStatus
+    error_code: str | None
+    width: int | None
+    height: int | None
+    captured_at: datetime | None
+    thumbnail_url: str | None
+    preview_url: str | None
     modified_at: datetime | None
     created_at: datetime
     updated_at: datetime

@@ -68,14 +68,15 @@ async def test_upload_is_verified_then_downloadable(
     upload = await upload_file(alice, alpha, "Holiday.jpg", data)
     assert upload["status"] == "verifying"
     assert upload["part_count"] == 2
-    assert await run_jobs(storage_app) == 1
+    assert await run_jobs(storage_app) == 2
     done = (await alice.get(f"orgs/{alpha}/uploads/{upload['id']}")).json()
     assert done["status"] == "completed"
     asset = (await alice.get(f"orgs/{alpha}/assets/{done['asset_id']}")).json()
     assert asset["sha256"] == hashlib.sha256(data).hexdigest()
-    assert (asset["media_type"], asset["status"], asset["size"]) == (
+    assert (asset["media_type"], asset["status"], asset["error_code"], asset["size"]) == (
         "image/jpeg",
-        "pending",
+        "failed",
+        "media_corrupt",
         len(data),
     )
     download = await alice.get(f"orgs/{alpha}/assets/{asset['id']}/download")

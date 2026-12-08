@@ -37,6 +37,7 @@ response does not show whether a resource exists in another organization.
 | 403 | `endpoint_not_approved` | The address is not in `ai.org_endpoints`. |
 | 404 | `not_found` | The resource does not exist or you cannot see it. |
 | 404 | `local_root_not_found` | The server folder does not exist or the organization cannot use it. |
+| 404 | `derivative_not_ready` | The thumbnail or preview does not exist yet. |
 | 409 | `conflict` | The request conflicts with the current state. |
 | 409 | `email_taken` | An account with this email address exists. |
 | 409 | `slug_taken` | The organization address is in use. |
@@ -72,7 +73,9 @@ response does not show whether a resource exists in another organization.
 | 422 | `folder_not_found` | The folder does not exist. |
 | 422 | `endpoint_not_allowed` | Framevory does not connect to this address. See `storage.allow_private_endpoints`. |
 | 422 | `missing_credentials` | Give an access key and a secret key. |
+| 409 | `asset_missing` | The file is missing from its source. |
 | 422 | `credentials_unreadable` | The stored credentials cannot be decrypted. Enter them again. |
+| 409 | `not_supported` | Framevory cannot do this for this file, for example index a video. |
 | 422 | `not_supported` | The source does not support this action. |
 | 422 | `empty_file` | The file is empty. |
 | 422 | `file_too_large` | The file is larger than `storage.max_upload_bytes`. |
@@ -101,3 +104,25 @@ response does not show whether a resource exists in another organization.
 | 503 | `ai_unavailable` | The AI provider cannot be reached or is overloaded. |
 | 503 | `ai_timeout` | The AI provider did not answer in time. |
 | 503 | `ai_rate_limited` | The provider or `requests_per_minute` limits the requests. Wait for the time in `Retry-After`. |
+
+## Indexing failures
+
+These codes appear in the `error_code` field of an asset with the status `failed`. They are
+not HTTP errors.
+
+| Code | Meaning |
+|---|---|
+| `media_corrupt` | The file is damaged or is not a valid image. |
+| `media_too_large` | The file or the image is larger than `media.max_file_bytes` or `media.max_pixels`. |
+| `unsupported_media_type` | Framevory cannot decode this file type. |
+| `decoder_limit` | The decoder reached its memory, CPU or file size limit. |
+| `decoder_timeout` | The decoder did not finish within `media.sandbox.timeout_seconds`. |
+| `decoder_failed` | The decoder stopped for another reason. |
+| `sandbox_unavailable` | The worker cannot load the seccomp filter, so it does not decode the file. |
+| `index_failed` | Indexing failed after all retries. The worker logs have the reason. |
+
+A failed description or embedding does not change the status of the asset. The job list
+shows these errors, for example `ai_invalid_output` or `embedding_profile_mismatch`. The
+second code means that the embedding model or `dimensions` changed but the `profile` name did
+not. Give `ai.tasks.embedding.profile` a new name, restart Framevory and run
+`framevory-admin media reindex --all`.

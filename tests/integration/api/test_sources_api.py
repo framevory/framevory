@@ -18,6 +18,7 @@ from integration.support import (
     run_jobs,
     sign_in,
 )
+from media_files import jpeg
 
 JPEG = b"\xff\xd8\xff\xe0" + b"j" * 200
 
@@ -67,9 +68,9 @@ async def test_local_folder_is_scanned_and_served(
     roots = (await alice.get(f"orgs/{alpha}/local-roots")).json()
     assert roots == [{"id": "media", "display_name": "Media"}]
     source = (await alice.post(f"orgs/{alpha}/sources", json=_local("Archive"))).json()
-    assert await run_jobs(storage_app) == 1
+    assert await run_jobs(storage_app) == 2
     assert await _names(alice, alpha, source["id"]) == {
-        "beach.jpg": "pending",
+        "beach.jpg": "failed",
         "clip.mp4": "pending",
     }
     assets = (await alice.get(f"orgs/{alpha}/assets")).json()["items"]
@@ -84,10 +85,14 @@ async def test_local_folder_is_scanned_and_served(
     assert await _names(alice, alpha, source["id"]) == {
         "beach.jpg": "missing",
         "clip.mp4": "pending",
-        "new.png": "pending",
+        "new.png": "failed",
     }
     jobs = (await alice.get(f"orgs/{alpha}/jobs")).json()["items"]
-    assert [(job["kind"], job["state"]) for job in jobs] == [("source.sync", "succeeded")]
+    assert [(job["kind"], job["state"]) for job in jobs] == [
+        ("asset.index", "failed"),
+        ("asset.index", "failed"),
+        ("source.sync", "succeeded"),
+    ]
     assert (await alice.post(f"orgs/{alpha}/sources/{source['id']}/test")).status_code == 204
 
 
@@ -178,9 +183,10 @@ async def test_external_bucket_is_read_without_exposing_keys(
     """Objects under the prefix are registered and served; the keys never leave the server."""
     location = managed_location(config.storage.managed, secrets)
     bucket_name = f"external-{os.urandom(4).hex()}"
+    photo = jpeg()
     async with open_bucket(dataclasses.replace(location, bucket=bucket_name)) as bucket:
         await bucket.ensure_exists()
-        await bucket.put("photos/x.jpg", JPEG, "image/jpeg")
+        await bucket.put("photos/x.jpg", photo, "image/jpeg")
         await bucket.put("photos/readme.txt", b"text", "text/plain")
         await bucket.put("other/y.jpg", JPEG, "image/jpeg")
     alice, alpha, _ = await _alpha(storage_client, make_user)
@@ -200,9 +206,10 @@ async def test_external_bucket_is_read_without_exposing_keys(
     assert location.secret_key not in created.text
     assert created.json()["settings"]["prefix"] == "photos/"
     await run_jobs(storage_app)
-    assert await _names(alice, alpha, created.json()["id"]) == {"x.jpg": "pending"}
+    assert await _names(alice, alpha, created.json()["id"]) == {"x.jpg": "ready"}
     asset = (await alice.get(f"orgs/{alpha}/assets")).json()["items"][0]
-    assert (await alice.get(f"orgs/{alpha}/assets/{asset['id']}/download")).content == JPEG
+    assert asset["thumbnail_url"] is not None
+    assert (await alice.get(f"orgs/{alpha}/assets/{asset['id']}/download")).content == photo
     rotated = await alice.patch(
         f"orgs/{alpha}/sources/{created.json()['id']}",
         json={"access_key": location.access_key, "secret_key": "wrong-secret"},

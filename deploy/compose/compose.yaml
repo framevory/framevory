@@ -100,6 +100,12 @@ services:
 
   worker:
     <<: *backend
+    environment:
+      FRAMEVORY_CONFIG: /etc/framevory/framevory.yaml
+      TMPDIR: /var/tmp/framevory
+    volumes:
+      - ${FRAMEVORY_CONFIG_FILE:-./framevory.yaml}:/etc/framevory/framevory.yaml:ro
+      - worker_scratch:/var/tmp/framevory
     command:
       - celery
       - -A
@@ -244,6 +250,7 @@ volumes:
   postgres_data:
   redis_data:
   rustfs_data:
+  worker_scratch:
   caddy_data:
   caddy_config:
 
