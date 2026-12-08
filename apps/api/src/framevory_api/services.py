@@ -20,6 +20,8 @@ from framevory.config.secrets import SecretResolver
 from framevory.config.urls import redis_url
 from framevory.db.engine import create_engine, database_url, session_factory
 from framevory.jobs.service import JobQueue
+from framevory.media.duplicates import DuplicateService
+from framevory.media.service import MediaService
 from framevory.orgs.groups import GroupService
 from framevory.orgs.invitations import InvitationService
 from framevory.orgs.service import OrganizationService
@@ -53,6 +55,8 @@ class Services:
     sources: SourceService
     uploads: UploadService
     assets: AssetService
+    media: MediaService
+    duplicates: DuplicateService
     ai: AiServices
     stack: AsyncExitStack
 
@@ -91,6 +95,7 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
     box = SecretBox(secrets.resolve(security.secret_key_ref).get_secret_value().encode())
     jobs = JobQueue()
     sources = SourceService(config.storage, box, managed, jobs, audit)
+    assets = AssetService(audit)
     return Services(
         config=config,
         engine=engine,
@@ -111,7 +116,9 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         jobs=jobs,
         sources=sources,
         uploads=UploadService(config.storage, managed, sources, jobs, audit),
-        assets=AssetService(audit),
+        assets=assets,
+        media=MediaService(assets, jobs, audit),
+        duplicates=DuplicateService(audit),
         ai=build_ai_services(config.ai, secrets, box, factory, audit, redis, http),
         stack=stack,
     )

@@ -669,7 +669,7 @@ export interface paths {
         };
         /**
          * Get Asset
-         * @description Return one asset.
+         * @description Return one asset with its metadata and description.
          */
         get: operations["get_asset_api_v1_orgs__org_id__assets__asset_id__get"];
         put?: never;
@@ -704,6 +704,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/assets/{asset_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset Preview
+         * @description Return the large JPEG of an asset.
+         */
+        get: operations["asset_preview_api_v1_orgs__org_id__assets__asset_id__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/assets/{asset_id}/reindex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reindex Asset
+         * @description Decode and describe an asset again.
+         */
+        post: operations["reindex_asset_api_v1_orgs__org_id__assets__asset_id__reindex_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/assets/{asset_id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset Thumbnail
+         * @description Return the small JPEG of an asset.
+         */
+        get: operations["asset_thumbnail_api_v1_orgs__org_id__assets__asset_id__thumbnail_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/audit": {
         parameters: {
             query?: never;
@@ -718,6 +778,46 @@ export interface paths {
         get: operations["list_audit_events_api_v1_orgs__org_id__audit_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Duplicates
+         * @description List open duplicate candidates whose two assets the member may see.
+         */
+        get: operations["list_duplicates_api_v1_orgs__org_id__duplicates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/duplicates/{candidate_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Duplicate
+         * @description Mark two assets as different pictures.
+         */
+        post: operations["dismiss_duplicate_api_v1_orgs__org_id__duplicates__candidate_id__dismiss_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1280,15 +1380,79 @@ export interface components {
          */
         AiTask: "vision" | "embedding" | "assistant" | "transcription";
         /**
-         * AssetOut
-         * @description An asset record.
+         * AssetDetailOut
+         * @description An asset with its metadata and description.
          */
-        AssetOut: {
+        AssetDetailOut: {
+            /** Captured At */
+            captured_at: string | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            description: components["schemas"]["DescriptionOut"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Height */
+            height: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Indexed At */
+            indexed_at: string | null;
+            /** Latitude */
+            latitude: number | null;
+            /** Longitude */
+            longitude: number | null;
+            /** Media Type */
+            media_type: string | null;
+            /** Modified At */
+            modified_at: string | null;
+            /** Name */
+            name: string;
+            /** Orientation */
+            orientation: number | null;
+            /** Preview Url */
+            preview_url: string | null;
+            /** Sha256 */
+            sha256: string | null;
+            /** Size */
+            size: number;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            status: components["schemas"]["AssetStatus"];
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Width */
+            width: number | null;
+        };
+        /**
+         * AssetOut
+         * @description An asset record.
+         */
+        AssetOut: {
+            /** Captured At */
+            captured_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Height */
+            height: number | null;
             /**
              * Id
              * Format: uuid
@@ -1300,6 +1464,8 @@ export interface components {
             modified_at: string | null;
             /** Name */
             name: string;
+            /** Preview Url */
+            preview_url: string | null;
             /** Sha256 */
             sha256: string | null;
             /** Size */
@@ -1310,11 +1476,15 @@ export interface components {
              */
             source_id: string;
             status: components["schemas"]["AssetStatus"];
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
             /**
              * Updated At
              * Format: date-time
              */
             updated_at: string;
+            /** Width */
+            width: number | null;
         };
         /**
          * AssetPage
@@ -1415,6 +1585,83 @@ export interface components {
             output_tokens: number;
             /** Requests */
             requests: number;
+        };
+        /**
+         * DescriptionOut
+         * @description What the vision provider saw in an asset; model output, shown as plain text.
+         */
+        DescriptionOut: {
+            /** Actions */
+            actions: string[];
+            /** Colors */
+            colors: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string;
+            /** Language */
+            language: string;
+            /** Model */
+            model: string;
+            /** Objects */
+            objects: string[];
+            /** Prompt Version */
+            prompt_version: string;
+            /** Provider */
+            provider: string;
+            /** Setting */
+            setting: string | null;
+            /** Tags */
+            tags: string[];
+            /** Uncertainty */
+            uncertainty: string[];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Visible Text */
+            visible_text: string[];
+        };
+        /**
+         * DuplicateKind
+         * @description Why two assets look like duplicates.
+         * @enum {string}
+         */
+        DuplicateKind: "exact" | "similar";
+        /**
+         * DuplicateOut
+         * @description Two assets that may be the same picture.
+         */
+        DuplicateOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Distance */
+            distance: number;
+            first: components["schemas"]["AssetOut"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["DuplicateKind"];
+            second: components["schemas"]["AssetOut"];
+        };
+        /**
+         * DuplicatePage
+         * @description A page of duplicate candidates with the cursor for the next one.
+         */
+        DuplicatePage: {
+            /** Items */
+            items: components["schemas"]["DuplicateOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /**
          * EndpointOut
@@ -3302,7 +3549,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssetOut"];
+                    "application/json": components["schemas"]["AssetDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -3387,6 +3634,124 @@ export interface operations {
             };
         };
     };
+    asset_preview_api_v1_orgs__org_id__assets__asset_id__preview_get: {
+        parameters: {
+            query?: {
+                v?: string | null;
+            };
+            header?: {
+                "if-none-match"?: string | null;
+            };
+            path: {
+                asset_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Not modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reindex_asset_api_v1_orgs__org_id__assets__asset_id__reindex_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    asset_thumbnail_api_v1_orgs__org_id__assets__asset_id__thumbnail_get: {
+        parameters: {
+            query?: {
+                v?: string | null;
+            };
+            header?: {
+                "if-none-match"?: string | null;
+            };
+            path: {
+                asset_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Not modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_audit_events_api_v1_orgs__org_id__audit_get: {
         parameters: {
             query?: {
@@ -3409,6 +3774,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuditPage"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_duplicates_api_v1_orgs__org_id__duplicates_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicatePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_duplicate_api_v1_orgs__org_id__duplicates__candidate_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
