@@ -1,7 +1,17 @@
+from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Literal, Self
 
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+from framevory.ai.registry import (
+    PROVIDERS,
+    AiMode,
+    AiTask,
+    ProviderName,
+    provider_allowed,
+    provider_supports,
+)
 
 SCHEMA_VERSION = 1
 
@@ -96,37 +106,59 @@ class StorageConfig(StrictModel):
         return self
 
 
-class AiMode(StrEnum):
-    """Where AI inference runs."""
+class AiPricing(StrictModel):
+    """Operator-supplied prices that turn token counts into estimated costs."""
 
-    EXTERNAL = "external"
-    HYBRID = "hybrid"
-    LOCAL = "local"
-
-
-class ProviderName(StrEnum):
-    """Supported AI provider adapters."""
-
-    OPENAI = "openai"
-    GEMINI = "gemini"
-    ANTHROPIC = "anthropic"
-    OLLAMA = "ollama"
-    VLLM = "vllm"
+    currency: str = Field(default="EUR", pattern=r"^[A-Z]{3}$")
+    input_per_million_tokens: Decimal = Field(ge=0, max_digits=12, decimal_places=6)
+    output_per_million_tokens: Decimal = Field(
+        default=Decimal(0), ge=0, max_digits=12, decimal_places=6
+    )
 
 
-class AiTaskConfig(StrictModel):
-    """Provider and model for one AI task."""
+class AiEndpointConfig(StrictModel):
+    """One provider endpoint and model."""
 
     provider: ProviderName
     model: str = Field(min_length=1, max_length=200)
     base_url: AnyHttpUrl | None = None
     secret_ref: SecretRef | None = None
 
+    @model_validator(mode="after")
+    def check_endpoint(self) -> Self:
+        """Require a key for hosted providers and an address for self-hosted ones."""
+        info = PROVIDERS[self.provider]
+        if info.requires_key and self.secret_ref is None:
+            raise ValueError(f"secret_ref is required for provider {self.provider}")
+        if info.default_base_url is None and self.base_url is None:
+            raise ValueError(f"base_url is required for provider {self.provider}")
+        return self
+
+
+class AiTaskConfig(AiEndpointConfig):
+    """Provider, limits and optional fallback for one AI task."""
+
+    timeout_seconds: int = Field(default=60, ge=1, le=600)
+    max_retries: int = Field(default=2, ge=0, le=5)
+    requests_per_minute: int | None = Field(default=None, ge=1, le=100_000)
+    max_input_bytes: int = Field(default=20 * 1024**2, ge=1024, le=512 * 1024**2)
+    max_output_tokens: int = Field(default=1024, ge=16, le=65_536)
+    pricing: AiPricing | None = None
+    fallback: AiEndpointConfig | None = None
+
 
 class EmbeddingTaskConfig(AiTaskConfig):
-    """Embedding task with its compatibility profile."""
+    """Embedding task with its vector profile; all vectors of a profile share one space."""
 
     profile: Slug
+    dimensions: int = Field(ge=8, le=8192)
+
+    @model_validator(mode="after")
+    def check_fallback_model(self) -> Self:
+        """Refuse a fallback that would put vectors of another model in the same index."""
+        if self.fallback is not None and self.fallback.model != self.model:
+            raise ValueError("an embedding fallback must use the same model")
+        return self
 
 
 class AiTasksConfig(StrictModel):
@@ -137,13 +169,40 @@ class AiTasksConfig(StrictModel):
     assistant: AiTaskConfig | None = None
     transcription: AiTaskConfig | None = None
 
+    def get(self, task: AiTask) -> AiTaskConfig | None:
+        """Return the configuration of a task, if any."""
+        value: AiTaskConfig | None = getattr(self, task.value)
+        return value
+
 
 class AiConfig(StrictModel):
-    """AI gateway defaults."""
+    """AI gateway defaults and what organizations may override."""
 
     mode: AiMode = AiMode.EXTERNAL
     tasks: AiTasksConfig = Field(default_factory=AiTasksConfig)
     allow_org_overrides: bool = False
+    org_providers: tuple[ProviderName, ...] = ()
+    org_endpoints: tuple[AnyHttpUrl, ...] = ()
+
+    @model_validator(mode="after")
+    def check_policy(self) -> Self:
+        """Keep every configured provider, fallback included, inside the mode and task limits."""
+        for task in AiTask:
+            settings = self.tasks.get(task)
+            if settings is None:
+                continue
+            endpoints = [settings] + ([settings.fallback] if settings.fallback else [])
+            for endpoint in endpoints:
+                if not provider_allowed(self.mode, endpoint.provider):
+                    raise ValueError(
+                        f"{task} provider {endpoint.provider} is not allowed in {self.mode} mode"
+                    )
+                if not provider_supports(endpoint.provider, task):
+                    raise ValueError(f"provider {endpoint.provider} does not support {task}")
+        for provider in self.org_providers:
+            if not provider_allowed(self.mode, provider):
+                raise ValueError(f"org provider {provider} is not allowed in {self.mode} mode")
+        return self
 
 
 class BackupConfig(StrictModel):

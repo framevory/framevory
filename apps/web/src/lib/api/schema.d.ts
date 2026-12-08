@@ -44,6 +44,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Instance Providers
+         * @description Show the instance AI defaults and the organization policy.
+         */
+        get: operations["instance_providers_api_v1_admin_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/{task}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Instance Provider
+         * @description Send a small request to the instance endpoints of a task.
+         */
+        post: operations["test_instance_provider_api_v1_admin_providers__task__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -514,6 +554,90 @@ export interface paths {
          * @description Rename an organization.
          */
         patch: operations["update_organization_api_v1_orgs__org_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Org Ai
+         * @description Show which providers serve the organization; admins only.
+         */
+        get: operations["org_ai_api_v1_orgs__org_id__ai_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/ai-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Org Usage
+         * @description Sum the organization's AI requests, tokens and estimated costs; admins only.
+         */
+        get: operations["org_usage_api_v1_orgs__org_id__ai_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/ai/{task}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Org Provider
+         * @description Use the organization's own provider for a task, inside the instance policy.
+         */
+        put: operations["set_org_provider_api_v1_orgs__org_id__ai__task__put"];
+        post?: never;
+        /**
+         * Delete Org Provider
+         * @description Return a task to the instance default.
+         */
+        delete: operations["delete_org_provider_api_v1_orgs__org_id__ai__task__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/ai/{task}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Org Provider
+         * @description Send a small request to the endpoints that serve the organization; admins only.
+         */
+        post: operations["test_org_provider_api_v1_orgs__org_id__ai__task__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/orgs/{org_id}/assets": {
@@ -1144,6 +1268,18 @@ export interface components {
             status?: components["schemas"]["UserStatus"] | null;
         };
         /**
+         * AiMode
+         * @description Where AI inference may run.
+         * @enum {string}
+         */
+        AiMode: "external" | "hybrid" | "local";
+        /**
+         * AiTask
+         * @description Work that Framevory asks an AI provider to do.
+         * @enum {string}
+         */
+        AiTask: "vision" | "embedding" | "assistant" | "transcription";
+        /**
          * AssetOut
          * @description An asset record.
          */
@@ -1239,6 +1375,12 @@ export interface components {
             next_cursor: string | null;
         };
         /**
+         * ConfiguredBy
+         * @description Who chose the provider that served a request.
+         * @enum {string}
+         */
+        ConfiguredBy: "instance" | "organization";
+        /**
          * CurrentUser
          * @description The signed-in user.
          */
@@ -1254,6 +1396,38 @@ export interface components {
             id: string;
             /** Is Instance Admin */
             is_instance_admin: boolean;
+        };
+        /**
+         * DailyUsageOut
+         * @description Requests and tokens of one UTC day.
+         */
+        DailyUsageOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Failures */
+            failures: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Requests */
+            requests: number;
+        };
+        /**
+         * EndpointOut
+         * @description A provider endpoint; keys are never returned, only whether one is set.
+         */
+        EndpointOut: {
+            /** Base Url */
+            base_url: string | null;
+            /** Has Key */
+            has_key: boolean;
+            /** Model */
+            model: string;
+            provider: components["schemas"]["ProviderName"];
         };
         /**
          * GroupOut
@@ -1289,6 +1463,27 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * HealthResultOut
+         * @description The outcome of a small test request to one endpoint.
+         */
+        HealthResultOut: {
+            configured_by: components["schemas"]["ConfiguredBy"];
+            /** Detail */
+            detail: string | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Fallback */
+            fallback: boolean;
+            /** Latency Ms */
+            latency_ms: number;
+            /** Model */
+            model: string;
+            /** Ok */
+            ok: boolean;
+            provider: components["schemas"]["ProviderName"];
+            task: components["schemas"]["AiTask"];
+        };
+        /**
          * HealthStatus
          * @description Liveness response.
          */
@@ -1316,6 +1511,36 @@ export interface components {
             id: string;
             /** Issuer */
             issuer: string;
+        };
+        /**
+         * InstanceAiOut
+         * @description The instance AI configuration, read from the configuration file.
+         */
+        InstanceAiOut: {
+            /** Allow Org Overrides */
+            allow_org_overrides: boolean;
+            mode: components["schemas"]["AiMode"];
+            /** Org Endpoints */
+            org_endpoints: string[];
+            /** Org Providers */
+            org_providers: components["schemas"]["ProviderName"][];
+            /** Tasks */
+            tasks: components["schemas"]["InstanceTaskOut"][];
+        };
+        /**
+         * InstanceTaskOut
+         * @description The instance default for one task.
+         */
+        InstanceTaskOut: {
+            /** Dimensions */
+            dimensions: number | null;
+            endpoint: components["schemas"]["EndpointOut"];
+            fallback: components["schemas"]["EndpointOut"] | null;
+            limits: components["schemas"]["TaskLimitsOut"];
+            pricing: components["schemas"]["PricingOut"] | null;
+            /** Profile */
+            profile: string | null;
+            task: components["schemas"]["AiTask"];
         };
         /**
          * InvitationAccept
@@ -1543,6 +1768,32 @@ export interface components {
             id: string;
         };
         /**
+         * OrgAiOut
+         * @description The organization's AI settings inside the instance policy.
+         */
+        OrgAiOut: {
+            /** Endpoints */
+            endpoints: string[];
+            mode: components["schemas"]["AiMode"];
+            /** Tasks */
+            tasks: components["schemas"]["OrgTaskOut"][];
+        };
+        /**
+         * OrgTaskOut
+         * @description What serves one task for the organization and what its admins may change.
+         */
+        OrgTaskOut: {
+            instance: components["schemas"]["EndpointOut"] | null;
+            override: components["schemas"]["EndpointOut"] | null;
+            /** Override Allowed */
+            override_allowed: boolean;
+            /** Override Blocked */
+            override_blocked: boolean;
+            /** Providers */
+            providers: components["schemas"]["ProviderName"][];
+            task: components["schemas"]["AiTask"];
+        };
+        /**
          * OrganizationCreate
          * @description A new organization.
          */
@@ -1582,6 +1833,19 @@ export interface components {
             name: string;
         };
         /**
+         * OverrideIn
+         * @description An organization provider for one task; leave api_key out to keep the stored key.
+         */
+        OverrideIn: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /** Model */
+            model: string;
+            provider: components["schemas"]["ProviderName"];
+        };
+        /**
          * PasswordChangeRequest
          * @description Current and new password.
          */
@@ -1614,6 +1878,24 @@ export interface components {
             /** Token */
             token: string;
         };
+        /**
+         * PricingOut
+         * @description Operator prices used for cost estimates.
+         */
+        PricingOut: {
+            /** Currency */
+            currency: string;
+            /** Input Per Million Tokens */
+            input_per_million_tokens: string;
+            /** Output Per Million Tokens */
+            output_per_million_tokens: string;
+        };
+        /**
+         * ProviderName
+         * @description Supported AI provider adapters.
+         * @enum {string}
+         */
+        ProviderName: "openai" | "gemini" | "anthropic" | "ollama" | "vllm";
         /**
          * Role
          * @description Organization role, from most to least privileged.
@@ -1807,6 +2089,22 @@ export interface components {
             secret_key?: string | null;
         };
         /**
+         * TaskLimitsOut
+         * @description Limits that apply to every request of a task.
+         */
+        TaskLimitsOut: {
+            /** Max Input Bytes */
+            max_input_bytes: number;
+            /** Max Output Tokens */
+            max_output_tokens: number;
+            /** Max Retries */
+            max_retries: number;
+            /** Requests Per Minute */
+            requests_per_minute: number | null;
+            /** Timeout Seconds */
+            timeout_seconds: number;
+        };
+        /**
          * UploadCreate
          * @description A file the client is about to send.
          */
@@ -1869,6 +2167,46 @@ export interface components {
          * @enum {string}
          */
         UploadStatus: "open" | "verifying" | "completed" | "failed" | "aborted";
+        /**
+         * UsageOut
+         * @description The organization's AI usage since a time.
+         */
+        UsageOut: {
+            /** Daily */
+            daily: components["schemas"]["DailyUsageOut"][];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Totals */
+            totals: components["schemas"]["UsageTotalOut"][];
+        };
+        /**
+         * UsageTotalOut
+         * @description Usage of one task, provider and model over the period.
+         */
+        UsageTotalOut: {
+            /** Audio Ms */
+            audio_ms: number;
+            configured_by: components["schemas"]["ConfiguredBy"];
+            /** Currency */
+            currency: string | null;
+            /** Estimated Cost */
+            estimated_cost: string | null;
+            /** Failures */
+            failures: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Model */
+            model: string;
+            /** Output Tokens */
+            output_tokens: number;
+            provider: components["schemas"]["ProviderName"];
+            /** Requests */
+            requests: number;
+            task: components["schemas"]["AiTask"];
+        };
         /**
          * UserStatus
          * @description Lifecycle state of an account.
@@ -1960,6 +2298,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminOrganizationOut"][];
+                };
+            };
+        };
+    };
+    instance_providers_api_v1_admin_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceAiOut"];
+                };
+            };
+        };
+    };
+    test_instance_provider_api_v1_admin_providers__task__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: components["schemas"]["AiTask"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthResultOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2684,6 +3073,168 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    org_ai_api_v1_orgs__org_id__ai_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgAiOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    org_usage_api_v1_orgs__org_id__ai_usage_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_org_provider_api_v1_orgs__org_id__ai__task__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: components["schemas"]["AiTask"];
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgAiOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_org_provider_api_v1_orgs__org_id__ai__task__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: components["schemas"]["AiTask"];
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_org_provider_api_v1_orgs__org_id__ai__task__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: components["schemas"]["AiTask"];
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthResultOut"][];
                 };
             };
             /** @description Validation Error */

@@ -190,6 +190,27 @@
         "title": "AdminUserUpdate",
         "type": "object"
       },
+      "AiMode": {
+        "description": "Where AI inference may run.",
+        "enum": [
+          "external",
+          "hybrid",
+          "local"
+        ],
+        "title": "AiMode",
+        "type": "string"
+      },
+      "AiTask": {
+        "description": "Work that Framevory asks an AI provider to do.",
+        "enum": [
+          "vision",
+          "embedding",
+          "assistant",
+          "transcription"
+        ],
+        "title": "AiTask",
+        "type": "string"
+      },
       "AssetOut": {
         "additionalProperties": false,
         "description": "An asset record.",
@@ -436,6 +457,15 @@
         "title": "AuditPage",
         "type": "object"
       },
+      "ConfiguredBy": {
+        "description": "Who chose the provider that served a request.",
+        "enum": [
+          "instance",
+          "organization"
+        ],
+        "title": "ConfiguredBy",
+        "type": "string"
+      },
       "CurrentUser": {
         "additionalProperties": false,
         "description": "The signed-in user.",
@@ -465,6 +495,78 @@
           "is_instance_admin"
         ],
         "title": "CurrentUser",
+        "type": "object"
+      },
+      "DailyUsageOut": {
+        "additionalProperties": false,
+        "description": "Requests and tokens of one UTC day.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "failures": {
+            "title": "Failures",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "requests",
+          "failures",
+          "input_tokens",
+          "output_tokens"
+        ],
+        "title": "DailyUsageOut",
+        "type": "object"
+      },
+      "EndpointOut": {
+        "additionalProperties": false,
+        "description": "A provider endpoint; keys are never returned, only whether one is set.",
+        "properties": {
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "has_key": {
+            "title": "Has Key",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderName"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "base_url",
+          "has_key"
+        ],
+        "title": "EndpointOut",
         "type": "object"
       },
       "GroupOut": {
@@ -529,6 +631,72 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HealthResultOut": {
+        "additionalProperties": false,
+        "description": "The outcome of a small test request to one endpoint.",
+        "properties": {
+          "configured_by": {
+            "$ref": "#/components/schemas/ConfiguredBy"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "fallback": {
+            "title": "Fallback",
+            "type": "boolean"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderName"
+          },
+          "task": {
+            "$ref": "#/components/schemas/AiTask"
+          }
+        },
+        "required": [
+          "task",
+          "provider",
+          "model",
+          "configured_by",
+          "fallback",
+          "ok",
+          "latency_ms",
+          "error_code",
+          "detail"
+        ],
+        "title": "HealthResultOut",
+        "type": "object"
+      },
       "HealthStatus": {
         "description": "Liveness response.",
         "properties": {
@@ -569,6 +737,117 @@
           "created_at"
         ],
         "title": "IdentityOut",
+        "type": "object"
+      },
+      "InstanceAiOut": {
+        "additionalProperties": false,
+        "description": "The instance AI configuration, read from the configuration file.",
+        "properties": {
+          "allow_org_overrides": {
+            "title": "Allow Org Overrides",
+            "type": "boolean"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AiMode"
+          },
+          "org_endpoints": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Org Endpoints",
+            "type": "array"
+          },
+          "org_providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderName"
+            },
+            "title": "Org Providers",
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/InstanceTaskOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "tasks",
+          "allow_org_overrides",
+          "org_providers",
+          "org_endpoints"
+        ],
+        "title": "InstanceAiOut",
+        "type": "object"
+      },
+      "InstanceTaskOut": {
+        "additionalProperties": false,
+        "description": "The instance default for one task.",
+        "properties": {
+          "dimensions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimensions"
+          },
+          "endpoint": {
+            "$ref": "#/components/schemas/EndpointOut"
+          },
+          "fallback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EndpointOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limits": {
+            "$ref": "#/components/schemas/TaskLimitsOut"
+          },
+          "pricing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PricingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "task": {
+            "$ref": "#/components/schemas/AiTask"
+          }
+        },
+        "required": [
+          "task",
+          "endpoint",
+          "limits",
+          "fallback",
+          "pricing",
+          "profile",
+          "dimensions"
+        ],
+        "title": "InstanceTaskOut",
         "type": "object"
       },
       "InvitationAccept": {
@@ -1053,6 +1332,90 @@
         "title": "OidcProviderOut",
         "type": "object"
       },
+      "OrgAiOut": {
+        "additionalProperties": false,
+        "description": "The organization's AI settings inside the instance policy.",
+        "properties": {
+          "endpoints": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Endpoints",
+            "type": "array"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AiMode"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/OrgTaskOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "tasks",
+          "endpoints"
+        ],
+        "title": "OrgAiOut",
+        "type": "object"
+      },
+      "OrgTaskOut": {
+        "additionalProperties": false,
+        "description": "What serves one task for the organization and what its admins may change.",
+        "properties": {
+          "instance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EndpointOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EndpointOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "override_allowed": {
+            "title": "Override Allowed",
+            "type": "boolean"
+          },
+          "override_blocked": {
+            "title": "Override Blocked",
+            "type": "boolean"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderName"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "task": {
+            "$ref": "#/components/schemas/AiTask"
+          }
+        },
+        "required": [
+          "task",
+          "instance",
+          "override",
+          "override_allowed",
+          "override_blocked",
+          "providers"
+        ],
+        "title": "OrgTaskOut",
+        "type": "object"
+      },
       "OrganizationCreate": {
         "additionalProperties": false,
         "description": "A new organization.",
@@ -1130,6 +1493,55 @@
         "title": "OrganizationUpdate",
         "type": "object"
       },
+      "OverrideIn": {
+        "additionalProperties": false,
+        "description": "An organization provider for one task; leave api_key out to keep the stored key.",
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderName"
+          }
+        },
+        "required": [
+          "provider",
+          "model"
+        ],
+        "title": "OverrideIn",
+        "type": "object"
+      },
       "PasswordChangeRequest": {
         "additionalProperties": false,
         "description": "Current and new password.",
@@ -1198,6 +1610,43 @@
         ],
         "title": "PasswordResetCompleteRequest",
         "type": "object"
+      },
+      "PricingOut": {
+        "additionalProperties": false,
+        "description": "Operator prices used for cost estimates.",
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "input_per_million_tokens": {
+            "title": "Input Per Million Tokens",
+            "type": "string"
+          },
+          "output_per_million_tokens": {
+            "title": "Output Per Million Tokens",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "input_per_million_tokens",
+          "output_per_million_tokens"
+        ],
+        "title": "PricingOut",
+        "type": "object"
+      },
+      "ProviderName": {
+        "description": "Supported AI provider adapters.",
+        "enum": [
+          "openai",
+          "gemini",
+          "anthropic",
+          "ollama",
+          "vllm"
+        ],
+        "title": "ProviderName",
+        "type": "string"
       },
       "Role": {
         "description": "Organization role, from most to least privileged.",
@@ -1632,6 +2081,48 @@
         "title": "SourceUpdate",
         "type": "object"
       },
+      "TaskLimitsOut": {
+        "additionalProperties": false,
+        "description": "Limits that apply to every request of a task.",
+        "properties": {
+          "max_input_bytes": {
+            "title": "Max Input Bytes",
+            "type": "integer"
+          },
+          "max_output_tokens": {
+            "title": "Max Output Tokens",
+            "type": "integer"
+          },
+          "max_retries": {
+            "title": "Max Retries",
+            "type": "integer"
+          },
+          "requests_per_minute": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requests Per Minute"
+          },
+          "timeout_seconds": {
+            "title": "Timeout Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "timeout_seconds",
+          "max_retries",
+          "requests_per_minute",
+          "max_input_bytes",
+          "max_output_tokens"
+        ],
+        "title": "TaskLimitsOut",
+        "type": "object"
+      },
       "UploadCreate": {
         "additionalProperties": false,
         "description": "A file the client is about to send.",
@@ -1786,6 +2277,114 @@
         ],
         "title": "UploadStatus",
         "type": "string"
+      },
+      "UsageOut": {
+        "additionalProperties": false,
+        "description": "The organization's AI usage since a time.",
+        "properties": {
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/DailyUsageOut"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/UsageTotalOut"
+            },
+            "title": "Totals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "since",
+          "totals",
+          "daily"
+        ],
+        "title": "UsageOut",
+        "type": "object"
+      },
+      "UsageTotalOut": {
+        "additionalProperties": false,
+        "description": "Usage of one task, provider and model over the period.",
+        "properties": {
+          "audio_ms": {
+            "title": "Audio Ms",
+            "type": "integer"
+          },
+          "configured_by": {
+            "$ref": "#/components/schemas/ConfiguredBy"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "estimated_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cost"
+          },
+          "failures": {
+            "title": "Failures",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderName"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          },
+          "task": {
+            "$ref": "#/components/schemas/AiTask"
+          }
+        },
+        "required": [
+          "task",
+          "provider",
+          "model",
+          "configured_by",
+          "requests",
+          "failures",
+          "input_tokens",
+          "output_tokens",
+          "audio_ms",
+          "estimated_cost",
+          "currency"
+        ],
+        "title": "UsageTotalOut",
+        "type": "object"
       },
       "UserStatus": {
         "description": "Lifecycle state of an account.",
@@ -1956,6 +2555,74 @@
         "summary": "List Organizations",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/providers": {
+      "get": {
+        "description": "Show the instance AI defaults and the organization policy.",
+        "operationId": "instance_providers_api_v1_admin_providers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceAiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Instance Providers",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/admin/providers/{task}/test": {
+      "post": {
+        "description": "Send a small request to the instance endpoints of a task.",
+        "operationId": "test_instance_provider_api_v1_admin_providers__task__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HealthResultOut"
+                  },
+                  "title": "Response Test Instance Provider Api V1 Admin Providers  Task  Test Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Instance Provider",
+        "tags": [
+          "ai"
         ]
       }
     },
@@ -2958,6 +3625,267 @@
         "summary": "Update Organization",
         "tags": [
           "organizations"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/ai": {
+      "get": {
+        "description": "Show which providers serve the organization; admins only.",
+        "operationId": "org_ai_api_v1_orgs__org_id__ai_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgAiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Org Ai",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/ai-usage": {
+      "get": {
+        "description": "Sum the organization's AI requests, tokens and estimated costs; admins only.",
+        "operationId": "org_usage_api_v1_orgs__org_id__ai_usage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 366,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Org Usage",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/ai/{task}": {
+      "delete": {
+        "description": "Return a task to the instance default.",
+        "operationId": "delete_org_provider_api_v1_orgs__org_id__ai__task__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Org Provider",
+        "tags": [
+          "ai"
+        ]
+      },
+      "put": {
+        "description": "Use the organization's own provider for a task, inside the instance policy.",
+        "operationId": "set_org_provider_api_v1_orgs__org_id__ai__task__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverrideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgAiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Org Provider",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/ai/{task}/test": {
+      "post": {
+        "description": "Send a small request to the endpoints that serve the organization; admins only.",
+        "operationId": "test_org_provider_api_v1_orgs__org_id__ai__task__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HealthResultOut"
+                  },
+                  "title": "Response Test Org Provider Api V1 Orgs  Org Id  Ai  Task  Test Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Org Provider",
+        "tags": [
+          "ai"
         ]
       }
     },

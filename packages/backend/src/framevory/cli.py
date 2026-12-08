@@ -5,14 +5,18 @@ from collections.abc import AsyncIterator, Callable, Coroutine, Sequence
 from contextlib import asynccontextmanager
 from typing import Any
 
+import httpx
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from framevory.ai.registry import AiTask
+from framevory.ai.wiring import build_ai_services
 from framevory.audit.service import AuditLog
 from framevory.auth.passwords import Passwords
 from framevory.auth.service import AuthService
 from framevory.auth.sessions import SessionService
 from framevory.auth.users import find_user_by_email
+from framevory.common.crypto import SecretBox
 from framevory.common.errors import DomainError
 from framevory.common.ratelimit import FailureLimiter
 from framevory.config.loader import ConfigError, config_path_from_env, load_config
@@ -102,6 +106,39 @@ async def _reset_password(
     return 0
 
 
+async def _ai_check(
+    args: argparse.Namespace, config: FramevoryConfig, secrets: SecretResolver
+) -> int:
+    """Send a small request to each instance AI endpoint and report the outcome."""
+    tasks = [AiTask(args.task)] if args.task else [t for t in AiTask if config.ai.tasks.get(t)]
+    if not tasks:
+        print("No AI task is configured")
+        return 1
+    failures = 0
+    redis = Redis.from_url(redis_url(config.redis, secrets))
+    engine = create_engine(database_url(config.database, secrets), pool_size=1)
+    try:
+        async with httpx.AsyncClient(follow_redirects=False) as http:
+            factory = session_factory(engine)
+            key = secrets.resolve(config.security.secret_key_ref).get_secret_value().encode()
+            ai = build_ai_services(
+                config.ai, secrets, SecretBox(key), factory, AuditLog(factory), redis, http
+            )
+            for task in tasks:
+                for result in await ai.gateway.check(task):
+                    role = "fallback" if result.fallback else "primary"
+                    outcome = "ok" if result.ok else f"failed {result.error_code}: {result.detail}"
+                    print(
+                        f"{task}	{role}	{result.provider}	{result.model}	"
+                        f"{result.latency_ms} ms	{outcome}"
+                    )
+                    failures += 0 if result.ok else 1
+    finally:
+        await redis.aclose()
+        await engine.dispose()
+    return 1 if failures else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser for all administration commands."""
     parser = argparse.ArgumentParser(prog="framevory-admin")
@@ -122,6 +159,12 @@ def build_parser() -> argparse.ArgumentParser:
     reset = user_commands.add_parser("reset-password", help="Print a password reset link")
     reset.add_argument("--email", required=True)
     reset.set_defaults(handler=_reset_password)
+
+    ai = commands.add_parser("ai", help="AI provider checks")
+    ai_commands = ai.add_subparsers(dest="ai_command", required=True)
+    check = ai_commands.add_parser("check", help="Test the configured AI endpoints")
+    check.add_argument("--task", choices=[task.value for task in AiTask])
+    check.set_defaults(handler=_ai_check)
     return parser
 
 

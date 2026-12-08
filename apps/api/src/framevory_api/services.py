@@ -5,6 +5,7 @@ import httpx
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from framevory.ai.wiring import AiServices, build_ai_services
 from framevory.assets.service import AssetService
 from framevory.audit.service import AuditLog
 from framevory.auth.admin import UserAdminService
@@ -52,6 +53,7 @@ class Services:
     sources: SourceService
     uploads: UploadService
     assets: AssetService
+    ai: AiServices
     stack: AsyncExitStack
 
     @property
@@ -110,5 +112,6 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         sources=sources,
         uploads=UploadService(config.storage, managed, sources, jobs, audit),
         assets=AssetService(audit),
+        ai=build_ai_services(config.ai, secrets, box, factory, audit, redis, http),
         stack=stack,
     )

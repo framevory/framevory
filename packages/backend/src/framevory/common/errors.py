@@ -54,3 +54,9 @@ class ServiceUnavailableError(DomainError):
     """A dependency such as storage cannot serve the request now."""
 
     code = "service_unavailable"
+
+
+class BadGatewayError(DomainError):
+    """An upstream service such as an AI provider refused or garbled the request."""
+
+    code = "bad_gateway"
