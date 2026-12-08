@@ -11,6 +11,7 @@ from framevory_api.errors import install_error_handlers
 from framevory_api.request_id import RequestIdMiddleware
 from framevory_api.routes import (
     admin,
+    ai,
     assets,
     audit,
     auth,
@@ -70,6 +71,7 @@ def create_app(
         uploads,
         assets,
         jobs,
+        ai,
     )
     for module in routers:
         app.include_router(module.router, prefix=API_PREFIX)
