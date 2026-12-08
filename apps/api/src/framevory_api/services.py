@@ -12,6 +12,10 @@ from framevory.config.schema import FramevoryConfig
 from framevory.config.secrets import SecretResolver
 from framevory.config.urls import redis_url
 from framevory.db.engine import create_engine, database_url, session_factory
+from framevory.orgs.groups import GroupService
+from framevory.orgs.invitations import InvitationService
+from framevory.orgs.service import OrganizationService
+from framevory.system.setup import SetupService
 
 
 @dataclass(frozen=True)
@@ -26,11 +30,19 @@ class Services:
     passwords: Passwords
     audit: AuditLog
     auth: AuthService
+    organizations: OrganizationService
+    invitations: InvitationService
+    groups: GroupService
+    setup: SetupService
 
     @property
     def secure_cookies(self) -> bool:
         """Mark cookies Secure when the instance is served over HTTPS."""
         return self.config.instance.public_url.scheme == "https"
+
+    def public_link(self, path: str) -> str:
+        """Build an absolute link to a page of the web application."""
+        return str(self.config.instance.public_url).rstrip("/") + path
 
     async def close(self) -> None:
         """Release database and Redis connections."""
@@ -49,4 +61,18 @@ def build_services(config: FramevoryConfig, secrets: SecretResolver) -> Services
     audit = AuditLog(factory)
     limiter = FailureLimiter(redis, security.login_window_minutes * 60)
     auth = AuthService(security, sessions, passwords, limiter, audit)
-    return Services(config, engine, factory, redis, sessions, passwords, audit, auth)
+    organizations = OrganizationService(audit)
+    return Services(
+        config=config,
+        engine=engine,
+        session_factory=factory,
+        redis=redis,
+        sessions=sessions,
+        passwords=passwords,
+        audit=audit,
+        auth=auth,
+        organizations=organizations,
+        invitations=InvitationService(security, audit),
+        groups=GroupService(audit),
+        setup=SetupService(passwords, organizations, audit),
+    )

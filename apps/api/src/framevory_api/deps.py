@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 from typing import Annotated, cast
+from uuid import UUID
 
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +9,7 @@ from framevory.auth.sessions import Principal
 from framevory.auth.tokens import tokens_match
 from framevory.common.errors import AuthenticationError, PermissionDeniedError
 from framevory.db.context import set_request_context
+from framevory.orgs.access import OrgAccess, resolve_access
 from framevory_api.cookies import CSRF_HEADER, SESSION_COOKIE
 from framevory_api.services import Services
 
@@ -42,20 +44,43 @@ async def optional_principal(request: Request, services: ServicesDep, db: Db) ->
     return principal
 
 
-async def current_principal(
+def _verify_csrf(request: Request, principal: Principal) -> None:
+    """Require the session's CSRF token on state-changing requests."""
+    if request.method in SAFE_METHODS:
+        return
+    csrf_token = request.headers.get(CSRF_HEADER, "")
+    if not csrf_token or not tokens_match(csrf_token, principal.csrf_hash):
+        raise PermissionDeniedError("Missing or invalid CSRF token", code="csrf_failed")
+
+
+async def maybe_principal(
     request: Request, principal: Annotated[Principal | None, Depends(optional_principal)]
-) -> Principal:
-    """Require a valid session and a CSRF token on state-changing requests."""
+) -> Principal | None:
+    """Return the signed-in user, if any, after the CSRF check."""
+    if principal is not None:
+        _verify_csrf(request, principal)
+    return principal
+
+
+MaybePrincipal = Annotated[Principal | None, Depends(maybe_principal)]
+
+
+async def current_principal(principal: MaybePrincipal) -> Principal:
+    """Require a valid session."""
     if principal is None:
         raise AuthenticationError("Sign in to continue")
-    if request.method not in SAFE_METHODS:
-        csrf_token = request.headers.get(CSRF_HEADER, "")
-        if not csrf_token or not tokens_match(csrf_token, principal.csrf_hash):
-            raise PermissionDeniedError("Missing or invalid CSRF token", code="csrf_failed")
     return principal
 
 
 CurrentPrincipal = Annotated[Principal, Depends(current_principal)]
+
+
+async def org_access(org_id: UUID, principal: CurrentPrincipal, db: Db) -> OrgAccess:
+    """Require membership of the organization named in the path."""
+    return await resolve_access(db, principal.user_id, org_id)
+
+
+Member = Annotated[OrgAccess, Depends(org_access)]
 
 
 def client_ip(request: Request) -> str:

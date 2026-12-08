@@ -1,10 +1,12 @@
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from framevory.auth.passwords import MAX_PASSWORD_LENGTH
 from framevory.auth.users import MAX_EMAIL_LENGTH
+from framevory.orgs.models import Role
 
 
 class ApiModel(BaseModel):
@@ -64,3 +66,161 @@ class SessionInfo(ApiModel):
     last_seen_at: datetime
     expires_at: datetime
     current: bool
+
+
+Name = Field(min_length=1, max_length=200)
+
+
+class OrganizationCreate(ApiModel):
+    """A new organization."""
+
+    name: str = Name
+    slug: str = Field(min_length=1, max_length=63)
+
+
+class OrganizationUpdate(ApiModel):
+    """Organization fields that can change."""
+
+    name: str = Name
+
+
+class OrganizationOut(ApiModel):
+    """An organization and the caller's role in it."""
+
+    id: UUID
+    name: str
+    slug: str
+    role: Role
+    created_at: datetime
+
+
+class MemberOut(ApiModel):
+    """A member of an organization."""
+
+    user_id: UUID
+    email: str
+    display_name: str
+    role: Role
+    joined_at: datetime
+
+
+class RoleUpdate(ApiModel):
+    """A new role for a member."""
+
+    role: Role
+
+
+class InvitationCreate(ApiModel):
+    """Whom to invite and with which role."""
+
+    email: str = Email
+    role: Role = Role.VIEWER
+
+
+class InvitationOut(ApiModel):
+    """A pending invitation."""
+
+    id: UUID
+    email: str
+    role: Role
+    expires_at: datetime
+    created_at: datetime
+
+
+class InvitationCreated(ApiModel):
+    """A new invitation with its one-time link, shown only in this response."""
+
+    invitation: InvitationOut
+    accept_url: str
+
+
+class InvitationToken(ApiModel):
+    """The token from an invitation link."""
+
+    token: str = Field(min_length=16, max_length=128)
+
+
+class InvitationPreviewOut(ApiModel):
+    """What an invitation offers."""
+
+    organization_name: str
+    email: str
+    role: Role
+    expires_at: datetime
+
+
+class InvitationAccept(InvitationToken):
+    """Acceptance; new users also choose a display name and password."""
+
+    display_name: str | None = Field(default=None, min_length=1, max_length=200)
+    password: str | None = Field(default=None, min_length=1, max_length=MAX_PASSWORD_LENGTH)
+
+
+class InvitationAccepted(ApiModel):
+    """The joined organization; csrf_token is set when a new session started."""
+
+    organization_id: UUID
+    role: Role
+    user: CurrentUser
+    csrf_token: str | None = None
+
+
+class GroupWrite(ApiModel):
+    """A group name."""
+
+    name: str = Name
+
+
+class GroupOut(ApiModel):
+    """A group with its size."""
+
+    id: UUID
+    name: str
+    member_count: int
+    created_at: datetime
+
+
+class UserSummary(ApiModel):
+    """Public fields of a user inside an organization."""
+
+    user_id: UUID
+    email: str
+    display_name: str
+
+
+class AuditEventOut(ApiModel):
+    """One audit event."""
+
+    id: UUID
+    actor_user_id: UUID | None
+    action: str
+    target_type: str | None
+    target_id: str | None
+    result: str
+    request_id: str | None
+    details: dict[str, Any]
+    created_at: datetime
+
+
+class AuditPage(ApiModel):
+    """A page of audit events with the cursor for the next one."""
+
+    items: list[AuditEventOut]
+    next_cursor: UUID | None
+
+
+class SetupStatus(ApiModel):
+    """Whether first-run setup still has to happen."""
+
+    setup_required: bool
+
+
+class SetupComplete(ApiModel):
+    """First instance admin and organization."""
+
+    token: str = Field(min_length=16, max_length=128)
+    email: str = Email
+    display_name: str = Name
+    password: str = Password
+    organization_name: str = Name
+    organization_slug: str = Field(min_length=1, max_length=63)
