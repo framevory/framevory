@@ -52,7 +52,7 @@ def embed_job(
         queue="embeddings",
         idempotency_key=f"{EMBED_KIND}:{asset_id}:{digest}:{profile}",
         tenant_id=tenant_id,
-        payload=_payload(asset_id, digest, force=force),
+        payload={**_payload(asset_id, digest, force=force), "profile": profile},
     )
 
 

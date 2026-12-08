@@ -44,7 +44,7 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
         context.managed,
         context.jobs,
     )
-    embedding = config.ai.tasks.embedding
+    profiles = config.ai.embedding_profiles()
     return {
         "upload.verify": UploadVerifier(factory, managed, jobs, context.audit),
         "source.sync": SourceSyncer(factory, context.sources, jobs),
@@ -68,10 +68,10 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
             managed,
             context.ai.gateway,
             jobs,
-            embedding,
+            profiles,
             config.media.description_language,
         ),
-        EMBED_KIND: AssetEmbedder(factory, context.ai.gateway, embedding),
+        EMBED_KIND: AssetEmbedder(factory, context.ai.gateway, profiles),
     }
 
 

@@ -23,8 +23,8 @@ from framevory.media.models import (
     DerivativeKind,
     Description,
     Embedding,
-    EmbeddingProfile,
 )
+from framevory.search.profiles import ensure_profile
 from framevory.sources.models import Source, SourceKind
 from framevory.storage.managed import ManagedStore
 
@@ -86,14 +86,14 @@ class AssetDescriber:
         managed: ManagedStore,
         gateway: AiGateway,
         jobs: JobQueue,
-        embedding: EmbeddingTaskConfig | None,
+        profiles: Sequence[EmbeddingTaskConfig],
         language: str,
     ) -> None:
         self._session_factory = session_factory
         self._managed = managed
         self._gateway = gateway
         self._jobs = jobs
-        self._embedding = embedding
+        self._profiles = tuple(profiles)
         self._language = language
 
     async def __call__(self, job: Job) -> None:
@@ -167,56 +167,44 @@ class AssetDescriber:
             await self._enqueue_embedding(db, target)
 
     async def _enqueue_embedding(self, db: AsyncSession, target: AssetTarget) -> None:
-        """Queue the embedding of the description when an embedding provider is configured."""
-        if self._embedding is None:
-            return
-        await self._jobs.enqueue(
-            db,
-            embed_job(
-                target.tenant_id,
-                target.asset_id,
-                target.digest,
-                self._embedding.profile,
-                force=target.force,
-            ),
-        )
-
-
-async def ensure_profile(db: AsyncSession, settings: EmbeddingTaskConfig) -> EmbeddingProfile:
-    """Return the configured profile; a name reused with another model or size is refused."""
-    await db.execute(
-        insert(EmbeddingProfile)
-        .values(name=settings.profile, model=settings.model, dimensions=settings.dimensions)
-        .on_conflict_do_nothing(index_elements=[EmbeddingProfile.name])
-    )
-    profile = await db.scalar(
-        select(EmbeddingProfile).where(EmbeddingProfile.name == settings.profile)
-    )
-    if profile is None or (profile.model, profile.dimensions) != (
-        settings.model,
-        settings.dimensions,
-    ):
-        raise PermanentJobError("embedding_profile_mismatch")
-    return profile
+        """Queue one embedding of the description for each configured profile."""
+        for settings in self._profiles:
+            await self._jobs.enqueue(
+                db,
+                embed_job(
+                    target.tenant_id,
+                    target.asset_id,
+                    target.digest,
+                    settings.profile,
+                    force=target.force,
+                ),
+            )
 
 
 class AssetEmbedder:
-    """Embed the description of an asset with the active profile."""
+    """Embed the description of an asset with the profile that its job names."""
 
     def __init__(
         self,
         session_factory: async_sessionmaker[AsyncSession],
         gateway: AiGateway,
-        embedding: EmbeddingTaskConfig | None,
+        profiles: Sequence[EmbeddingTaskConfig],
     ) -> None:
         self._session_factory = session_factory
         self._gateway = gateway
-        self._embedding = embedding
+        self._profiles = tuple(profiles)
+
+    def _settings(self, job: Job) -> EmbeddingTaskConfig | None:
+        """Return the configuration of the job's profile; older jobs use the default one."""
+        name = job.payload.get("profile")
+        if name is None:
+            return self._profiles[0] if self._profiles else None
+        return next((item for item in self._profiles if item.profile == name), None)
 
     async def __call__(self, job: Job) -> None:
         """Embed the description of the job's asset version unless the vector is current."""
         target = AssetTarget.of(job)
-        settings = self._embedding
+        settings = self._settings(job)
         if target is None or settings is None:
             return
         async with self._session_factory() as db, db.begin():
@@ -224,7 +212,8 @@ class AssetEmbedder:
             description = await db.get(Description, (target.tenant_id, target.asset_id))
             if description is None or description.version != target.digest:
                 return
-            profile_id = (await ensure_profile(db, settings)).id
+            default = settings is self._profiles[0]
+            profile_id = (await ensure_profile(db, settings, default=default)).id
             text = description.text
             text_sha256 = hashlib.sha256(text.encode()).digest()
             current = await db.get(Embedding, (target.tenant_id, target.asset_id, profile_id))
@@ -232,7 +221,11 @@ class AssetEmbedder:
                 return
         try:
             embedded = await self._gateway.embed(
-                target.tenant_id, [text], purpose="indexing", idempotency_key=target.usage_key
+                target.tenant_id,
+                [text],
+                purpose="indexing",
+                idempotency_key=target.usage_key,
+                profile=settings.profile,
             )
         except DomainError as exc:
             raise _permanent(exc) from exc
