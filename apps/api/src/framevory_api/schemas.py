@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from framevory.auth.models import UserStatus
 from framevory.auth.passwords import MAX_PASSWORD_LENGTH
 from framevory.auth.users import MAX_EMAIL_LENGTH
 from framevory.orgs.models import Role
@@ -224,3 +225,80 @@ class SetupComplete(ApiModel):
     password: str = Password
     organization_name: str = Name
     organization_slug: str = Field(min_length=1, max_length=63)
+
+
+class AdminUserOut(ApiModel):
+    """An account as seen by an instance admin."""
+
+    id: UUID
+    email: str
+    display_name: str
+    status: UserStatus
+    is_instance_admin: bool
+    created_at: datetime
+    last_login_at: datetime | None
+
+
+class AdminUserPage(ApiModel):
+    """A page of accounts with the cursor for the next one."""
+
+    items: list[AdminUserOut]
+    next_cursor: UUID | None
+
+
+class AdminUserCreate(ApiModel):
+    """A new account; the person chooses a password through the returned link."""
+
+    email: str = Email
+    display_name: str = Name
+
+
+class AdminUserCreated(ApiModel):
+    """A new account and its one-time password link."""
+
+    user: AdminUserOut
+    password_url: str
+
+
+class AdminUserUpdate(ApiModel):
+    """Account fields to change."""
+
+    status: UserStatus | None = None
+    is_instance_admin: bool | None = None
+
+
+class PasswordLink(ApiModel):
+    """A one-time password link, shown only in this response."""
+
+    password_url: str
+    expires_at: datetime
+
+
+class AdminOrganizationOut(ApiModel):
+    """An organization as seen by an instance admin."""
+
+    id: UUID
+    name: str
+    slug: str
+    created_at: datetime
+
+
+class OidcProviderOut(ApiModel):
+    """An external sign-in provider."""
+
+    id: str
+    display_name: str
+
+
+class OidcLinkStart(ApiModel):
+    """Where to send the browser to link an external account."""
+
+    authorization_url: str
+
+
+class IdentityOut(ApiModel):
+    """An external account linked to the user."""
+
+    id: UUID
+    issuer: str
+    created_at: datetime

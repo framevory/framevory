@@ -1,3 +1,5 @@
+from itertools import pairwise
+
 from framevory.common.ids import uuid7
 
 
@@ -8,9 +10,8 @@ def test_uuid7_has_version_and_variant() -> None:
     assert value.variant == "specified in RFC 4122"
 
 
-def test_uuid7_is_time_ordered_and_unique() -> None:
-    """Identifiers generated later sort after earlier ones."""
-    values = [uuid7() for _ in range(1000)]
-    assert len(set(values)) == len(values)
-    prefixes = [value.int >> 80 for value in values]
-    assert prefixes == sorted(prefixes)
+def test_uuid7_is_strictly_increasing() -> None:
+    """Identifiers generated later sort after earlier ones, even within a millisecond."""
+    values = [uuid7() for _ in range(5000)]
+    assert all(earlier < later for earlier, later in pairwise(values))
+    assert all(value.version == 7 for value in values)

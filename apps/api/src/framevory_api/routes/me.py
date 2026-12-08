@@ -4,7 +4,7 @@ from fastapi import APIRouter, status
 
 from framevory.common.errors import NotFoundError
 from framevory_api.deps import CurrentPrincipal, Db, ServicesDep
-from framevory_api.schemas import CurrentUser, PasswordChangeRequest, SessionInfo
+from framevory_api.schemas import CurrentUser, IdentityOut, PasswordChangeRequest, SessionInfo
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -54,3 +54,20 @@ async def revoke_session(
     """Sign out one of the user's sessions."""
     if not await services.sessions.revoke(db, principal.user_id, session_id):
         raise NotFoundError("Session not found")
+
+
+@router.get("/identities")
+async def list_identities(
+    principal: CurrentPrincipal, services: ServicesDep, db: Db
+) -> list[IdentityOut]:
+    """List the external accounts linked to the signed-in user."""
+    identities = await services.oidc.identities(db, principal.user_id)
+    return [IdentityOut.model_validate(item, from_attributes=True) for item in identities]
+
+
+@router.delete("/identities/{identity_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def unlink_identity(
+    identity_id: UUID, principal: CurrentPrincipal, services: ServicesDep, db: Db
+) -> None:
+    """Remove a linked external account."""
+    await services.oidc.unlink(db, principal.user_id, identity_id)

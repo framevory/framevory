@@ -83,6 +83,17 @@ async def org_access(org_id: UUID, principal: CurrentPrincipal, db: Db) -> OrgAc
 Member = Annotated[OrgAccess, Depends(org_access)]
 
 
+async def instance_admin(principal: CurrentPrincipal, db: Db) -> Principal:
+    """Require an instance admin and mark the transaction for instance-level access."""
+    if not principal.is_instance_admin:
+        raise PermissionDeniedError("This action requires an instance admin")
+    await set_request_context(db, user_id=principal.user_id, instance_admin=True)
+    return principal
+
+
+InstanceAdmin = Annotated[Principal, Depends(instance_admin)]
+
+
 def client_ip(request: Request) -> str:
     """Return the client address as resolved by the trusted proxy headers."""
     return request.client.host if request.client else "unknown"
