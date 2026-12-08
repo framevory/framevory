@@ -78,13 +78,15 @@ describe("sign-in", () => {
       "GET /api/v1/setup/status": () => Response.json({ setup_required: false }),
       "GET /api/v1/me": () => (signedIn ? Response.json(USER) : problem(401, "not_authenticated")),
       "GET /api/v1/orgs": () => Response.json([ORGANIZATION]),
+      [`GET /api/v1/orgs/${ORGANIZATION.id}/assets`]: () =>
+        Response.json({ items: [], next_cursor: null }),
     });
     renderAt("/login");
     await type("Email", "ada@example.com");
     await type("Password", "correct horse battery");
     fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
     expect(await screen.findByRole("heading", { name: "Studio" })).toBeInTheDocument();
-    expect(screen.getByText("Your library is empty")).toBeInTheDocument();
+    expect(await screen.findByText("Your library is empty")).toBeInTheDocument();
   });
 
   it("returns to the requested page after signing in", async () => {
