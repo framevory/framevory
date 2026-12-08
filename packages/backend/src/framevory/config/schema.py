@@ -9,6 +9,7 @@ SecretRef = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,62}$")]
 BucketName = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")]
 CronExpression = Annotated[str, StringConstraints(pattern=r"^\S+( \S+){4}$")]
+Identifier = Annotated[str, StringConstraints(pattern=r"^[a-z_][a-z0-9_]{0,62}$")]
 
 
 class StrictModel(BaseModel):
@@ -38,10 +39,10 @@ class DatabaseConfig(StrictModel):
 
     host: str = "postgres"
     port: int = Field(default=5432, ge=1, le=65535)
-    name: str = "framevory"
-    user: str = "framevory_app"
+    name: Identifier = "framevory"
+    user: Identifier = "framevory_app"
     password_ref: SecretRef = "db_app_password"
-    owner_user: str = "framevory_owner"
+    owner_user: Identifier = "framevory_owner"
     owner_password_ref: SecretRef = "db_owner_password"
 
 
