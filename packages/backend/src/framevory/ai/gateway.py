@@ -320,6 +320,14 @@ class AiGateway:
         generation, served = await self._run(plan, tenant_id, purpose, idempotency_key, call)
         return GeneratedReply(generation, served)
 
+    async def available(self, tenant_id: UUID | None, task: AiTask) -> bool:
+        """Return whether a task has a configured route that the mode allows."""
+        try:
+            plan = await self._planner.plan(tenant_id, task)
+        except AiNotConfiguredError:
+            return False
+        return any(self._refusal(task, route) is None for route in plan.routes)
+
     async def check(self, task: AiTask, tenant_id: UUID | None = None) -> list[HealthResult]:
         """Send a small test request to each endpoint of a task, without retries."""
         plan = await self._planner.plan(tenant_id, task)
