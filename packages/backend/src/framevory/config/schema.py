@@ -141,9 +141,24 @@ class BackupConfig(StrictModel):
 
 
 class SecurityConfig(StrictModel):
-    """Instance key material references."""
+    """Key material references, session lifetimes and login protection."""
 
     secret_key_ref: SecretRef = "instance_secret_key"
+    session_idle_hours: int = Field(default=168, ge=1, le=8760)
+    session_absolute_hours: int = Field(default=720, ge=1, le=8760)
+    invitation_ttl_hours: int = Field(default=168, ge=1, le=2160)
+    password_reset_ttl_minutes: int = Field(default=60, ge=5, le=1440)
+    min_password_length: int = Field(default=12, ge=8, le=128)
+    login_failures_per_account: int = Field(default=10, ge=1, le=1000)
+    login_failures_per_ip: int = Field(default=50, ge=1, le=10000)
+    login_window_minutes: int = Field(default=15, ge=1, le=1440)
+
+    @model_validator(mode="after")
+    def check_session_lifetimes(self) -> Self:
+        """Keep the idle timeout within the absolute session lifetime."""
+        if self.session_idle_hours > self.session_absolute_hours:
+            raise ValueError("session_idle_hours cannot exceed session_absolute_hours")
+        return self
 
 
 class FramevoryConfig(StrictModel):

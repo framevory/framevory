@@ -38,7 +38,7 @@ select = [
 ignore = ["D100", "D104", "D105", "D107", "D203", "D213", "S105", "S106"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+"tests/**" = ["S101", "S603"]
 
 [tool.mypy]
 strict = true
@@ -61,4 +61,5 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 addopts = "--strict-markers"
+faulthandler_timeout = 120
 markers = ["integration: needs running PostgreSQL, Redis and S3 services"]

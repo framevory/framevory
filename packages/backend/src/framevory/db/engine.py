@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import (
 
 from framevory.config.schema import DatabaseConfig
 from framevory.config.secrets import SecretResolver
+from framevory.db.models import Base
 
 
 def database_url(config: DatabaseConfig, secrets: SecretResolver, *, owner: bool = False) -> URL:
@@ -25,10 +26,13 @@ def database_url(config: DatabaseConfig, secrets: SecretResolver, *, owner: bool
 
 
 def create_engine(url: URL, *, pool_size: int = 10) -> AsyncEngine:
-    """Create an async engine that never logs statements."""
-    return create_async_engine(url, pool_size=pool_size, pool_pre_ping=True, echo=False)
+    """Create an async engine that never logs statements or their parameters."""
+    return create_async_engine(
+        url, pool_size=pool_size, pool_pre_ping=True, echo=False, hide_parameters=True
+    )
 
 
 def session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
-    """Return a session factory that keeps objects usable after commit."""
+    """Return a session factory for all models that keeps objects usable after commit."""
+    Base.registry.configure()
     return async_sessionmaker(engine, expire_on_commit=False)
