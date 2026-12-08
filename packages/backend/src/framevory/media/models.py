@@ -14,7 +14,9 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -98,12 +100,21 @@ class EmbeddingProfile(Base):
     """One vector space: every vector of a profile comes from the same model and size."""
 
     __tablename__ = "embedding_profiles"
+    __table_args__ = (
+        Index(
+            "ix_embedding_profiles_active",
+            "active",
+            unique=True,
+            postgresql_where=text("active"),
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
     name: Mapped[str] = mapped_column(String(63), unique=True)
     model: Mapped[str] = mapped_column(String(200))
     dimensions: Mapped[int] = mapped_column(SmallInteger)
     normalization: Mapped[str] = mapped_column(String(16), default="l2")
+    active: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(default=utcnow, server_default=func.now())
 
 
