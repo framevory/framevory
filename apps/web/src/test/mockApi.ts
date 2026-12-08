@@ -1,0 +1,40 @@
+import { vi } from "vitest";
+
+type Handler = (request: Request) => Response | Promise<Response>;
+
+/** Replace fetch with handlers keyed by "METHOD /path"; unknown calls answer 404. */
+export function mockApi(handlers: Record<string, Handler>) {
+  const calls: Request[] = [];
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    calls.push(request.clone());
+    const handler = handlers[`${request.method} ${new URL(request.url).pathname}`];
+    if (handler) return handler(request);
+    return Response.json({ code: "not_found", detail: "Not found" }, { status: 404 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return calls;
+}
+
+/** Return a problem response like the API does. */
+export function problem(status: number, code: string): Response {
+  return Response.json(
+    { status, code, detail: code },
+    { status, headers: { "Content-Type": "application/problem+json" } },
+  );
+}
+
+export const USER = {
+  id: "0190a000-0000-7000-8000-000000000001",
+  email: "ada@example.com",
+  display_name: "Ada",
+  is_instance_admin: false,
+};
+
+export const ORGANIZATION = {
+  id: "0190a000-0000-7000-8000-000000000002",
+  name: "Studio",
+  slug: "studio",
+  role: "admin",
+  created_at: "2026-12-01T10:00:00Z",
+};
