@@ -327,6 +327,20 @@ async def test_duplicates_are_suggested_and_never_deleted(
     await _upload(editor, alpha, "c.jpg", jpeg(picture(400, 300), quality=60), "dup-key-00003")
     other = picture(800, 600).transpose(Image.Transpose.ROTATE_180)
     await _upload(editor, alpha, "d.png", encode(other, "PNG"), "dup-key-00004")
+    await _upload(
+        editor,
+        alpha,
+        "blue.png",
+        encode(Image.new("RGB", (64, 48), "blue"), "PNG"),
+        "dup-key-00005",
+    )
+    await _upload(
+        editor,
+        alpha,
+        "green.png",
+        encode(Image.new("RGB", (64, 48), "green"), "PNG"),
+        "dup-key-00006",
+    )
     await run_jobs(media_app)
     page = (await viewer.get(f"orgs/{alpha}/duplicates")).json()
     pairs = {
@@ -345,7 +359,7 @@ async def test_duplicates_are_suggested_and_never_deleted(
     assert (await editor.post(f"orgs/{alpha}/duplicates/{exact['id']}/dismiss")).status_code == 204
     remaining = (await editor.get(f"orgs/{alpha}/duplicates")).json()["items"]
     assert exact["id"] not in {item["id"] for item in remaining}
-    assert len(await _assets(editor, alpha)) == 4
+    assert len(await _assets(editor, alpha)) == 6
 
     a_id = (await _assets(editor, alpha))["a.jpg"]["id"]
     assert (await editor.post(f"orgs/{alpha}/assets/{a_id}/reindex")).status_code == 202

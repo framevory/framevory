@@ -17,13 +17,22 @@ from framevory.orgs.models import Role
 from framevory.sources.access import visible_source_ids
 
 MAX_MATCHES = 50
+HASH_BITS = 64
+MIN_HASH_BITS = 8  # flat pictures hash to almost all zeros or ones and all look alike
 HIDDEN_STATUSES = (AssetStatus.DELETED, AssetStatus.MISSING)
 _SIMILAR = text(
     "SELECT id, bit_count((phash # :phash)::bit(64)) AS distance FROM assets"
     " WHERE tenant_id = :tenant_id AND id <> :asset_id AND status = 'ready'"
     " AND phash IS NOT NULL AND bit_count((phash # :phash)::bit(64)) <= :distance"
+    " AND bit_count(phash::bit(64)) BETWEEN :min_bits AND :max_bits"
     " ORDER BY distance LIMIT :max_rows"
 )
+
+
+def has_detail(phash: int) -> bool:
+    """Return whether a perceptual hash carries enough detail to compare pictures."""
+    bits = (phash & ((1 << HASH_BITS) - 1)).bit_count()
+    return MIN_HASH_BITS <= bits <= HASH_BITS - MIN_HASH_BITS
 
 
 @dataclass(frozen=True)
@@ -54,7 +63,7 @@ class DuplicateFinder:
             )
         )
         matches: dict[UUID, tuple[DuplicateKind, int]] = {}
-        if asset.phash is not None:
+        if asset.phash is not None and has_detail(asset.phash):
             rows = await db.execute(
                 _SIMILAR,
                 {
@@ -62,6 +71,8 @@ class DuplicateFinder:
                     "tenant_id": asset.tenant_id,
                     "asset_id": asset.id,
                     "distance": self._max_distance,
+                    "min_bits": MIN_HASH_BITS,
+                    "max_bits": HASH_BITS - MIN_HASH_BITS,
                     "max_rows": MAX_MATCHES,
                 },
             )

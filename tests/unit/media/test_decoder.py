@@ -8,6 +8,7 @@ from PIL import Image, ImageStat
 from framevory.config.schema import MediaConfig
 from framevory.media.decoder import dhash
 from framevory.media.decoding import MediaDecoder
+from framevory.media.duplicates import has_detail
 from framevory.media.protocol import DecodeResult, MediaError
 from framevory.media.sandbox import SandboxError, run_confined
 from media_files import FORMATS, encode, jpeg, picture, png_bomb, svg
@@ -202,3 +203,10 @@ async def test_sandbox_stops_runaway_processes() -> None:
     with pytest.raises(SandboxError) as cpu:
         await run_confined([sys.executable, "-I", "-c", spin], b"", 30)
     assert cpu.value.code == "decoder_limit"
+
+
+def test_flat_pictures_are_not_compared() -> None:
+    """A flat picture has no detail for similarity; a real picture has."""
+    assert not has_detail(dhash(Image.new("RGB", (64, 48), "blue")))
+    assert not has_detail(-1)
+    assert has_detail(dhash(picture()))
