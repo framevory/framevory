@@ -1,0 +1,7 @@
+services:
+  api:
+    volumes:
+      - ${FRAMEVORY_LOCAL_MEDIA:?set FRAMEVORY_LOCAL_MEDIA to the folder to index}:/media/local:ro
+  worker:
+    volumes:
+      - ${FRAMEVORY_LOCAL_MEDIA:?set FRAMEVORY_LOCAL_MEDIA to the folder to index}:/media/local:ro
