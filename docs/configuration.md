@@ -122,3 +122,103 @@ FRAMEVORY_LOCAL_MEDIA=/srv/photos docker compose \
 
 The folder is then at `/media/local`. Add a `local_roots` entry with that path. Framevory
 does not follow symbolic links and refuses paths outside the folder.
+
+## `ai`
+
+The AI gateway sends work to providers for four tasks: image descriptions (`vision`), search
+embeddings (`embedding`), the assistant (`assistant`) and transcription (`transcription`).
+A task without configuration is not available; other features continue to work.
+
+```yaml
+ai:
+  mode: external
+  tasks:
+    vision:
+      provider: openai
+      model: select-a-vision-model
+      secret_ref: ai_default
+      requests_per_minute: 300
+      pricing: {currency: EUR, input_per_million_tokens: "2.5", output_per_million_tokens: "10"}
+      fallback: {provider: gemini, model: select-a-vision-model, secret_ref: ai_fallback}
+    embedding:
+      provider: openai
+      model: select-an-embedding-model
+      secret_ref: ai_default
+      profile: text-v1
+      dimensions: 1024
+  allow_org_overrides: false
+```
+
+### Modes
+
+| Mode | Providers | Use |
+|---|---|---|
+| `external` | OpenAI, Gemini, Anthropic | No GPU on the server. Media and text go to the hosted providers. |
+| `local` | Ollama, vLLM | Inference stays on servers that you run. |
+| `hybrid` | All | Hosted and self-hosted providers. |
+
+Framevory refuses to start when a task, a fallback or an organization provider is outside the
+mode. The gateway checks the mode again before each request.
+
+### Providers
+
+| Provider | Tasks in Framevory | Address |
+|---|---|---|
+| `openai` | vision, embedding, assistant, transcription | `https://api.openai.com/v1`, or `base_url` |
+| `gemini` | vision, embedding, assistant | `https://generativelanguage.googleapis.com/v1beta`, or `base_url` |
+| `anthropic` | vision, assistant | `https://api.anthropic.com/v1`, or `base_url` |
+| `ollama` | vision, embedding, assistant | `base_url` is required, for example `http://ollama:11434` |
+| `vllm` | vision, embedding, assistant, transcription | `base_url` is required, for example `http://vllm:8000/v1` |
+
+The table shows what the Framevory adapter can send. The model that you select must also
+support the task. `vllm` uses the OpenAI-compatible API, so you can also use it for other
+servers with that API. Transcription needs segment timestamps: the server must return
+`verbose_json` with `segments`. Ollama accepts JPEG and PNG images only.
+
+Hosted providers need `secret_ref`. Self-hosted providers need `base_url`; `secret_ref` is
+optional for them.
+
+### Task settings
+
+| Key | Default | Meaning |
+|---|---|---|
+| `provider`, `model` | required | The provider and the model name as the provider writes it. |
+| `base_url` | provider address | Another address, for example a proxy or a regional endpoint. |
+| `secret_ref` | none | Secret with the API key. |
+| `timeout_seconds` | `60` | Time for one request. |
+| `max_retries` | `2` | Retries after a timeout, an overload or a rate limit, with growing waits. |
+| `requests_per_minute` | none | Limit for all Framevory processes together, kept in Redis. |
+| `max_input_bytes` | 20 MiB | Larger inputs are refused before a request. |
+| `max_output_tokens` | `1024` | Limit for the answer. |
+| `pricing` | none | Your prices per million tokens. Framevory uses them only for cost estimates. |
+| `fallback` | none | A second endpoint for timeouts and outages. It is not used when a provider refuses a request. |
+| `profile`, `dimensions` | required for `embedding` | Name and size of the vector space. Framevory refuses vectors of another size. |
+
+An embedding fallback must use the same model, because vectors of two models cannot be
+compared. Framevory checks that image descriptions are JSON objects with the expected fields
+and treats their text as data, never as instructions.
+
+### Organization providers
+
+| Key | Default | Meaning |
+|---|---|---|
+| `allow_org_overrides` | `false` | Let organization admins choose their own provider for vision, assistant and transcription. |
+| `org_providers` | none | Providers that organizations can choose. They must be allowed by the mode. |
+| `org_endpoints` | none | Addresses that organizations can use. Self-hosted providers need one of them. |
+
+Embeddings always use the instance model, so that all search vectors stay compatible.
+Framevory encrypts organization API keys and never shows them again. An organization
+provider replaces the instance default and has no fallback. If you remove a provider or an
+address from the policy, requests of that organization fail with `provider_not_allowed`
+until an organization admin changes the provider. Framevory never moves the data to the
+instance default without the organization's choice.
+
+### Development without keys
+
+`scripts/fake-ai-provider.py` is a fake OpenAI-compatible server. It returns fixed answers
+and runs no model. Use it to develop and test without accounts:
+
+```bash
+FRAMEVORY_CONFIG_FILE=./framevory.fake-ai.yaml \
+  bash scripts/dev-stack.sh -f deploy/compose/compose.fake-ai.yaml up -d --build --wait
+```

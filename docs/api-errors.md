@@ -33,6 +33,8 @@ response does not show whether a resource exists in another organization.
 | 403 | `forbidden` | You do not have the necessary role. |
 | 403 | `csrf_failed` | The `X-CSRF-Token` header is missing or wrong. |
 | 403 | `invitation_email_mismatch` | The invitation is for another email address. |
+| 403 | `provider_not_allowed` | The instance policy does not allow this AI provider for the task. |
+| 403 | `endpoint_not_approved` | The address is not in `ai.org_endpoints`. |
 | 404 | `not_found` | The resource does not exist or you cannot see it. |
 | 404 | `local_root_not_found` | The server folder does not exist or the organization cannot use it. |
 | 409 | `conflict` | The request conflicts with the current state. |
@@ -56,6 +58,7 @@ response does not show whether a resource exists in another organization.
 | 409 | `upload_expired` | The upload expired. Start a new one. |
 | 409 | `parts_missing` | Send all parts before you complete the upload. |
 | 409 | `job_not_failed` | Only failed jobs can be retried. |
+| 409 | `ai_not_configured` | No AI provider is configured for the task, or its secret is missing. |
 | 422 | `validation_error` | A field is missing or has the wrong type. `errors` lists the fields. |
 | 422 | `invalid_input` | A value is not accepted. |
 | 422 | `invalid_email` | The email address is not valid. |
@@ -79,9 +82,22 @@ response does not show whether a resource exists in another organization.
 | 422 | `part_size_mismatch` | The part does not have the expected size. |
 | 422 | `digest_required` | Send the SHA-256 of the part in a `Content-Digest` header. |
 | 422 | `checksum_mismatch` | The data does not match its SHA-256. |
+| 422 | `endpoint_required` | The AI provider needs an address. |
+| 422 | `api_key_required` | The AI provider needs an API key. |
+| 422 | `ai_capability_unsupported` | The AI provider cannot do this task. |
+| 422 | `ai_input_unsupported` | The AI provider does not accept this input, for example an image format. |
+| 422 | `ai_input_too_large` | The input is larger than `max_input_bytes` of the task. |
 | 413 | `payload_too_large` | The request body is too large. |
 | 416 | `range_not_satisfiable` | The `Range` header is outside the file. |
 | 429 | `rate_limited` | Too many attempts. Wait for the time in the `Retry-After` header. |
 | 500 | `internal_error` | An unexpected error occurred. Give the `request_id` to the administrator. |
+| 502 | `bad_gateway` | A service that Framevory uses returned an error. |
+| 502 | `ai_request_rejected` | The AI provider refused the request. |
+| 502 | `ai_auth_failed` | The AI provider refused the key or the model. |
+| 502 | `ai_invalid_output` | The AI provider answered with data that Framevory cannot use. |
+| 502 | `ai_refused` | The AI provider refused to answer, for example for safety reasons. |
 | 503 | `storage_unavailable` | The storage cannot be reached. |
 | 503 | `service_unavailable` | A service that Framevory needs is not available. |
+| 503 | `ai_unavailable` | The AI provider cannot be reached or is overloaded. |
+| 503 | `ai_timeout` | The AI provider did not answer in time. |
+| 503 | `ai_rate_limited` | The provider or `requests_per_minute` limits the requests. Wait for the time in `Retry-After`. |

@@ -62,3 +62,25 @@ see all sources. Framevory encrypts the keys of S3 buckets and never shows them 
 
 The **Sources** page also lists recent background jobs. Select **Retry** on a failed job to
 run it again.
+
+## AI providers
+
+Instance admins see the AI configuration on **Instance > AI providers**: the mode, the
+provider and model of each task, the limits, the prices and the organization policy.
+**Test** sends a small request to each endpoint of a task and shows the time or the error.
+Change the providers in the configuration file and restart Framevory.
+
+From a shell on the server, `framevory-admin ai check` tests all configured tasks. Add
+`--task vision` to test one task. The command exits with code 1 when a test fails.
+
+Organization admins see **AI providers** for their organization. When the instance policy
+allows it, they can choose their own provider, model, approved address and API key for image
+descriptions, the assistant and transcription. **Use the instance default** removes the
+organization provider.
+
+**AI usage** shows the requests, failures, tokens, audio minutes and estimated costs of the
+organization for the last 7, 30 or 90 days. Requests that the rate limit refuses count as
+failures. Estimated costs use the prices of the instance configuration; organization keys
+have no price. The audit log records each provider test and each change of an organization
+provider, without keys.
+
