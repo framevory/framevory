@@ -34,6 +34,7 @@ response does not show whether a resource exists in another organization.
 | 403 | `csrf_failed` | The `X-CSRF-Token` header is missing or wrong. |
 | 403 | `invitation_email_mismatch` | The invitation is for another email address. |
 | 404 | `not_found` | The resource does not exist or you cannot see it. |
+| 404 | `local_root_not_found` | The server folder does not exist or the organization cannot use it. |
 | 409 | `conflict` | The request conflicts with the current state. |
 | 409 | `email_taken` | An account with this email address exists. |
 | 409 | `slug_taken` | The organization address is in use. |
@@ -45,6 +46,16 @@ response does not show whether a resource exists in another organization.
 | 409 | `last_sign_in_method` | Set a password before you remove the last external account. |
 | 409 | `identity_in_use` | The external account is linked to another user. |
 | 409 | `setup_complete` | First-run setup is already done. |
+| 409 | `source_name_taken` | A source with this name exists. |
+| 409 | `managed_source` | You cannot change or delete the uploads source. |
+| 409 | `not_syncable` | The uploads source does not need a sync. |
+| 409 | `source_paused` | Resume the source first. |
+| 409 | `read_only_source` | Framevory does not delete files in server folders or external buckets. |
+| 409 | `idempotency_conflict` | The idempotency key belongs to an upload with other values. |
+| 409 | `upload_closed` | The upload does not accept parts any more. |
+| 409 | `upload_expired` | The upload expired. Start a new one. |
+| 409 | `parts_missing` | Send all parts before you complete the upload. |
+| 409 | `job_not_failed` | Only failed jobs can be retried. |
 | 422 | `validation_error` | A field is missing or has the wrong type. `errors` lists the fields. |
 | 422 | `invalid_input` | A value is not accepted. |
 | 422 | `invalid_email` | The email address is not valid. |
@@ -54,5 +65,23 @@ response does not show whether a resource exists in another organization.
 | 422 | `invalid_invitation` | The invitation is not valid, was used or has expired. |
 | 422 | `invalid_token` | The password reset link is not valid or has expired. |
 | 422 | `account_required` | Give a display name and a password to create an account. |
+| 422 | `path_escape` | The path is outside the server folder. |
+| 422 | `folder_not_found` | The folder does not exist. |
+| 422 | `endpoint_not_allowed` | Framevory does not connect to this address. See `storage.allow_private_endpoints`. |
+| 422 | `missing_credentials` | Give an access key and a secret key. |
+| 422 | `credentials_unreadable` | The stored credentials cannot be decrypted. Enter them again. |
+| 422 | `not_supported` | The source does not support this action. |
+| 422 | `empty_file` | The file is empty. |
+| 422 | `file_too_large` | The file is larger than `storage.max_upload_bytes`. |
+| 422 | `unsupported_media_type` | The file is not a supported image or video. |
+| 422 | `invalid_file_name` | The file name is not valid. |
+| 422 | `invalid_part` | The part number is out of range. |
+| 422 | `part_size_mismatch` | The part does not have the expected size. |
+| 422 | `digest_required` | Send the SHA-256 of the part in a `Content-Digest` header. |
+| 422 | `checksum_mismatch` | The data does not match its SHA-256. |
+| 413 | `payload_too_large` | The request body is too large. |
+| 416 | `range_not_satisfiable` | The `Range` header is outside the file. |
 | 429 | `rate_limited` | Too many attempts. Wait for the time in the `Retry-After` header. |
 | 500 | `internal_error` | An unexpected error occurred. Give the `request_id` to the administrator. |
+| 503 | `storage_unavailable` | The storage cannot be reached. |
+| 503 | `service_unavailable` | A service that Framevory needs is not available. |

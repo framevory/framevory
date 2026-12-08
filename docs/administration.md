@@ -38,3 +38,27 @@ docker compose exec api framevory-admin user reset-password --email admin@exampl
 Each organization has an audit log for organization admins. Instance admins also see an
 instance audit log for sign-in, setup and account events. The audit log never stores
 passwords, tokens or media.
+
+## Sources and uploads
+
+Each organization has an **Uploads** source. Editors and admins upload files on the
+**Library** page. The browser sends a file in parts with a SHA-256 checksum for each part.
+If the connection stops, select the same file again and the upload continues. A file appears
+in the library only after the server checks its full checksum and its file type.
+
+Organization admins manage other sources on the **Sources** page:
+
+| Source | What Framevory does |
+|---|---|
+| Server folder | Reads a folder that the operator configured in `storage.local_roots`. |
+| S3 bucket | Reads objects from an S3-compatible bucket with an access key that you give. |
+
+Framevory never writes to or deletes from server folders and external buckets. **Sync**
+reads the source again: new files are added, and files that no longer exist are marked
+missing. **Test** checks that Framevory can read the source. A paused source is not read.
+
+A source is available to all members, or only to the groups that you select. Admins always
+see all sources. Framevory encrypts the keys of S3 buckets and never shows them again.
+
+The **Sources** page also lists recent background jobs. Select **Retry** on a failed job to
+run it again.
