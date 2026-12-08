@@ -25,6 +25,7 @@ from framevory.media.service import MediaService
 from framevory.orgs.groups import GroupService
 from framevory.orgs.invitations import InvitationService
 from framevory.orgs.service import OrganizationService
+from framevory.search.assistant import AssistantService
 from framevory.search.service import QueryEmbedder, SearchService
 from framevory.sources.service import SourceService
 from framevory.storage.managed import ManagedStore, open_managed_store
@@ -60,6 +61,7 @@ class Services:
     duplicates: DuplicateService
     ai: AiServices
     search: SearchService
+    assistant: AssistantService
     stack: AsyncExitStack
 
     @property
@@ -101,6 +103,7 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
     ai = build_ai_services(config.ai, secrets, box, factory, audit, redis, http)
     profiles = [settings.profile for settings in config.ai.embedding_profiles()]
     embedder = QueryEmbedder(ai.gateway, redis, config.search, profiles) if profiles else None
+    search = SearchService(config.search, embedder)
     return Services(
         config=config,
         engine=engine,
@@ -125,6 +128,7 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         media=MediaService(assets, jobs, audit),
         duplicates=DuplicateService(audit),
         ai=ai,
-        search=SearchService(config.search, embedder),
+        search=search,
+        assistant=AssistantService(config.search.assistant, ai.gateway, search),
         stack=stack,
     )

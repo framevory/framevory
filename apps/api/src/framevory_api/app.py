@@ -13,6 +13,7 @@ from framevory_api.routes import (
     admin,
     ai,
     assets,
+    assistant,
     audit,
     auth,
     duplicates,
@@ -74,6 +75,7 @@ def create_app(
         assets,
         duplicates,
         search,
+        assistant,
         jobs,
         ai,
     )

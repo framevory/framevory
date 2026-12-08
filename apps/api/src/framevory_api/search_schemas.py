@@ -1,8 +1,8 @@
-from datetime import date
-from typing import Self
+from datetime import date, datetime
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, StringConstraints, model_validator
 
 from framevory.search.query import MediaKind, Orientation, ParsedFilter, SearchFilters
 from framevory.search.service import MatchedField, SearchMode
@@ -10,6 +10,7 @@ from framevory_api.schemas import ApiModel
 from framevory_api.storage_schemas import AssetOut
 
 MAX_QUERY_LENGTH = 500
+MAX_MESSAGE_LENGTH = 2000
 
 
 class SearchFiltersBody(ApiModel):
@@ -88,3 +89,38 @@ class SearchFeaturesOut(ApiModel):
 
     semantic: bool
     assistant: bool
+
+
+class AssistantRequestBody(ApiModel):
+    """A question, optionally in an existing conversation."""
+
+    conversation_id: UUID | None = None
+    message: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_MESSAGE_LENGTH)
+    ]
+
+
+class AssistantOut(ApiModel):
+    """The answer with the assets it cites and the results of the last search."""
+
+    conversation_id: UUID
+    answer: str
+    assets: list[AssetOut]
+    results: list[SearchHitOut]
+
+
+class ConversationTurnOut(ApiModel):
+    """A question or an answer of a conversation."""
+
+    id: UUID
+    role: Literal["user", "assistant"]
+    content: str
+    assets: list[AssetOut]
+    created_at: datetime
+
+
+class ConversationOut(ApiModel):
+    """The questions and answers of an own conversation."""
+
+    id: UUID
+    turns: list[ConversationTurnOut]

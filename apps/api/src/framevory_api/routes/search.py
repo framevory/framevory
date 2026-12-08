@@ -1,12 +1,13 @@
 import hashlib
 import json
+from uuid import UUID
 
 from fastapi import APIRouter
 
 from framevory.ai.registry import AiTask
 from framevory.common.errors import InvalidInputError
 from framevory.media.service import MediaService
-from framevory.search.service import SearchRequest
+from framevory.search.service import SearchHit, SearchRequest
 from framevory_api.deps import Db, Member, ServicesDep
 from framevory_api.routes.assets import asset_out
 from framevory_api.search_schemas import (
@@ -40,6 +41,17 @@ def cursor_offset(body: SearchRequestBody) -> int:
     return int(offset)
 
 
+def hit_out(hit: SearchHit, versions: dict[tuple[UUID, str], str]) -> SearchHitOut:
+    """Describe one result with the addresses of its derivatives."""
+    return SearchHitOut(
+        asset_id=hit.asset.id,
+        score=hit.score,
+        matched_fields=list(hit.matched_fields),
+        summary=hit.summary,
+        asset=asset_out(hit.asset, versions),
+    )
+
+
 @router.post("")
 async def search(
     body: SearchRequestBody, access: Member, services: ServicesDep, db: Db
@@ -60,16 +72,7 @@ async def search(
     versions = await MediaService.current_derivatives(db, access.tenant_id, assets)
     more = result.next_offset is not None and result.next_offset <= MAX_OFFSET
     return SearchOut(
-        hits=[
-            SearchHitOut(
-                asset_id=hit.asset.id,
-                score=hit.score,
-                matched_fields=list(hit.matched_fields),
-                summary=hit.summary,
-                asset=asset_out(hit.asset, versions),
-            )
-            for hit in result.hits
-        ],
+        hits=[hit_out(hit, versions) for hit in result.hits],
         next_cursor=f"{result.next_offset}.{_digest(body)}" if more else None,
         mode=result.mode,
         query=result.text,
