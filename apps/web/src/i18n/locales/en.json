@@ -3,10 +3,183 @@
     "name": "Framevory",
     "tagline": "Your company's visual memory"
   },
-  "health": {
-    "label": "API status",
-    "checking": "Checking…",
-    "online": "Online",
-    "unavailable": "Unavailable"
+  "common": {
+    "loading": "Loading…",
+    "copy": "Copy",
+    "copied": "Copied",
+    "loadMore": "Load more"
+  },
+  "fields": {
+    "email": "Email",
+    "password": "Password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "displayName": "Name",
+    "organizationName": "Organization name",
+    "organizationSlug": "Organization address",
+    "role": "Role",
+    "groupName": "Group name"
+  },
+  "validation": {
+    "required": "This field is required.",
+    "email": "Enter a valid email address.",
+    "passwordHint_one": "Use at least {{count}} character.",
+    "passwordHint_other": "Use at least {{count}} characters.",
+    "passwordsDiffer": "The passwords do not match.",
+    "slugHint": "Lowercase letters, digits and hyphens, for example my-studio."
+  },
+  "roles": {
+    "admin": "Admin",
+    "editor": "Editor",
+    "viewer": "Viewer"
+  },
+  "login": {
+    "title": "Sign in to Framevory",
+    "submit": "Sign in",
+    "withProvider": "Sign in with {{provider}}"
+  },
+  "setup": {
+    "title": "Set up Framevory",
+    "intro": "Create the first administrator account and your organization.",
+    "needsToken": "Setup needs a one-time link. Run \"framevory-admin setup-token\" on the server and open the link it prints.",
+    "submit": "Create account and organization"
+  },
+  "invite": {
+    "title": "Join an organization",
+    "summary": "You are invited to {{organization}} as {{role}} with the address {{email}}.",
+    "accept": "Accept invitation",
+    "createAccount": "Create account and join",
+    "haveAccount": "I already have an account"
+  },
+  "reset": {
+    "title": "Choose a new password",
+    "submit": "Save password",
+    "done": "Your password is saved. All other sessions are signed out."
+  },
+  "home": {
+    "noOrganizationTitle": "No organization yet",
+    "noOrganization": "You are not a member of an organization. Ask an organization admin for an invitation.",
+    "noOrganizationAdmin": "Create an organization in Instance > Organizations to start.",
+    "emptyLibraryTitle": "Your library is empty",
+    "emptyLibrary": "Media from your sources will appear here. Your role in this organization: {{role}}."
+  },
+  "nav": {
+    "main": "Main navigation",
+    "organization": "Organization",
+    "home": "Home",
+    "members": "Members and groups",
+    "orgAudit": "Audit log",
+    "account": "Account",
+    "instance": "Instance",
+    "users": "Users",
+    "organizations": "Organizations",
+    "instanceAudit": "Instance audit log",
+    "signOut": "Sign out"
+  },
+  "members": {
+    "title": "Members of {{organization}}",
+    "members": "Members",
+    "you": "you",
+    "roleFor": "Role of {{name}}",
+    "remove": "Remove {{name}}",
+    "confirmRemove": "Remove {{name}} from this organization?",
+    "invitations": "Invitations",
+    "invite": "Invite",
+    "shareLink": "Send this link to the person you invite. It works once and you cannot see it again.",
+    "invitationLink": "Invitation link",
+    "revoke": "Revoke",
+    "noInvitations": "No pending invitations.",
+    "groups": "Groups",
+    "createGroup": "Create group",
+    "deleteGroup": "Delete group {{name}}",
+    "confirmDeleteGroup": "Delete the group {{name}}?",
+    "noGroups": "No groups yet.",
+    "removeFromGroup": "Remove",
+    "addToGroup": "Add a member to this group",
+    "chooseMember": "Choose a member",
+    "add": "Add"
+  },
+  "account": {
+    "title": "Account",
+    "profile": "Profile",
+    "password": "Password",
+    "changePassword": "Change password",
+    "passwordChanged": "Your password is changed. Your other sessions are signed out.",
+    "sessions": "Active sessions",
+    "thisDevice": "this device",
+    "lastSeen": "Last active {{time}}",
+    "signOutDevice": "Sign out",
+    "method": {
+      "password": "Password sign-in",
+      "oidc": "External sign-in"
+    },
+    "identities": "External sign-in",
+    "link": "Link {{provider}}",
+    "unlink": "Unlink",
+    "linked": "The external account is linked."
+  },
+  "admin": {
+    "usersTitle": "Users",
+    "createUser": "Create a user",
+    "createUserHint": "The new user chooses a password with a one-time link that you send to them.",
+    "create": "Create",
+    "accounts": "Accounts",
+    "instanceAdmin": "Instance admin",
+    "disabled": "Disabled",
+    "disable": "Disable",
+    "enable": "Enable",
+    "makeAdmin": "Make instance admin",
+    "removeAdmin": "Remove instance admin",
+    "signOutEverywhere": "Sign out everywhere",
+    "signedOut": "The user is signed out on all devices.",
+    "passwordLink": "Password link",
+    "passwordLinkFor": "One-time password link for {{name}}",
+    "organizationsTitle": "Organizations",
+    "createOrganization": "Create an organization",
+    "organizations": "All organizations",
+    "organizationsHint": "Instance admins see this list but not the content of an organization unless they are members."
+  },
+  "audit": {
+    "orgTitle": "Audit log of {{organization}}",
+    "instanceTitle": "Instance audit log",
+    "time": "Time",
+    "action": "Action",
+    "result": "Result",
+    "target": "Target",
+    "actor": "Actor",
+    "empty": "No events yet.",
+    "results": {
+      "success": "Success",
+      "denied": "Denied",
+      "failure": "Failure"
+    }
+  },
+  "errors": {
+    "network": "Framevory cannot be reached. Check your connection and try again.",
+    "invalid_credentials": "The email address or password is not correct.",
+    "rate_limited": "Too many attempts. Wait a few minutes and try again.",
+    "not_authenticated": "Sign in to continue.",
+    "forbidden": "You do not have permission for this action.",
+    "csrf_failed": "Your session expired. Reload the page and try again.",
+    "not_found": "This item does not exist or you do not have access to it.",
+    "validation_error": "Some values are not valid.",
+    "invalid_token": "This link is not valid or has expired.",
+    "invalid_invitation": "This invitation is not valid, has expired or was already used.",
+    "invitation_email_mismatch": "This invitation was sent to another email address. Sign in with that address to accept it.",
+    "account_exists": "An account with this email address exists. Sign in to accept the invitation.",
+    "account_required": "Choose a name and a password to create your account.",
+    "already_member": "This person is already a member.",
+    "last_admin": "At least one admin must remain.",
+    "self_lockout": "You cannot disable or demote your own account.",
+    "slug_taken": "This organization address is already in use.",
+    "group_name_taken": "A group with this name already exists.",
+    "email_taken": "An account with this email address already exists.",
+    "password_too_short": "The password is too short.",
+    "setup_complete": "Setup is already complete.",
+    "oidc_failed": "The external sign-in did not succeed. Try again.",
+    "oidc_unmapped": "This external account is not linked to a Framevory user. Sign in with your password and link it in your account settings.",
+    "identity_in_use": "This external account is linked to another user.",
+    "last_sign_in_method": "Set a password before you remove your last sign-in method."
   }
 }
