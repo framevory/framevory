@@ -1,19 +1,45 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from framevory import __version__
-from framevory_api.routes import health
+from framevory.config.loader import config_path_from_env, load_config
+from framevory.config.schema import FramevoryConfig
+from framevory.config.secrets import SecretResolver
+from framevory_api.errors import install_error_handlers
+from framevory_api.request_id import RequestIdMiddleware
+from framevory_api.routes import auth, health, me
+from framevory_api.services import build_services
 
 API_PREFIX = "/api/v1"
 
 
-def create_app() -> FastAPI:
-    """Build the API application."""
+def create_app(
+    config: FramevoryConfig | None = None, secrets: SecretResolver | None = None
+) -> FastAPI:
+    """Build the API application; configuration loads from the environment by default."""
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        resolved = config or load_config(config_path_from_env())
+        services = build_services(resolved, secrets or SecretResolver())
+        app.state.services = services
+        try:
+            yield
+        finally:
+            await services.close()
+
     app = FastAPI(
         title="Framevory API",
         version=__version__,
         openapi_url=f"{API_PREFIX}/openapi.json",
         docs_url=f"{API_PREFIX}/docs",
         redoc_url=None,
+        lifespan=lifespan,
     )
-    app.include_router(health.router, prefix=API_PREFIX)
+    app.add_middleware(RequestIdMiddleware)
+    install_error_handlers(app)
+    for module in (health, auth, me):
+        app.include_router(module.router, prefix=API_PREFIX)
     return app
