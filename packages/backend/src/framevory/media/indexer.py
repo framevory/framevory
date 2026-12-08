@@ -25,6 +25,7 @@ from framevory.media.jobs import AssetTarget, describe_job, version_digest
 from framevory.media.models import Derivative, DerivativeKind
 from framevory.media.protocol import DecodeResult, DerivativeFile, MediaError
 from framevory.media.sandbox import SandboxError
+from framevory.media.scratch import WORK_PREFIX
 from framevory.sources.models import Source, SourceStatus
 from framevory.sources.service import SourceService
 from framevory.storage.managed import ManagedStore
@@ -100,7 +101,7 @@ class AssetIndexer:
         if size > self._config.max_file_bytes:
             raise PermanentJobError("media_too_large")
         lease = LeaseKeeper(self._session_factory, self._jobs, job.id)
-        with tempfile.TemporaryDirectory(prefix="framevory-", dir=self._config.temp_dir) as work:
+        with tempfile.TemporaryDirectory(prefix=WORK_PREFIX, dir=self._config.temp_dir) as work:
             original, output = Path(work) / "original", Path(work) / "output"
             output.mkdir()
             try:
