@@ -4,9 +4,11 @@ import io
 import json
 import math
 import re
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
+import respx
 from PIL import Image, ImageDraw, ImageStat
 
 WORD = re.compile(r"[a-z0-9]+")
@@ -60,19 +62,19 @@ def scene(color: str, width: int = 320, height: int = 240) -> Image.Image:
     return image
 
 
-def _main_color(request: httpx.Request) -> str:
-    """Return the scene color of the image in a vision request."""
-    body = json.loads(request.content)
-    for part in body["messages"][-1]["content"]:
-        url = part.get("image_url", {}).get("url", "") if isinstance(part, dict) else ""
+def _image_color(body: dict[str, Any]) -> str | None:
+    """Return the scene color of the image in a chat request, if it has one."""
+    content = body["messages"][-1]["content"]
+    for part in content if isinstance(content, list) else ():
+        url = part.get("image_url", {}).get("url", "")
         if url.startswith("data:"):
             data = base64.b64decode(url.split(",", 1)[1])
             mean = ImageStat.Stat(Image.open(io.BytesIO(data)).convert("RGB")).mean
             return min(COLORS, key=lambda name: math.dist(COLORS[name], mean))
-    raise AssertionError("The vision request has no image")
+    return None
 
 
-def vision_reply(request: httpx.Request) -> httpx.Response:
+def _vision_message(color: str) -> dict[str, Any]:
     """Describe a scene picture by its main color."""
     reply = {
         "actions": [],
@@ -80,15 +82,71 @@ def vision_reply(request: httpx.Request) -> httpx.Response:
         "visible_text": [],
         "uncertainty": [],
         "language": "en",
-        **SCENES[_main_color(request)],
+        **SCENES[color],
     }
-    return httpx.Response(
-        200,
-        json={
-            "choices": [{"message": {"content": json.dumps(reply)}}],
-            "usage": {"prompt_tokens": 100, "completion_tokens": 40},
-        },
-    )
+    return {"content": json.dumps(reply)}
+
+
+@dataclass
+class FakeAssistant:
+    """Plays a model that searches with the question, then cites the first results."""
+
+    arguments: dict[str, Any] | None = None
+    tool_name: str = "search_assets"
+    always_search: bool = False
+    extra: str = ""
+
+    def message(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Return the next model turn of a conversation."""
+        messages = body["messages"]
+        last = messages[-1]
+        if "tools" in body and (last["role"] == "user" or self.always_search):
+            question = next(
+                item["content"] for item in reversed(messages) if item["role"] == "user"
+            )
+            call = {
+                "id": f"call_{len(messages)}",
+                "type": "function",
+                "function": {
+                    "name": self.tool_name,
+                    "arguments": json.dumps(self.arguments or {"query": question}),
+                },
+            }
+            return {"content": None, "tool_calls": [call]}
+        if last["role"] == "tool":
+            results = json.loads(last["content"]).get("results", [])
+            cited = " ".join(f"[asset:{item['id']}]" for item in results[:2])
+            text = f"I found {cited}." if cited else "Nothing matched."
+        else:
+            text = "I could not finish the search."
+        return {"content": text + self.extra}
+
+
+class FakeProvider:
+    """A mocked OpenAI-compatible provider: scene vision, bag-of-words vectors, an assistant."""
+
+    def __init__(self, mock: respx.MockRouter, base_url: str) -> None:
+        self.assistant = FakeAssistant()
+        self.chat = mock.post(f"{base_url}/chat/completions").mock(side_effect=self._chat)
+        self.embeddings = mock.post(f"{base_url}/embeddings").mock(side_effect=embeddings_reply)
+
+    def _chat(self, request: httpx.Request) -> httpx.Response:
+        """Answer a vision or an assistant request."""
+        body = json.loads(request.content)
+        color = _image_color(body)
+        message = _vision_message(color) if color else self.assistant.message(body)
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": message}],
+                "usage": {"prompt_tokens": 100, "completion_tokens": 40},
+            },
+        )
+
+    def requests(self, kind: str) -> list[dict[str, Any]]:
+        """Return the decoded bodies of the vision or assistant requests, in order."""
+        bodies = [json.loads(call.request.content) for call in self.chat.calls]
+        return [body for body in bodies if (_image_color(body) is None) == (kind == "assistant")]
 
 
 def embeddings_reply(request: httpx.Request) -> httpx.Response:
