@@ -90,6 +90,7 @@ response does not show whether a resource exists in another organization.
 | 422 | `ai_capability_unsupported` | The AI provider cannot do this task. |
 | 422 | `ai_input_unsupported` | The AI provider does not accept this input, for example an image format. |
 | 422 | `ai_input_too_large` | The input is larger than `max_input_bytes` of the task. |
+| 422 | `invalid_cursor` | The cursor belongs to another search. Start the search again. |
 | 413 | `payload_too_large` | The request body is too large. |
 | 416 | `range_not_satisfiable` | The `Range` header is outside the file. |
 | 429 | `rate_limited` | Too many attempts. Wait for the time in the `Retry-After` header. |
@@ -124,5 +125,5 @@ not HTTP errors.
 A failed description or embedding does not change the status of the asset. The job list
 shows these errors, for example `ai_invalid_output` or `embedding_profile_mismatch`. The
 second code means that the embedding model or `dimensions` changed but the `profile` name did
-not. Give `ai.tasks.embedding.profile` a new name, restart Framevory and run
-`framevory-admin media reindex --all`.
+not. Give the new model a new profile name, as
+[Changing the embedding model](configuration.md#changing-the-embedding-model) explains.
