@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import os
+import re
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -12,39 +13,78 @@ PORT = int(os.environ.get("FAKE_AI_PORT", "8000"))
 API_KEY = os.environ.get("FAKE_AI_KEY", "")
 DEFAULT_DIMENSIONS = int(os.environ.get("FAKE_AI_DIMENSIONS", "1024"))
 CHARS_PER_TOKEN = 4
-DESCRIPTION = {
-    "description": "A test image from the fake AI provider.",
-    "objects": ["test pattern"],
-    "actions": [],
-    "tags": ["test"],
-    "colors": ["blue"],
-    "setting": None,
-    "visible_text": [],
-    "uncertainty": ["The fake provider does not look at the image."],
-    "language": "en",
-}
+WORD = re.compile(r"[a-z0-9]+")
+STOP_WORDS = frozenset({"and", "are", "for", "from", "into", "the", "with", "this", "that"})
+SCENES = (
+    ("A red sports car parked on a city street at night.", ["car", "street"], ["car", "city"]),
+    ("Waves rolling onto a sandy beach under a clear sky.", ["waves", "sand"], ["beach", "sea"]),
+    ("Tall trees along a forest trail in the morning light.", ["trees", "trail"], ["forest"]),
+    ("A team meeting around a wooden table in a bright office.", ["table", "laptop"], ["office"]),
+    ("A snowy mountain peak above a quiet blue lake.", ["mountain", "lake"], ["landscape"]),
+    ("A plate of pasta with tomatoes on a kitchen counter.", ["plate", "pasta"], ["food"]),
+)
+TOOL_NAME = "search_assets"
+CITED_RESULTS = 3
+
+
+def description(seed: str) -> dict[str, Any]:
+    """Pick one of a few fixed scenes from a hash of the image, so the library varies."""
+    text, objects, tags = SCENES[int(hashlib.sha256(seed.encode()).hexdigest(), 16) % len(SCENES)]
+    return {
+        "description": text,
+        "objects": objects,
+        "actions": [],
+        "tags": tags,
+        "colors": [],
+        "setting": None,
+        "visible_text": [],
+        "uncertainty": ["The fake provider does not look at the image."],
+        "language": "en",
+    }
 
 
 def vector(text: str, dimensions: int) -> list[float]:
-    """Return a unit vector that depends only on the text."""
-    values = []
-    counter = 0
-    while len(values) < dimensions:
-        digest = hashlib.sha256(f"{counter}:{text}".encode()).digest()
-        values.extend((byte - 127.5) / 127.5 for byte in digest)
-        counter += 1
-    values = values[:dimensions]
-    norm = math.sqrt(sum(value * value for value in values)) or 1.0
+    """Return a unit vector of hashed word counts, so that shared words mean similar vectors."""
+    values = [0.0] * dimensions
+    for word in WORD.findall(text.lower()):
+        if len(word) < 3 or word in STOP_WORDS:
+            continue
+        stem = word[:-1] if len(word) > 3 and word.endswith("s") else word
+        digest = hashlib.sha256(stem.encode()).digest()
+        values[int.from_bytes(digest[:4], "big") % dimensions] += 1.0 if digest[4] & 1 else -1.0
+    norm = math.sqrt(sum(value * value for value in values))
+    if not norm:
+        values[0], norm = 1.0, 1.0
     return [value / norm for value in values]
 
 
-def has_image(messages: list[dict[str, Any]]) -> bool:
-    """Return whether a chat request contains an image part."""
-    return any(
-        isinstance(message.get("content"), list)
-        and any(part.get("type") == "image_url" for part in message["content"])
-        for message in messages
-    )
+def image_url(messages: list[dict[str, Any]]) -> str | None:
+    """Return the address of the first image part of a chat request."""
+    for message in messages:
+        content = message.get("content")
+        for part in content if isinstance(content, list) else ():
+            if part.get("type") == "image_url":
+                return str(part["image_url"]["url"])
+    return None
+
+
+def assistant_turn(request: dict[str, Any]) -> dict[str, Any]:
+    """Search once with the question, then cite the first results."""
+    messages = request.get("messages", [])
+    last = messages[-1] if messages else {}
+    if request.get("tools") and last.get("role") == "user":
+        call = {
+            "id": f"call_{len(messages)}",
+            "type": "function",
+            "function": {"name": TOOL_NAME, "arguments": json.dumps({"query": last["content"]})},
+        }
+        return {"role": "assistant", "content": None, "tool_calls": [call]}
+    if last.get("role") == "tool":
+        results = json.loads(last.get("content") or "{}").get("results", [])
+        cited = ", ".join(f"[asset:{item['id']}]" for item in results[:CITED_RESULTS])
+        text = f"These assets match: {cited}." if cited else "No asset matches this question."
+        return {"role": "assistant", "content": text}
+    return {"role": "assistant", "content": "OK"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -80,17 +120,21 @@ class Handler(BaseHTTPRequestHandler):
             self._send(HTTPStatus.NOT_FOUND, {"error": {"message": "Not found"}})
 
     def _chat(self, request: dict[str, Any]) -> None:
-        """Return a description for images and OK for text."""
+        """Describe images; play a searching assistant for text."""
         messages = request.get("messages", [])
-        text = json.dumps(DESCRIPTION) if has_image(messages) else "OK"
+        url = image_url(messages)
+        if url is not None:
+            message = {"role": "assistant", "content": json.dumps(description(url))}
+        else:
+            message = assistant_turn(request)
         self._send(
             HTTPStatus.OK,
             {
                 "model": f"{request.get('model', 'fake')}-fake",
-                "choices": [{"message": {"role": "assistant", "content": text}}],
+                "choices": [{"message": message}],
                 "usage": {
                     "prompt_tokens": len(json.dumps(messages)) // CHARS_PER_TOKEN,
-                    "completion_tokens": len(text) // CHARS_PER_TOKEN,
+                    "completion_tokens": len(json.dumps(message)) // CHARS_PER_TOKEN,
                 },
             },
         )
