@@ -1,12 +1,20 @@
+from dataclasses import dataclass
 from datetime import timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from framevory.ai.wiring import AiServices
 from framevory.audit.service import AuditLog
-from framevory.config.schema import StorageConfig
+from framevory.config.schema import FramevoryConfig
 from framevory.jobs.maintenance import AssetPurge, UploadCleanup
 from framevory.jobs.runner import JobHandler
 from framevory.jobs.service import JobQueue, JobRequest
+from framevory.media.cleanup import CLEANUP_KIND, DerivativeCleanup
+from framevory.media.decoding import MediaDecoder
+from framevory.media.describer import AssetDescriber, AssetEmbedder
+from framevory.media.duplicates import DuplicateFinder
+from framevory.media.indexer import AssetIndexer
+from framevory.media.jobs import DESCRIBE_KIND, EMBED_KIND, INDEX_KIND
 from framevory.sources.service import SourceService
 from framevory.sources.sync import SourceSyncer
 from framevory.storage.managed import ManagedStore
@@ -15,22 +23,55 @@ from framevory.uploads.verify import UploadVerifier
 MAINTENANCE_QUEUE = "maintenance"
 
 
-def build_handlers(
-    session_factory: async_sessionmaker[AsyncSession],
-    config: StorageConfig,
-    managed: ManagedStore,
-    sources: SourceService,
-    jobs: JobQueue,
-    audit: AuditLog,
-) -> dict[str, JobHandler]:
+@dataclass(frozen=True)
+class HandlerContext:
+    """The process resources that job handlers use."""
+
+    session_factory: async_sessionmaker[AsyncSession]
+    config: FramevoryConfig
+    managed: ManagedStore
+    sources: SourceService
+    jobs: JobQueue
+    audit: AuditLog
+    ai: AiServices
+
+
+def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
     """Map each job kind to the code that runs it."""
+    factory, config, managed, jobs = (
+        context.session_factory,
+        context.config,
+        context.managed,
+        context.jobs,
+    )
+    embedding = config.ai.tasks.embedding
     return {
-        "upload.verify": UploadVerifier(session_factory, managed, jobs, audit),
-        "source.sync": SourceSyncer(session_factory, sources, jobs),
-        "uploads.cleanup": UploadCleanup(session_factory, managed),
+        "upload.verify": UploadVerifier(factory, managed, jobs, context.audit),
+        "source.sync": SourceSyncer(factory, context.sources, jobs),
+        "uploads.cleanup": UploadCleanup(factory, managed),
         "assets.purge": AssetPurge(
-            session_factory, managed, timedelta(days=config.deleted_retention_days)
+            factory, managed, timedelta(days=config.storage.deleted_retention_days)
         ),
+        CLEANUP_KIND: DerivativeCleanup(managed),
+        INDEX_KIND: AssetIndexer(
+            factory,
+            context.sources,
+            managed,
+            MediaDecoder(config.media),
+            DuplicateFinder(config.media.duplicate_distance),
+            jobs,
+            context.ai.settings,
+            config.media,
+        ),
+        DESCRIBE_KIND: AssetDescriber(
+            factory,
+            managed,
+            context.ai.gateway,
+            jobs,
+            embedding,
+            config.media.description_language,
+        ),
+        EMBED_KIND: AssetEmbedder(factory, context.ai.gateway, embedding),
     }
 
 

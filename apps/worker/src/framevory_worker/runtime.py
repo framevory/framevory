@@ -3,13 +3,18 @@ import os
 from contextlib import AsyncExitStack
 from uuid import UUID
 
+import httpx
+from redis.asyncio import Redis
+
+from framevory.ai.wiring import build_ai_services
 from framevory.audit.service import AuditLog
 from framevory.common.crypto import SecretBox
 from framevory.config.loader import config_path_from_env, load_config
 from framevory.config.schema import FramevoryConfig
 from framevory.config.secrets import SecretResolver
+from framevory.config.urls import redis_url
 from framevory.db.engine import create_engine, database_url, session_factory
-from framevory.jobs.handlers import build_handlers
+from framevory.jobs.handlers import HandlerContext, build_handlers
 from framevory.jobs.runner import JobRunner
 from framevory.jobs.service import JobQueue
 from framevory.sources.service import SourceService
@@ -25,7 +30,7 @@ class WorkerRuntime:
         self._job_runner = self._loop.run(self._start(config, secrets))
 
     async def _start(self, config: FramevoryConfig, secrets: SecretResolver) -> JobRunner:
-        """Open storage and the database and wire the job handlers."""
+        """Open storage, the database, Redis and the AI gateway, and wire the job handlers."""
         managed = await self._stack.enter_async_context(
             open_managed_store(config.storage.managed, secrets)
         )
@@ -36,8 +41,14 @@ class WorkerRuntime:
         jobs = JobQueue()
         box = SecretBox(secrets.resolve(config.security.secret_key_ref).get_secret_value().encode())
         sources = SourceService(config.storage, box, managed, jobs, audit)
-        handlers = build_handlers(factory, config.storage, managed, sources, jobs, audit)
-        return JobRunner(factory, jobs, handlers)
+        redis = Redis.from_url(redis_url(config.redis, secrets))
+        self._stack.push_async_callback(redis.aclose)
+        http = await self._stack.enter_async_context(
+            httpx.AsyncClient(timeout=10.0, follow_redirects=False)
+        )
+        ai = build_ai_services(config.ai, secrets, box, factory, audit, redis, http)
+        context = HandlerContext(factory, config, managed, sources, jobs, audit, ai)
+        return JobRunner(factory, jobs, build_handlers(context))
 
     def run_job(self, job_id: UUID) -> None:
         """Run one job to completion on this process's event loop."""

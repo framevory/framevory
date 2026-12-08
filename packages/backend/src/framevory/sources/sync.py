@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import func, literal_column, select, update
+from sqlalchemy import Boolean, Row, func, literal_column, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -13,6 +13,9 @@ from framevory.db.context import set_worker_context
 from framevory.jobs.models import Job
 from framevory.jobs.runner import LeaseKeeper, PermanentJobError
 from framevory.jobs.service import JobQueue
+from framevory.media.formats import VIDEO_MEDIA_TYPES
+from framevory.media.jobs import index_job
+from framevory.media.queueing import enqueue_unindexed
 from framevory.sources.models import Source, SourceKind, SourceStatus, SyncRun
 from framevory.sources.service import SourceService
 from framevory.storage.media_types import media_type_for
@@ -89,7 +92,7 @@ class SourceSyncer:
     async def _store(
         self, tenant_id: UUID, source_id: UUID, run_id: UUID, batch: Sequence[ObjectInfo]
     ) -> None:
-        """Insert new files, mark changed ones for indexing and record the scan position."""
+        """Insert new files, queue new and changed ones for indexing and record the position."""
         rows = [
             {
                 "id": uuid7(),
@@ -116,15 +119,26 @@ class SourceSyncer:
                 "modified_at": statement.excluded.modified_at,
                 "sha256": None,
                 "status": AssetStatus.PENDING,
+                "error_code": None,
             },
             where=(Asset.version != statement.excluded.version)
             | (Asset.status == AssetStatus.MISSING),
         )
         async with self._session_factory() as db, db.begin():
             await set_worker_context(db, tenant_id)
-            inserted: list[bool] = list(
-                (await db.execute(upsert.returning(literal_column("xmax = 0")))).scalars()
-            )
+            changed: Sequence[Row[UUID, str, str | None, bool]] = (
+                await db.execute(
+                    upsert.returning(
+                        Asset.id,
+                        Asset.version,
+                        Asset.media_type,
+                        literal_column("xmax = 0", Boolean),
+                    )
+                )
+            ).all()
+            for asset_id, version, media_type, _ in changed:
+                if media_type is not None and media_type not in VIDEO_MEDIA_TYPES:
+                    await self._jobs.enqueue(db, index_job(tenant_id, asset_id, version))
             await db.execute(
                 update(Asset)
                 .where(
@@ -134,7 +148,7 @@ class SourceSyncer:
                 )
                 .values(last_seen_at=func.now())
             )
-            added = sum(1 for flag in inserted if flag)
+            added = sum(1 for *_, inserted in changed if inserted)
             await db.execute(
                 update(SyncRun)
                 .where(SyncRun.id == run_id)
@@ -142,12 +156,12 @@ class SourceSyncer:
                     cursor=batch[-1].external_id,
                     seen=SyncRun.seen + len(batch),
                     added=SyncRun.added + added,
-                    updated=SyncRun.updated + len(inserted) - added,
+                    updated=SyncRun.updated + len(changed) - added,
                 )
             )
 
     async def _finish(self, tenant_id: UUID, source_id: UUID, run_id: UUID) -> None:
-        """Mark files not seen in this run as missing and close the run."""
+        """Mark unseen files missing, queue files still waiting for indexing and close the run."""
         async with self._session_factory() as db, db.begin():
             await set_worker_context(db, tenant_id)
             run = await db.get(SyncRun, run_id)
@@ -165,6 +179,7 @@ class SourceSyncer:
                 .returning(Asset.id)
             )
             run.missing = len(missing.all())
+            await enqueue_unindexed(db, self._jobs, tenant_id, source_id=source_id)
             run.status = "succeeded"
             run.finished_at = utcnow()
             source = await db.get(Source, source_id)

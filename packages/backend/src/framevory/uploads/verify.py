@@ -12,6 +12,8 @@ from framevory.db.context import set_worker_context
 from framevory.jobs.models import Job
 from framevory.jobs.runner import LeaseKeeper
 from framevory.jobs.service import JobQueue
+from framevory.media.formats import VIDEO_MEDIA_TYPES
+from framevory.media.jobs import index_job
 from framevory.storage.managed import ManagedStore
 from framevory.storage.sniff import SNIFF_BYTES, sniff_media_type
 from framevory.uploads.models import Upload, UploadStatus
@@ -87,7 +89,7 @@ class UploadVerifier:
             )
 
     async def _accept(self, db: AsyncSession, upload: Upload, media_type: str) -> None:
-        """Register the verified file as a pending asset."""
+        """Register the verified file as a pending asset and queue its indexing."""
         asset = Asset(
             id=uuid7(),
             tenant_id=upload.tenant_id,
@@ -102,6 +104,8 @@ class UploadVerifier:
             created_by=upload.created_by,
         )
         db.add(asset)
+        if media_type not in VIDEO_MEDIA_TYPES:
+            await self._jobs.enqueue(db, index_job(asset.tenant_id, asset.id, asset.version))
         upload.status = UploadStatus.COMPLETED
         upload.asset_id = asset.id
         upload.completed_at = utcnow()

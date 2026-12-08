@@ -9,6 +9,7 @@ from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from framevory.assets.models import Asset
 from framevory.audit.models import AuditResult
 from framevory.audit.service import AuditEntry, AuditLog
 from framevory.common.crypto import SecretBox, SecretBoxError
@@ -17,6 +18,8 @@ from framevory.common.errors import ConflictError, InvalidInputError, NotFoundEr
 from framevory.common.ids import uuid7
 from framevory.config.schema import BucketName, LocalRootConfig, StorageConfig
 from framevory.jobs.service import JobQueue, JobRequest
+from framevory.media.cleanup import cleanup_jobs
+from framevory.media.models import Derivative
 from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Group, Organization, Role
 from framevory.sources.access import visible_source_ids
@@ -231,11 +234,22 @@ class SourceService:
         return source
 
     async def delete(self, db: AsyncSession, access: OrgAccess, source_id: UUID) -> None:
-        """Remove a source and its asset records; the files themselves are not touched."""
+        """Remove a source, its asset records and their derivatives; the files are not touched."""
         access.require(Role.ADMIN)
         source = await self.get(db, access, source_id)
         if source.kind == SourceKind.MANAGED:
             raise ConflictError("The upload source cannot be removed", code="managed_source")
+        indexed = await db.scalars(
+            select(Derivative.asset_id)
+            .join(
+                Asset,
+                (Asset.tenant_id == Derivative.tenant_id) & (Asset.id == Derivative.asset_id),
+            )
+            .where(Asset.tenant_id == access.tenant_id, Asset.source_id == source_id)
+            .distinct()
+        )
+        for request in cleanup_jobs(access.tenant_id, source_id, list(indexed)):
+            await self._jobs.enqueue(db, request)
         await db.delete(source)
         await self._record(db, access, "source.delete", source_id)
 
