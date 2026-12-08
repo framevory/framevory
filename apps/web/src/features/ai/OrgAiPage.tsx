@@ -1,0 +1,276 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useParams } from "@tanstack/react-router";
+import { useForm } from "react-hook-form";
+import { useTranslation } from "react-i18next";
+import { z } from "zod";
+
+import {
+  Alert,
+  Button,
+  Card,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  Spinner,
+} from "../../components/ui";
+import { api, unwrap, type Schemas } from "../../lib/api/client";
+import { errorMessage } from "../../lib/errors";
+import { useOrganization } from "../../lib/session";
+import { HealthResults } from "./HealthResults";
+import { Detail, EndpointSummary } from "./ProvidersPage";
+
+type OrgTask = Schemas["OrgTaskOut"];
+type Provider = Schemas["ProviderName"];
+
+const overrideSchema = z.object({
+  provider: z.string().min(1),
+  model: z.string().trim().min(1).max(200),
+  base_url: z.string(),
+  api_key: z.string().max(4096),
+});
+type OverrideValues = z.infer<typeof overrideSchema>;
+
+/** Which providers serve the organization, with organization overrides; admins only. */
+export function OrgAiPage() {
+  const { t } = useTranslation();
+  const { orgSlug } = useParams({ from: "/org-admin/$orgSlug/ai" });
+  const { organization, isPending } = useOrganization(orgSlug);
+  const orgId = organization?.id ?? "";
+  const settings = useQuery({
+    queryKey: ["org-ai", orgId],
+    queryFn: () =>
+      unwrap(api.GET("/api/v1/orgs/{org_id}/ai", { params: { path: { org_id: orgId } } })),
+    enabled: organization?.role === "admin",
+  });
+  if (isPending) return <Spinner label={t("common.loading")} />;
+  if (!organization) return <Alert>{t("errors.not_found")}</Alert>;
+  if (organization.role !== "admin") return <Alert>{t("errors.forbidden")}</Alert>;
+  return (
+    <>
+      <PageHeader
+        title={t("ai.orgTitle", { organization: organization.name })}
+        actions={
+          <Link
+            to="/org-admin/$orgSlug/usage"
+            params={{ orgSlug }}
+            className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+          >
+            {t("ai.viewUsage")}
+          </Link>
+        }
+      />
+      {settings.isPending && <Spinner label={t("common.loading")} />}
+      {settings.isError && <Alert>{errorMessage(settings.error, t)}</Alert>}
+      {settings.data && (
+        <div className="space-y-6">
+          <p className="text-sm text-neutral-600 dark:text-neutral-300">
+            {t("ai.orgIntro", { mode: t(`ai.modes.${settings.data.mode}`) })}
+          </p>
+          {settings.data.tasks.map((task) => (
+            <OrgTaskCard
+              key={task.task}
+              orgId={orgId}
+              task={task}
+              endpoints={settings.data.endpoints}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** One task: what serves it, a test button and the override form. */
+function OrgTaskCard({
+  orgId,
+  task,
+  endpoints,
+}: {
+  orgId: string;
+  task: OrgTask;
+  endpoints: string[];
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const path = { params: { path: { org_id: orgId, task: task.task } } };
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["org-ai", orgId] });
+  const test = useMutation({
+    mutationFn: () => unwrap(api.POST("/api/v1/orgs/{org_id}/ai/{task}/test", path)),
+  });
+  const remove = useMutation({
+    mutationFn: () => unwrap(api.DELETE("/api/v1/orgs/{org_id}/ai/{task}", path)),
+    onSuccess: () => {
+      test.reset();
+    },
+    onSettled: refresh,
+  });
+  const serving = task.override ?? task.instance;
+  return (
+    <Card
+      title={t(`ai.tasks.${task.task}`)}
+      actions={
+        serving && (
+          <Button
+            variant="secondary"
+            busy={test.isPending}
+            onClick={() => {
+              test.mutate();
+            }}
+          >
+            {t("ai.test")}
+          </Button>
+        )
+      }
+    >
+      <dl className="space-y-2 text-sm">
+        <Detail term={t("ai.inUse")}>
+          {serving ? (
+            <>
+              {t(task.override ? "ai.organizationProvider" : "ai.instanceDefault")}:{" "}
+              <EndpointSummary endpoint={serving} />
+            </>
+          ) : (
+            t("ai.notConfiguredTask")
+          )}
+        </Detail>
+      </dl>
+      {task.override_blocked && <Alert>{t("ai.blocked")}</Alert>}
+      {test.error && <Alert>{errorMessage(test.error, t)}</Alert>}
+      {test.data && <HealthResults results={test.data} />}
+      {remove.error && <Alert>{errorMessage(remove.error, t)}</Alert>}
+      {task.override && (
+        <Button
+          variant="secondary"
+          className="mt-4"
+          busy={remove.isPending}
+          onClick={() => {
+            remove.mutate();
+          }}
+        >
+          {t("ai.useInstanceDefault")}
+        </Button>
+      )}
+      {task.override_allowed ? (
+        <OverrideForm orgId={orgId} task={task} endpoints={endpoints} onSaved={test.reset} />
+      ) : (
+        <p className="mt-4 text-sm text-neutral-500">
+          {t(task.task === "embedding" ? "ai.embeddingFixed" : "ai.overrideUnavailable")}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+/** Form that sets the organization's own provider for a task. */
+function OverrideForm({
+  orgId,
+  task,
+  endpoints,
+  onSaved,
+}: {
+  orgId: string;
+  task: OrgTask;
+  endpoints: string[];
+  onSaved: () => void;
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const current = task.override;
+  const form = useForm<OverrideValues>({
+    resolver: zodResolver(overrideSchema),
+    defaultValues: {
+      provider: current?.provider ?? task.providers[0] ?? "",
+      model: current?.model ?? "",
+      base_url: current?.base_url ?? "",
+      api_key: "",
+    },
+  });
+  const save = useMutation({
+    mutationFn: (values: OverrideValues) =>
+      unwrap(
+        api.PUT("/api/v1/orgs/{org_id}/ai/{task}", {
+          params: { path: { org_id: orgId, task: task.task } },
+          body: {
+            provider: values.provider as Provider,
+            model: values.model,
+            base_url: values.base_url || null,
+            api_key: values.api_key || null,
+          },
+        }),
+      ),
+    onSuccess: (data) => {
+      form.resetField("api_key");
+      onSaved();
+      queryClient.setQueryData(["org-ai", orgId], data);
+    },
+  });
+  return (
+    <form
+      noValidate
+      className="mt-6 grid gap-4 border-t border-neutral-200 pt-6 sm:grid-cols-2 dark:border-neutral-800"
+      aria-label={t("ai.overrideFor", { task: t(`ai.tasks.${task.task}`) })}
+      onSubmit={(event) =>
+        void form.handleSubmit((values) => {
+          save.mutate(values);
+        })(event)
+      }
+    >
+      <p className="text-sm font-medium sm:col-span-2">{t("ai.useOwnProvider")}</p>
+      {save.error && (
+        <div className="sm:col-span-2">
+          <Alert>{errorMessage(save.error, t)}</Alert>
+        </div>
+      )}
+      <Field label={t("ai.provider")}>
+        {(id) => (
+          <Select id={id} {...form.register("provider")}>
+            {task.providers.map((provider) => (
+              <option key={provider} value={provider}>
+                {t(`ai.providers.${provider}`)}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <Field
+        label={t("ai.model")}
+        hint={t("ai.modelHint")}
+        error={form.formState.errors.model && t("validation.required")}
+      >
+        {(id, describedBy) => (
+          <Input id={id} aria-describedby={describedBy} {...form.register("model")} />
+        )}
+      </Field>
+      <Field label={t("ai.endpoint")} hint={t("ai.endpointHint")}>
+        {(id, describedBy) => (
+          <Select id={id} aria-describedby={describedBy} {...form.register("base_url")}>
+            <option value="">{t("ai.publicEndpoint")}</option>
+            {endpoints.map((endpoint) => (
+              <option key={endpoint} value={endpoint}>
+                {endpoint}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <Field label={t("ai.apiKey")} hint={t(current?.has_key ? "ai.apiKeyKeep" : "ai.apiKeyHint")}>
+        {(id, describedBy) => (
+          <Input
+            id={id}
+            type="password"
+            autoComplete="off"
+            aria-describedby={describedBy}
+            {...form.register("api_key")}
+          />
+        )}
+      </Field>
+      <div className="sm:col-span-2">
+        <Button type="submit" busy={save.isPending}>
+          {t("ai.save")}
+        </Button>
+      </div>
+    </form>
+  );
+}

@@ -8,6 +8,9 @@ import {
 
 import { RequireInstanceAdmin, RequireSession } from "../components/AppShell";
 import { AccountPage } from "../features/account/AccountPage";
+import { OrgAiPage } from "../features/ai/OrgAiPage";
+import { ProvidersPage } from "../features/ai/ProvidersPage";
+import { UsagePage } from "../features/ai/UsagePage";
 import {
   AdminAuditPage,
   AdminOrganizationsPage,
@@ -86,6 +89,24 @@ const routes = [
   }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: "/org-admin/$orgSlug/ai",
+    component: () => (
+      <RequireSession>
+        <OrgAiPage />
+      </RequireSession>
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/org-admin/$orgSlug/usage",
+    component: () => (
+      <RequireSession>
+        <UsagePage />
+      </RequireSession>
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: "/org-admin/$orgSlug/audit",
     component: () => (
       <RequireSession>
@@ -121,6 +142,17 @@ const routes = [
       <RequireSession>
         <RequireInstanceAdmin>
           <AdminOrganizationsPage />
+        </RequireInstanceAdmin>
+      </RequireSession>
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/admin/providers",
+    component: () => (
+      <RequireSession>
+        <RequireInstanceAdmin>
+          <ProvidersPage />
         </RequireInstanceAdmin>
       </RequireSession>
     ),

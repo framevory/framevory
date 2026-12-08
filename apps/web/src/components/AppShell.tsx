@@ -1,6 +1,8 @@
 import { Link, type LinkProps, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import {
+  BarChart3,
   Building2,
+  Cpu,
   FolderTree,
   Home,
   LogOut,
@@ -105,6 +107,20 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {t("nav.sources")}
                   </NavLink>
                   <NavLink
+                    to="/org-admin/$orgSlug/ai"
+                    params={{ orgSlug: current.slug }}
+                    icon={<Cpu aria-hidden className={icon} />}
+                  >
+                    {t("nav.ai")}
+                  </NavLink>
+                  <NavLink
+                    to="/org-admin/$orgSlug/usage"
+                    params={{ orgSlug: current.slug }}
+                    icon={<BarChart3 aria-hidden className={icon} />}
+                  >
+                    {t("nav.usage")}
+                  </NavLink>
+                  <NavLink
                     to="/org-admin/$orgSlug/audit"
                     params={{ orgSlug: current.slug }}
                     icon={<ScrollText aria-hidden className={icon} />}
@@ -128,6 +144,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               </NavLink>
               <NavLink to="/admin/organizations" icon={<Building2 aria-hidden className={icon} />}>
                 {t("nav.organizations")}
+              </NavLink>
+              <NavLink to="/admin/providers" icon={<Cpu aria-hidden className={icon} />}>
+                {t("nav.providers")}
               </NavLink>
               <NavLink to="/admin/audit" icon={<ScrollText aria-hidden className={icon} />}>
                 {t("nav.instanceAudit")}
