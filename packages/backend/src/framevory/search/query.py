@@ -4,6 +4,7 @@ import unicodedata
 from dataclasses import dataclass, field, replace
 from datetime import date
 from enum import StrEnum
+from typing import Literal
 from uuid import UUID
 
 MAX_QUERY_CHARS = 500
@@ -35,6 +36,9 @@ FILLER = (
     "need",
     "please",
 )
+
+
+ParsedFilter = Literal["media", "orientation", "captured"]
 
 
 class MediaKind(StrEnum):
@@ -80,7 +84,7 @@ class ParsedQuery:
 
     text: str
     filters: SearchFilters = field(default_factory=SearchFilters)
-    parsed: tuple[str, ...] = ()
+    parsed: tuple[ParsedFilter, ...] = ()
 
 
 def normalize(query: str) -> str:
@@ -164,7 +168,7 @@ def parse_query(query: str) -> ParsedQuery:
     """Find date, orientation and media filters in English search text."""
     text = normalize(query)
     filters = SearchFilters()
-    parsed: list[str] = []
+    parsed: list[ParsedFilter] = []
     text, start, end = _dates(text)
     if start is not None or end is not None:
         filters = replace(filters, captured_from=start, captured_to=end)
