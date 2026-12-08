@@ -1,0 +1,61 @@
+import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import Connection, text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from framevory.config.schema import FramevoryConfig
+from framevory.config.secrets import SecretResolver
+from framevory.db.migrate import upgrade_database
+from framevory.db.models import Base
+
+
+def _schema_differences(connection: Connection) -> list[object]:
+    """Compare the live schema with the ORM metadata."""
+    return list(compare_metadata(MigrationContext.configure(connection), Base.metadata))
+
+
+async def test_upgrade_is_idempotent(
+    config: FramevoryConfig, secrets: SecretResolver, migrated: None
+) -> None:
+    """A second upgrade succeeds and changes nothing."""
+    await upgrade_database(config.database, secrets)
+
+
+async def test_models_match_migrated_schema(owner_engine: AsyncEngine) -> None:
+    """Migrations produce exactly the schema the models describe."""
+    async with owner_engine.connect() as connection:
+        differences = await connection.run_sync(_schema_differences)
+    assert differences == []
+
+
+async def test_application_role_cannot_bypass_security(app_engine: AsyncEngine) -> None:
+    """The application role is not a superuser and cannot bypass row-level security."""
+    async with app_engine.connect() as connection:
+        row = (
+            await connection.execute(
+                text(
+                    "SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb"
+                    " FROM pg_roles WHERE rolname = current_user"
+                )
+            )
+        ).one()
+    assert tuple(row) == (False, False, False, False)
+
+
+@pytest.mark.parametrize(
+    "statement", ["DELETE FROM audit_events", "UPDATE audit_events SET action = 'x'"]
+)
+async def test_audit_events_are_append_only(app_engine: AsyncEngine, statement: str) -> None:
+    """The application role cannot rewrite the audit trail."""
+    async with app_engine.connect() as connection:
+        with pytest.raises(DBAPIError, match="permission denied"):
+            await connection.execute(text(statement))
+
+
+async def test_application_role_cannot_create_tables(app_engine: AsyncEngine) -> None:
+    """Schema changes are reserved for the owner role."""
+    async with app_engine.connect() as connection:
+        with pytest.raises(DBAPIError, match="permission denied"):
+            await connection.execute(text("CREATE TABLE intruder (id int)"))

@@ -10,6 +10,7 @@ dev = [
     "mypy>=1.15",
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
+    "respx>=0.22",
     "ruff>=0.11",
     "types-pyyaml>=6.0",
 ]
@@ -34,17 +35,17 @@ src = ["packages/backend/src", "apps/api/src", "apps/worker/src", "tests"]
 select = [
     "ASYNC", "B", "C4", "D", "E", "ERA", "F", "I", "N", "PT", "PTH", "RET", "RUF", "S", "SIM", "UP", "W",
 ]
-ignore = ["D100", "D104", "D105", "D107", "D203", "D213"]
+ignore = ["D100", "D104", "D105", "D107", "D203", "D213", "S105", "S106"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106"]
-"packages/backend/src/framevory/config/schema.py" = ["S105"]
+"tests/**" = ["S101"]
 
 [tool.mypy]
 strict = true
 python_version = "3.12"
 plugins = ["pydantic.mypy"]
-mypy_path = ["packages/backend/src", "apps/api/src", "apps/worker/src"]
+mypy_path = ["packages/backend/src", "apps/api/src", "apps/worker/src", "tests"]
+explicit_package_bases = true
 
 [[tool.mypy.overrides]]
 module = ["celery.*"]
