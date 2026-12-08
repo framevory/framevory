@@ -14,3 +14,5 @@ services:
     build: *backend-build
   scheduler:
     build: *backend-build
+  migrate:
+    build: *backend-build

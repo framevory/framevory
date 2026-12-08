@@ -63,14 +63,24 @@ services:
         limits:
           memory: 256m
 
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: ["framevory-admin", "db", "upgrade"]
+    networks:
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     <<: *backend
     networks:
       - edge
       - data
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     healthcheck:
@@ -105,8 +115,8 @@ services:
       - egress
       - data
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     healthcheck:
