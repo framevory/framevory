@@ -9,7 +9,18 @@ from framevory.config.schema import FramevoryConfig
 from framevory.config.secrets import SecretResolver
 from framevory_api.errors import install_error_handlers
 from framevory_api.request_id import RequestIdMiddleware
-from framevory_api.routes import audit, auth, groups, health, invitations, me, orgs, setup
+from framevory_api.routes import (
+    admin,
+    audit,
+    auth,
+    groups,
+    health,
+    invitations,
+    me,
+    oidc,
+    orgs,
+    setup,
+)
 from framevory_api.services import build_services
 
 API_PREFIX = "/api/v1"
@@ -40,6 +51,6 @@ def create_app(
     )
     app.add_middleware(RequestIdMiddleware)
     install_error_handlers(app)
-    for module in (health, setup, auth, me, orgs, invitations, groups, audit):
+    for module in (health, setup, auth, oidc, me, orgs, invitations, groups, audit, admin):
         app.include_router(module.router, prefix=API_PREFIX)
     return app

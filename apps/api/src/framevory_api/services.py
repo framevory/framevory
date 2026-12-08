@@ -1,9 +1,12 @@
 from dataclasses import dataclass
 
+import httpx
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from framevory.audit.service import AuditLog
+from framevory.auth.admin import UserAdminService
+from framevory.auth.oidc import OidcService
 from framevory.auth.passwords import Passwords
 from framevory.auth.service import AuthService
 from framevory.auth.sessions import SessionService
@@ -34,6 +37,9 @@ class Services:
     invitations: InvitationService
     groups: GroupService
     setup: SetupService
+    user_admin: UserAdminService
+    oidc: OidcService
+    http: httpx.AsyncClient
 
     @property
     def secure_cookies(self) -> bool:
@@ -46,6 +52,7 @@ class Services:
 
     async def close(self) -> None:
         """Release database and Redis connections."""
+        await self.http.aclose()
         await self.redis.aclose()
         await self.engine.dispose()
 
@@ -62,6 +69,7 @@ def build_services(config: FramevoryConfig, secrets: SecretResolver) -> Services
     limiter = FailureLimiter(redis, security.login_window_minutes * 60)
     auth = AuthService(security, sessions, passwords, limiter, audit)
     organizations = OrganizationService(audit)
+    http = httpx.AsyncClient(timeout=10.0, follow_redirects=False)
     return Services(
         config=config,
         engine=engine,
@@ -75,4 +83,7 @@ def build_services(config: FramevoryConfig, secrets: SecretResolver) -> Services
         invitations=InvitationService(security, audit),
         groups=GroupService(audit),
         setup=SetupService(passwords, organizations, audit),
+        user_admin=UserAdminService(auth, sessions, audit),
+        oidc=OidcService(config.auth.oidc, secrets, redis, audit, http),
+        http=http,
     )
