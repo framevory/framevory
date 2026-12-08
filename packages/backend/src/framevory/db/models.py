@@ -1,3 +1,4 @@
+from framevory.ai.models import AiOverride, UsageEvent
 from framevory.assets.models import Asset
 from framevory.audit.models import AuditEvent
 from framevory.auth.models import OidcIdentity, PasswordReset, User, UserSession
@@ -9,6 +10,7 @@ from framevory.system.models import SetupToken
 from framevory.uploads.models import Upload, UploadPart
 
 __all__ = [
+    "AiOverride",
     "Asset",
     "AuditEvent",
     "Base",
@@ -26,6 +28,7 @@ __all__ = [
     "SyncRun",
     "Upload",
     "UploadPart",
+    "UsageEvent",
     "User",
     "UserSession",
 ]

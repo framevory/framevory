@@ -45,10 +45,16 @@ async def test_application_role_cannot_bypass_security(app_engine: AsyncEngine) 
 
 
 @pytest.mark.parametrize(
-    "statement", ["DELETE FROM audit_events", "UPDATE audit_events SET action = 'x'"]
+    "statement",
+    [
+        "DELETE FROM audit_events",
+        "UPDATE audit_events SET action = 'x'",
+        "DELETE FROM usage_events",
+        "UPDATE usage_events SET input_tokens = 0",
+    ],
 )
 async def test_audit_events_are_append_only(app_engine: AsyncEngine, statement: str) -> None:
-    """The application role cannot rewrite the audit trail."""
+    """The application role cannot rewrite the audit trail or usage history."""
     async with app_engine.connect() as connection:
         with pytest.raises(DBAPIError, match="permission denied"):
             await connection.execute(text(statement))
