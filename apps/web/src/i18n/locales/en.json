@@ -80,7 +80,8 @@
     "ai": "AI providers",
     "usage": "AI usage",
     "providers": "AI providers",
-    "duplicates": "Duplicates"
+    "duplicates": "Duplicates",
+    "search": "Search"
   },
   "members": {
     "title": "Members of {{organization}}",
@@ -243,7 +244,8 @@
     "decoder_failed": "Framevory cannot read this picture.",
     "sandbox_unavailable": "The safe picture reader is not available on this server. Tell your instance admin.",
     "index_failed": "Framevory cannot index this file.",
-    "embedding_profile_mismatch": "The embedding model changed. An instance admin must rebuild the search index."
+    "embedding_profile_mismatch": "The embedding model changed. An instance admin must rebuild the search index.",
+    "invalid_cursor": "The search changed. Start the search again."
   },
   "library": {
     "chooseFiles": "Choose files to upload",
@@ -466,5 +468,62 @@
     },
     "dismiss": "Not duplicates",
     "dismissPair": "Mark {{first}} and {{second}} as not duplicates"
+  },
+  "search": {
+    "title": "Search",
+    "label": "Search the library",
+    "placeholder": "For example: horizontal photos of the trade fair in 2024",
+    "submit": "Search",
+    "filters": "Filters",
+    "mediaLabel": "Type",
+    "media": {
+      "any": "Any type",
+      "image": "Photos",
+      "video": "Videos"
+    },
+    "orientationLabel": "Orientation",
+    "orientation": {
+      "any": "Any orientation",
+      "landscape": "Horizontal",
+      "portrait": "Vertical",
+      "square": "Square"
+    },
+    "from": "Taken from",
+    "to": "Taken until",
+    "hint": "Search with your own words. Framevory finds dates, orientation and file types in the words, for example “vertical photos from 2024”.",
+    "searching": "Searching",
+    "results": "Search results",
+    "appliedFilters": "Applied filters",
+    "removeFilter": "Remove the filter {{filter}}",
+    "fromYourWords": "from your words",
+    "captured": {
+      "range": "Taken {{from}} to {{to}}",
+      "since": "Taken since {{from}}",
+      "until": "Taken until {{to}}"
+    },
+    "keywordMode": "Only word matches are shown. Search by meaning is not available now.",
+    "noResults": "No assets match your search.",
+    "noResultsFilters": "Applied filters: {{filters}}. Remove a filter or use other words.",
+    "noResultsWords": "Use other words or fewer words.",
+    "matched": "Matches: {{fields}}",
+    "fields": {
+      "name": "name",
+      "folder": "folder",
+      "description": "description",
+      "semantic": "meaning"
+    }
+  },
+  "assistant": {
+    "title": "Assistant",
+    "privacy": "The assistant sends your question and the names and descriptions of matching assets to the AI provider of your organization. AI answers can contain errors.",
+    "question": "Question",
+    "placeholder": "Ask about your library",
+    "ask": "Ask",
+    "thinking": "The assistant is searching",
+    "clear": "Clear conversation",
+    "you": "You",
+    "answer": "Assistant",
+    "noAnswer": "The assistant did not give an answer.",
+    "cited": "Cited assets"
   }
 }

@@ -19,6 +19,13 @@ export function formatDateTime(value: string, locale?: string): string {
   );
 }
 
+/** Format a calendar day such as 2024-07-15 without a shift to the local time zone. */
+export function formatDay(value: string, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
+    new Date(`${value}T00:00:00Z`),
+  );
+}
+
 /** Format a capture time as stored, without a shift to the local time zone. */
 export function formatCaptureTime(value: string, locale?: string): string {
   return new Intl.DateTimeFormat(locale, {

@@ -1,17 +1,17 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
-import { Download, ImageIcon, Upload } from "lucide-react";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { ImageIcon, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Alert, Button, Card, PageHeader, Spinner } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
-import { formatBytes } from "../../lib/format";
 import { type Organization, useOrganization } from "../../lib/session";
 import { uploadFile, type UploadProgress } from "../../lib/upload";
-import { type Asset, POLL_MS } from "./assets";
-import { AssetThumbnail } from "./AssetThumbnail";
+import { SearchBox } from "../search/SearchBox";
+import { POLL_MS } from "./assets";
+import { AssetTile } from "./AssetTile";
 
 const ACCEPT = "image/*,video/*,.dng,.cr2,.cr3,.nef,.arw,.orf,.rw2,.raf,.pef,.srw,.heic,.heif";
 const PAGE_SIZE = 50;
@@ -40,6 +40,7 @@ function Library({ organization }: { organization: Organization }) {
   const uploads = useUploadQueue(organization.id);
   const input = useRef<HTMLInputElement>(null);
   const canUpload = organization.role !== "viewer";
+  const navigate = useNavigate();
   return (
     <>
       <PageHeader
@@ -69,6 +70,15 @@ function Library({ organization }: { organization: Organization }) {
         }
       />
       <div className="space-y-6">
+        <SearchBox
+          onSearch={(text) =>
+            void navigate({
+              to: "/app/$orgSlug/search",
+              params: { orgSlug: organization.slug },
+              search: { q: text || undefined },
+            })
+          }
+        />
         {uploads.queue.length > 0 && (
           <Card title={t("library.uploads")}>
             <ul aria-live="polite" className="space-y-1 text-sm">
@@ -187,38 +197,5 @@ function AssetList({ organization }: { organization: Organization }) {
         </div>
       )}
     </div>
-  );
-}
-
-/** One asset in the grid: thumbnail, name, state and download link. */
-function AssetTile({ asset, organization }: { asset: Asset; organization: Organization }) {
-  const { t, i18n } = useTranslation();
-  return (
-    <li className="rounded-lg bg-white p-2 shadow-sm ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-800">
-      <Link
-        to="/app/$orgSlug/assets/$assetId"
-        params={{ orgSlug: organization.slug, assetId: asset.id }}
-        className="block rounded-md focus-visible:outline-2 focus-visible:outline-indigo-600"
-      >
-        <AssetThumbnail asset={asset} />
-        <span className="mt-2 block truncate px-1 text-sm font-medium">{asset.name}</span>
-      </Link>
-      <div className="mt-1 flex items-center justify-between gap-2 px-1 text-xs text-neutral-500">
-        <span className="truncate">
-          {asset.status === "ready"
-            ? formatBytes(asset.size, i18n.language)
-            : t(`library.statuses.${asset.status}`)}
-        </span>
-        {asset.status !== "missing" && (
-          <a
-            href={`/api/v1/orgs/${organization.id}/assets/${asset.id}/download`}
-            className="shrink-0 rounded p-1 text-indigo-600 hover:bg-neutral-100 dark:text-indigo-400 dark:hover:bg-neutral-800"
-            aria-label={t("library.downloadName", { name: asset.name })}
-          >
-            <Download aria-hidden className="size-4" />
-          </a>
-        )}
-      </div>
-    </li>
   );
 }
