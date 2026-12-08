@@ -15,6 +15,7 @@ from framevory.common.errors import (
     NotFoundError,
     PermissionDeniedError,
     RateLimitedError,
+    ServiceUnavailableError,
 )
 from framevory_api.request_id import REQUEST_ID_HEADER
 
@@ -27,6 +28,7 @@ STATUS_BY_ERROR: dict[type[DomainError], int] = {
     ConflictError: 409,
     InvalidInputError: 422,
     RateLimitedError: 429,
+    ServiceUnavailableError: 503,
 }
 
 CODE_BY_STATUS = {
@@ -38,8 +40,10 @@ CODE_BY_STATUS = {
     409: "conflict",
     413: "payload_too_large",
     415: "unsupported_media_type",
+    416: "range_not_satisfiable",
     422: "invalid_input",
     429: "rate_limited",
+    503: "service_unavailable",
 }
 
 

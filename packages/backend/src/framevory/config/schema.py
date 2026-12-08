@@ -68,10 +68,32 @@ class S3StorageConfig(StrictModel):
     secret_key_ref: SecretRef = "storage_secret_key"
 
 
+class LocalRootConfig(StrictModel):
+    """A read-only server folder that the listed organizations can index."""
+
+    id: Slug
+    display_name: str = Field(min_length=1, max_length=100)
+    path: str = Field(pattern=r"^/", max_length=4096)
+    organizations: tuple[Slug, ...] = ()
+
+
 class StorageConfig(StrictModel):
-    """Storage settings."""
+    """Managed storage, local folders and upload limits."""
 
     managed: S3StorageConfig = Field(default_factory=S3StorageConfig)
+    local_roots: tuple[LocalRootConfig, ...] = ()
+    allow_private_endpoints: bool = False
+    max_upload_bytes: int = Field(default=50 * 1024**3, ge=1)
+    upload_ttl_hours: int = Field(default=24, ge=1, le=720)
+    deleted_retention_days: int = Field(default=30, ge=0, le=3650)
+
+    @model_validator(mode="after")
+    def check_unique_roots(self) -> Self:
+        """Keep local root ids unique because sources refer to them."""
+        ids = [root.id for root in self.local_roots]
+        if len(ids) != len(set(ids)):
+            raise ValueError("local root ids must be unique")
+        return self
 
 
 class AiMode(StrEnum):
