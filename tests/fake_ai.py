@@ -94,6 +94,7 @@ class FakeAssistant:
     arguments: dict[str, Any] | None = None
     tool_name: str = "search_assets"
     always_search: bool = False
+    calls: int = 1
     extra: str = ""
 
     def message(self, body: dict[str, Any]) -> dict[str, Any]:
@@ -104,15 +105,18 @@ class FakeAssistant:
             question = next(
                 item["content"] for item in reversed(messages) if item["role"] == "user"
             )
-            call = {
-                "id": f"call_{len(messages)}",
-                "type": "function",
-                "function": {
-                    "name": self.tool_name,
-                    "arguments": json.dumps(self.arguments or {"query": question}),
-                },
-            }
-            return {"content": None, "tool_calls": [call]}
+            calls = [
+                {
+                    "id": f"call_{len(messages)}_{number}",
+                    "type": "function",
+                    "function": {
+                        "name": self.tool_name,
+                        "arguments": json.dumps(self.arguments or {"query": question}),
+                    },
+                }
+                for number in range(self.calls)
+            ]
+            return {"content": None, "tool_calls": calls}
         if last["role"] == "tool":
             results = json.loads(last["content"]).get("results", [])
             cited = " ".join(f"[asset:{item['id']}]" for item in results[:2])

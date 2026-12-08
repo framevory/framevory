@@ -115,7 +115,7 @@ async def test_bad_tool_calls_are_refused_and_rounds_are_limited(
     make_user: MakeUser,
     fake_provider: FakeProvider,
 ) -> None:
-    """Unknown tools and invalid arguments run nothing; the model gets a few rounds at most."""
+    """Unknown tools, invalid arguments and extra calls run nothing; rounds are limited."""
     root, viewer, alpha = await alpha_members(search_clients, make_user)
     await add_library(search_app, root, alpha)
     fake_provider.assistant.arguments = {"query": "car", "filters": {"media": "audio"}}
@@ -132,6 +132,13 @@ async def test_bad_tool_calls_are_refused_and_rounds_are_limited(
     assert json.loads(tool["content"]) == {"error": "unknown_tool"}
 
     fake_provider.assistant.tool_name = "search_assets"
+    fake_provider.assistant.calls = 5
+    await _ask(viewer, alpha, "car")
+    tools = [m for m in fake_provider.requests("assistant")[-1]["messages"] if m["role"] == "tool"]
+    errors = [json.loads(message["content"]).get("error") for message in tools[-5:]]
+    assert errors == [None, None, None, "too_many_calls", "too_many_calls"]
+
+    fake_provider.assistant.calls = 1
     fake_provider.assistant.always_search = True
     before = len(fake_provider.requests("assistant"))
     limited = await _ask(viewer, alpha, "car")
