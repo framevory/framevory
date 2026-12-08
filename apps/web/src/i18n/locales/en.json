@@ -240,7 +240,8 @@
       "failed": "Failed",
       "missing": "Missing",
       "deleted": "Deleted"
-    }
+    },
+    "uploads": "Uploads"
   },
   "sources": {
     "title": "Sources of {{organization}}",

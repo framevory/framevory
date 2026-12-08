@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
@@ -23,13 +23,19 @@ function asset(id: string, name: string, status: string) {
 }
 
 /** Render the library of the test organization with a role. */
-function renderLibrary(role: string, assets: ReturnType<typeof asset>[]) {
-  mockApi({
+function renderLibrary(
+  role: string,
+  assets: ReturnType<typeof asset>[],
+  handlers: Parameters<typeof mockApi>[0] = {},
+) {
+  const calls = mockApi({
     "GET /api/v1/me": () => Response.json(USER),
     "GET /api/v1/orgs": () => Response.json([{ ...ORGANIZATION, role }]),
     [`GET ${ASSETS}`]: () => Response.json({ items: assets, next_cursor: null }),
+    ...handlers,
   });
   render(<App history={createMemoryHistory({ initialEntries: ["/app/studio"] })} />);
+  return calls;
 }
 
 describe("library", () => {
@@ -53,5 +59,35 @@ describe("library", () => {
     expect(await screen.findByText("Your library is empty")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Upload" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Sources" })).not.toBeInTheDocument();
+  });
+
+  it("uploads a chosen file and shows when it is done", async () => {
+    const uploads = `/api/v1/orgs/${ORGANIZATION.id}/uploads`;
+    const upload = {
+      id: "0190a000-0000-7000-8000-0000000000aa",
+      name: "beach.jpg",
+      size: 5,
+      status: "open",
+      part_size: 8388608,
+      part_count: 1,
+      received_parts: [],
+      asset_id: null,
+      error_code: null,
+      expires_at: "2026-12-09T10:00:00Z",
+    };
+    const calls = renderLibrary("editor", [], {
+      [`POST ${uploads}`]: () => Response.json(upload, { status: 201 }),
+      [`PUT ${uploads}/${upload.id}/parts/1`]: () => new Response(null, { status: 204 }),
+      [`POST ${uploads}/${upload.id}/complete`]: () =>
+        Response.json({ ...upload, status: "verifying" }, { status: 202 }),
+      [`GET ${uploads}/${upload.id}`]: () => Response.json({ ...upload, status: "completed" }),
+    });
+    const file = new File(["hello"], "beach.jpg", { type: "image/jpeg" });
+    fireEvent.change(await screen.findByLabelText("Choose files to upload"), {
+      target: { files: [file] },
+    });
+    expect(await screen.findByText("Uploaded")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Uploads" })).toBeInTheDocument();
+    expect(calls.some((request) => request.method === "PUT")).toBe(true);
   });
 });

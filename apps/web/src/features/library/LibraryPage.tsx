@@ -8,7 +8,7 @@ import { Alert, Button, Card, PageHeader, Spinner } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatBytes, formatDateTime } from "../../lib/format";
-import { useOrganization } from "../../lib/session";
+import { type Organization, useOrganization } from "../../lib/session";
 import { uploadFile, type UploadProgress } from "../../lib/upload";
 
 const ACCEPT = "image/*,video/*,.dng,.cr2,.cr3,.nef,.arw,.orf,.rw2,.raf,.pef,.srw,.heic,.heif";
@@ -29,23 +29,66 @@ export function LibraryPage() {
   const { organization, isPending } = useOrganization(orgSlug);
   if (isPending) return <Spinner label={t("common.loading")} />;
   if (!organization) return <Alert>{t("errors.not_found")}</Alert>;
+  return <Library organization={organization} />;
+}
+
+/** Header with the upload button, the upload queue and the assets. */
+function Library({ organization }: { organization: Organization }) {
+  const { t } = useTranslation();
+  const uploads = useUploadQueue(organization.id);
+  const input = useRef<HTMLInputElement>(null);
   const canUpload = organization.role !== "viewer";
   return (
     <>
       <PageHeader
         title={organization.name}
-        actions={canUpload && <UploadButton orgId={organization.id} />}
+        actions={
+          canUpload && (
+            <>
+              <input
+                ref={input}
+                type="file"
+                multiple
+                accept={ACCEPT}
+                className="sr-only"
+                aria-label={t("library.chooseFiles")}
+                onChange={(event) => {
+                  const files = Array.from(event.target.files ?? []);
+                  event.target.value = "";
+                  if (files.length > 0) void uploads.start(files);
+                }}
+              />
+              <Button busy={uploads.busy} onClick={() => input.current?.click()}>
+                <Upload aria-hidden className="size-4" />
+                {t("library.upload")}
+              </Button>
+            </>
+          )
+        }
       />
-      <AssetList orgId={organization.id} role={organization.role} />
+      <div className="space-y-6">
+        {uploads.queue.length > 0 && (
+          <Card title={t("library.uploads")}>
+            <ul aria-live="polite" className="space-y-1 text-sm">
+              {uploads.queue.map((item) => (
+                <li key={item.id} className="flex justify-between gap-4">
+                  <span className="min-w-0 truncate">{item.name}</span>
+                  <span className="shrink-0 text-neutral-500">{queueStatus(item, t)}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+        <AssetList orgId={organization.id} role={organization.role} />
+      </div>
     </>
   );
 }
 
-/** File picker that uploads the chosen files one after the other. */
-function UploadButton({ orgId }: { orgId: string }) {
+/** Upload chosen files one after the other and keep their progress. */
+function useUploadQueue(orgId: string) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const input = useRef<HTMLInputElement>(null);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -75,37 +118,7 @@ function UploadButton({ orgId }: { orgId: string }) {
     setBusy(false);
   };
 
-  return (
-    <div className="flex flex-col items-end gap-2">
-      <input
-        ref={input}
-        type="file"
-        multiple
-        accept={ACCEPT}
-        className="sr-only"
-        aria-label={t("library.chooseFiles")}
-        onChange={(event) => {
-          const files = Array.from(event.target.files ?? []);
-          event.target.value = "";
-          if (files.length > 0) void start(files);
-        }}
-      />
-      <Button busy={busy} onClick={() => input.current?.click()}>
-        <Upload aria-hidden className="size-4" />
-        {t("library.upload")}
-      </Button>
-      {queue.length > 0 && (
-        <ul aria-live="polite" className="w-80 space-y-1 text-sm">
-          {queue.map((item) => (
-            <li key={item.id} className="flex justify-between gap-2">
-              <span className="truncate">{item.name}</span>
-              <span className="shrink-0 text-neutral-500">{queueStatus(item, t)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
+  return { queue, busy, start };
 }
 
 /** Describe the state of one queued file. */
