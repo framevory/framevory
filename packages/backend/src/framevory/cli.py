@@ -7,10 +7,12 @@ from typing import Any
 
 import httpx
 from redis.asyncio import Redis
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from framevory.ai.registry import AiTask
 from framevory.ai.wiring import build_ai_services
+from framevory.assets.models import AssetStatus
 from framevory.audit.service import AuditLog
 from framevory.auth.passwords import Passwords
 from framevory.auth.service import AuthService
@@ -23,8 +25,12 @@ from framevory.config.loader import ConfigError, config_path_from_env, load_conf
 from framevory.config.schema import FramevoryConfig
 from framevory.config.secrets import SecretNotFoundError, SecretResolver
 from framevory.config.urls import redis_url
+from framevory.db.context import set_request_context, set_worker_context
 from framevory.db.engine import create_engine, database_url, session_factory
 from framevory.db.migrate import create_revision, upgrade_database
+from framevory.jobs.service import JobQueue
+from framevory.media.queueing import enqueue_unindexed
+from framevory.orgs.models import Organization
 from framevory.orgs.service import OrganizationService
 from framevory.system.setup import SetupService
 
@@ -139,6 +145,34 @@ async def _ai_check(
     return 1 if failures else 0
 
 
+async def _media_reindex(
+    args: argparse.Namespace, config: FramevoryConfig, secrets: SecretResolver
+) -> int:
+    """Queue indexing for assets that wait for it, failed ones too, or every image asset."""
+    statuses = [AssetStatus.PENDING]
+    if args.failed or args.all:
+        statuses.append(AssetStatus.FAILED)
+    if args.all:
+        statuses.append(AssetStatus.READY)
+    async with _transaction(config, secrets) as (db, _):
+        await set_request_context(db, instance_admin=True)
+        statement = select(Organization.id, Organization.slug).order_by(Organization.slug)
+        if args.org:
+            statement = statement.where(Organization.slug == args.org)
+        organizations = (await db.execute(statement)).all()
+    if args.org and not organizations:
+        print("error: no organization has this slug", file=sys.stderr)
+        return 1
+    for tenant_id, slug in organizations:
+        async with _transaction(config, secrets) as (db, _):
+            await set_worker_context(db, tenant_id)
+            queued = await enqueue_unindexed(
+                db, JobQueue(), tenant_id, statuses=statuses, force=args.all
+            )
+        print(f"{slug}	{queued} queued")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser for all administration commands."""
     parser = argparse.ArgumentParser(prog="framevory-admin")
@@ -165,6 +199,16 @@ def build_parser() -> argparse.ArgumentParser:
     check = ai_commands.add_parser("check", help="Test the configured AI endpoints")
     check.add_argument("--task", choices=[task.value for task in AiTask])
     check.set_defaults(handler=_ai_check)
+
+    media = commands.add_parser("media", help="Media indexing")
+    media_commands = media.add_subparsers(dest="media_command", required=True)
+    reindex = media_commands.add_parser("reindex", help="Queue indexing of image assets")
+    reindex.add_argument("--org", help="Only this organization slug")
+    reindex.add_argument("--failed", action="store_true", help="Also retry failed assets")
+    reindex.add_argument(
+        "--all", action="store_true", help="Index and describe every image again (uses AI quota)"
+    )
+    reindex.set_defaults(handler=_media_reindex)
     return parser
 
 

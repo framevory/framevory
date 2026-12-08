@@ -18,6 +18,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from framevory.ai.models import UsageEvent
+from framevory.cli import build_parser
 from framevory.config.schema import AiConfig, FramevoryConfig, LocalRootConfig
 from framevory.config.secrets import SecretResolver
 from framevory.db.context import set_worker_context
@@ -423,3 +424,29 @@ async def test_derivatives_are_removed_with_their_assets(
     for key in keys:
         with pytest.raises(ObjectNotFoundError):
             await services.managed.bucket.head(key)
+
+
+async def test_reindex_command_queues_assets_without_jobs(
+    media_app: FastAPI,
+    clients: ClientFactory,
+    make_user: MakeUser,
+    provider: Provider,
+    owner_engine: AsyncEngine,
+    secrets: SecretResolver,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Assets left pending, as after an upgrade, are queued once and not described twice."""
+    _, editor, _, alpha = await _alpha(clients, make_user)
+    await _upload(editor, alpha, "photo.jpg", jpeg(), "command-key-001")
+    await run_jobs(media_app)
+    async with owner_engine.begin() as connection:
+        await connection.execute(text("DELETE FROM jobs WHERE kind LIKE 'asset.%'"))
+        await connection.execute(text("UPDATE assets SET status = 'pending'"))
+    args = build_parser().parse_args(["media", "reindex", "--org", "alpha"])
+    assert await args.handler(args, _services(media_app).config, secrets) == 0
+    assert capsys.readouterr().out.split() == ["alpha", "1", "queued"]
+    await run_jobs(media_app)
+    assert (await _assets(editor, alpha))["photo.jpg"]["status"] == "ready"
+    assert provider.chat.call_count == 1
+    missing = build_parser().parse_args(["media", "reindex", "--org", "nobody"])
+    assert await missing.handler(missing, _services(media_app).config, secrets) == 1
