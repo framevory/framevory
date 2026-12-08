@@ -1,0 +1,11 @@
+.git
+.claude
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+apps/web/dist
+deploy/compose/secrets
+deploy/compose/.env
