@@ -1,0 +1,63 @@
+[project]
+name = "framevory-workspace"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["framevory", "framevory-api", "framevory-worker"]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28",
+    "mypy>=1.15",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "ruff>=0.11",
+    "types-pyyaml>=6.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/backend", "apps/api", "apps/worker"]
+
+[tool.uv.sources]
+framevory = { workspace = true }
+framevory-api = { workspace = true }
+framevory-worker = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["packages/backend/src", "apps/api/src", "apps/worker/src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "ASYNC", "B", "C4", "D", "E", "ERA", "F", "I", "N", "PT", "PTH", "RET", "RUF", "S", "SIM", "UP", "W",
+]
+ignore = ["D100", "D104", "D105", "D107", "D203", "D213"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+"packages/backend/src/framevory/config/schema.py" = ["S105"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+mypy_path = ["packages/backend/src", "apps/api/src", "apps/worker/src"]
+
+[[tool.mypy.overrides]]
+module = ["celery.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["framevory_worker.*"]
+disallow_untyped_decorators = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+addopts = "--strict-markers"
+markers = ["integration: needs running PostgreSQL, Redis and S3 services"]

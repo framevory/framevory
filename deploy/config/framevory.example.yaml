@@ -1,0 +1,25 @@
+schema_version: 1
+instance:
+  name: Framevory
+  public_url: https://media.example.com
+  telemetry: false
+  registration: invitation
+storage:
+  managed:
+    type: s3
+    endpoint: http://rustfs:9000
+    bucket: framevory-media
+    access_key_ref: storage_access_key
+    secret_key_ref: storage_secret_key
+ai:
+  mode: external
+  tasks:
+    vision: {provider: openai, model: select-a-vision-model, secret_ref: ai_default}
+    embedding: {provider: openai, model: select-an-embedding-model, profile: text-v1, secret_ref: ai_default}
+    assistant: {provider: openai, model: select-an-assistant-model, secret_ref: ai_default}
+    transcription: {provider: openai, model: select-a-transcription-model, secret_ref: ai_default}
+  allow_org_overrides: false
+backup:
+  enabled: true
+  schedule: "0 3 * * *"
+  destination_ref: backup_target
