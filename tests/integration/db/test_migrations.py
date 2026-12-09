@@ -59,7 +59,41 @@ async def test_search_revision_rolls_back_and_applies_again(
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0005"
+    assert version == "0006"
+
+
+async def test_dashboard_revision_rolls_back_and_applies_again(
+    config: FramevoryConfig, secrets: SecretResolver, owner_engine: AsyncEngine
+) -> None:
+    """Revision 0006 removes its tables, columns and functions, then applies again cleanly."""
+    async with owner_engine.begin() as connection:
+        await connection.run_sync(lambda sync: command.downgrade(alembic_config(sync), "0005"))
+        tables = set(
+            await connection.scalars(
+                text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+            )
+        )
+        functions = set(
+            await connection.scalars(
+                text(
+                    "SELECT proname FROM pg_proc WHERE proname IN"
+                    " ('app_share_token_hash', 'job_overview', 'recent_failed_jobs')"
+                )
+            )
+        )
+        captions = await connection.scalar(
+            text(
+                "SELECT count(*) FROM information_schema.columns"
+                " WHERE table_name = 'assets' AND column_name IN ('caption', 'revision')"
+            )
+        )
+    assert not tables & {"collections", "events", "people", "shares", "favorites", "org_policies"}
+    assert (functions, captions) == (set(), 0)
+    await upgrade_database(config.database, secrets)
+    async with owner_engine.connect() as connection:
+        assert await connection.run_sync(_schema_differences) == []
+        version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
+    assert version == "0006"
 
 
 async def test_application_role_cannot_bypass_security(app_engine: AsyncEngine) -> None:
