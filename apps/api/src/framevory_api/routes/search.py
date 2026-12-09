@@ -7,15 +7,16 @@ from fastapi import APIRouter
 from framevory.ai.registry import AiTask
 from framevory.common.errors import InvalidInputError, PermissionDeniedError
 from framevory.media.service import MediaService
-from framevory.search.service import SearchHit, SearchRequest
+from framevory.search.service import SearchHit, SearchRequest, SegmentMatch
 from framevory_api.deps import Db, Member, ServicesDep
-from framevory_api.routes.assets import asset_out
+from framevory_api.routes.assets import asset_out, keyframe_url
 from framevory_api.search_schemas import (
     SearchFeaturesOut,
     SearchFiltersBody,
     SearchHitOut,
     SearchOut,
     SearchRequestBody,
+    SegmentMatchOut,
 )
 
 router = APIRouter(prefix="/orgs/{org_id}/search", tags=["search"])
@@ -41,6 +42,20 @@ def cursor_offset(body: SearchRequestBody) -> int:
     return int(offset)
 
 
+def _segment_out(tenant_id: UUID, segment: SegmentMatch) -> SegmentMatchOut:
+    """Describe a matching video moment."""
+    return SegmentMatchOut(
+        id=segment.id,
+        kind=segment.kind,
+        start_ms=segment.start_ms,
+        end_ms=segment.end_ms,
+        text=segment.text,
+        keyframe_url=keyframe_url(tenant_id, segment.asset_id, segment.id)
+        if segment.has_keyframe
+        else None,
+    )
+
+
 def hit_out(hit: SearchHit, versions: dict[tuple[UUID, str], str]) -> SearchHitOut:
     """Describe one result with the addresses of its derivatives."""
     return SearchHitOut(
@@ -48,6 +63,7 @@ def hit_out(hit: SearchHit, versions: dict[tuple[UUID, str], str]) -> SearchHitO
         score=hit.score,
         matched_fields=list(hit.matched_fields),
         summary=hit.summary,
+        segments=[_segment_out(hit.asset.tenant_id, segment) for segment in hit.segments],
         asset=asset_out(hit.asset, versions),
     )
 

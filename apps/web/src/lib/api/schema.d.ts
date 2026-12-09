@@ -792,6 +792,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/assets/{asset_id}/proxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset Proxy
+         * @description Stream the preview video of a video, in byte ranges for the player.
+         */
+        get: operations["asset_proxy_api_v1_orgs__org_id__assets__asset_id__proxy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/assets/{asset_id}/reindex": {
         parameters: {
             query?: never;
@@ -806,6 +826,46 @@ export interface paths {
          * @description Decode and describe an asset again.
          */
         post: operations["reindex_asset_api_v1_orgs__org_id__assets__asset_id__reindex_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/assets/{asset_id}/segments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Segments
+         * @description List the scenes and speech of a video in time order.
+         */
+        get: operations["list_segments_api_v1_orgs__org_id__assets__asset_id__segments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/assets/{asset_id}/segments/{segment_id}/keyframe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Segment Keyframe
+         * @description Return the keyframe of a scene; a new version of the video gets new scene ids.
+         */
+        get: operations["segment_keyframe_api_v1_orgs__org_id__assets__asset_id__segments__segment_id__keyframe_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1432,6 +1492,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Job
+         * @description Stop a waiting or running job; admins only.
+         */
+        post: operations["cancel_job_api_v1_orgs__org_id__jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/jobs/{job_id}/retry": {
         parameters: {
             query?: never;
@@ -1948,6 +2028,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/shares/current/assets/{asset_id}/proxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shared Proxy
+         * @description Stream the preview video of a shared video.
+         */
+        get: operations["shared_proxy_api_v1_public_shares_current_assets__asset_id__proxy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/shares/current/assets/{asset_id}/thumbnail": {
         parameters: {
             query?: never;
@@ -2169,6 +2269,8 @@ export interface components {
             description: components["schemas"]["DescriptionOut"] | null;
             /** Download Allowed */
             download_allowed: boolean;
+            /** Duration Ms */
+            duration_ms: number | null;
             /** Error Code */
             error_code: string | null;
             /** Events */
@@ -2200,6 +2302,8 @@ export interface components {
             people: components["schemas"]["NamedRef"][];
             /** Preview Url */
             preview_url: string | null;
+            /** Proxy Url */
+            proxy_url: string | null;
             /** Revision */
             revision: number;
             /** Sha256 */
@@ -2219,6 +2323,7 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            video: components["schemas"]["VideoOut"] | null;
             /** Width */
             width: number | null;
         };
@@ -2234,6 +2339,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Duration Ms */
+            duration_ms: number | null;
             /** Error Code */
             error_code: string | null;
             /** Height */
@@ -2251,6 +2358,8 @@ export interface components {
             name: string;
             /** Preview Url */
             preview_url: string | null;
+            /** Proxy Url */
+            proxy_url: string | null;
             /** Sha256 */
             sha256: string | null;
             /** Size */
@@ -3074,7 +3183,7 @@ export interface components {
          * @description Evidence for why an asset is a result.
          * @enum {string}
          */
-        MatchedField: "name" | "folder" | "description" | "semantic";
+        MatchedField: "name" | "folder" | "description" | "semantic" | "scene" | "speech";
         /**
          * MediaKind
          * @description Broad kind of an asset.
@@ -3320,6 +3429,8 @@ export interface components {
             captured_at: string | null;
             /** Download Url */
             download_url: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
             /** Height */
             height: number | null;
             /**
@@ -3333,6 +3444,8 @@ export interface components {
             name: string;
             /** Preview Url */
             preview_url: string | null;
+            /** Proxy Url */
+            proxy_url: string | null;
             /** Thumbnail Url */
             thumbnail_url: string | null;
             /** Width */
@@ -3457,7 +3570,7 @@ export interface components {
         };
         /**
          * SearchHitOut
-         * @description One result with the evidence for why it matched; segments are for video moments.
+         * @description One result with the evidence for why it matched and its best video moments.
          */
         SearchHitOut: {
             asset: components["schemas"]["AssetOut"];
@@ -3470,10 +3583,8 @@ export interface components {
             matched_fields: components["schemas"]["MatchedField"][];
             /** Score */
             score: number;
-            /** Segment Id */
-            segment_id?: string | null;
-            /** Start Ms */
-            start_ms?: number | null;
+            /** Segments */
+            segments: components["schemas"]["SegmentMatchOut"][];
             /** Summary */
             summary: string | null;
         };
@@ -3522,6 +3633,54 @@ export interface components {
              * @default
              */
             query: string;
+        };
+        /**
+         * SegmentKind
+         * @description What marks a time span of a video.
+         * @enum {string}
+         */
+        SegmentKind: "scene" | "speech";
+        /**
+         * SegmentMatchOut
+         * @description A moment of a video that matched; the text is a plain-text excerpt.
+         */
+        SegmentMatchOut: {
+            /** End Ms */
+            end_ms: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Keyframe Url */
+            keyframe_url: string | null;
+            kind: components["schemas"]["SegmentKind"];
+            /** Start Ms */
+            start_ms: number;
+            /** Text */
+            text: string;
+        };
+        /**
+         * SegmentOut
+         * @description A scene or a stretch of speech of a video; text from AI models is plain text.
+         */
+        SegmentOut: {
+            /** Description */
+            description: string | null;
+            /** End Ms */
+            end_ms: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Keyframe Url */
+            keyframe_url: string | null;
+            kind: components["schemas"]["SegmentKind"];
+            /** Start Ms */
+            start_ms: number;
+            /** Text */
+            text: string;
         };
         /**
          * SessionInfo
@@ -3813,6 +3972,12 @@ export interface components {
             timeout_seconds: number;
         };
         /**
+         * TranscriptStatus
+         * @description Whether the speech of a video has a transcript.
+         * @enum {string}
+         */
+        TranscriptStatus: "none" | "silent" | "unavailable" | "pending" | "done" | "failed";
+        /**
          * UploadCreate
          * @description A file the client is about to send.
          */
@@ -3948,6 +4113,29 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * VideoOut
+         * @description Stream metadata of a video and the state of its transcript.
+         */
+        VideoOut: {
+            /** Audio Codec */
+            audio_codec: string | null;
+            /** Container */
+            container: string;
+            /** Frame Rate */
+            frame_rate: number | null;
+            /** Proxy Error */
+            proxy_error: string | null;
+            /** Transcript Language */
+            transcript_language: string | null;
+            /** Transcript Model */
+            transcript_model: string | null;
+            /** Transcript Provider */
+            transcript_provider: string | null;
+            transcript_status: components["schemas"]["TranscriptStatus"];
+            /** Video Codec */
+            video_codec: string;
         };
     };
     responses: never;
@@ -5276,6 +5464,54 @@ export interface operations {
             };
         };
     };
+    asset_proxy_api_v1_orgs__org_id__assets__asset_id__proxy_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Range?: string | null;
+            };
+            path: {
+                asset_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": unknown;
+                };
+            };
+            /** @description Partial Content */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Range Not Satisfiable */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reindex_asset_api_v1_orgs__org_id__assets__asset_id__reindex_post: {
         parameters: {
             query?: never;
@@ -5296,6 +5532,82 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AssetDetailOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_segments_api_v1_orgs__org_id__assets__asset_id__segments_get: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["SegmentKind"] | null;
+            };
+            header?: never;
+            path: {
+                asset_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SegmentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    segment_keyframe_api_v1_orgs__org_id__assets__asset_id__segments__segment_id__keyframe_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-none-match"?: string | null;
+            };
+            path: {
+                asset_id: string;
+                segment_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Not modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -6718,6 +7030,38 @@ export interface operations {
             };
         };
     };
+    cancel_job_api_v1_orgs__org_id__jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     retry_job_api_v1_orgs__org_id__jobs__job_id__retry_post: {
         parameters: {
             query?: never;
@@ -7785,6 +8129,53 @@ export interface operations {
             };
             /** @description Not modified */
             304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shared_proxy_api_v1_public_shares_current_assets__asset_id__proxy_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Range?: string | null;
+            };
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": unknown;
+                };
+            };
+            /** @description Partial Content */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Range Not Satisfiable */
+            416: {
                 headers: {
                     [name: string]: unknown;
                 };

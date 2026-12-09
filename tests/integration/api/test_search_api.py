@@ -41,11 +41,7 @@ async def test_gold_queries_rank_the_expected_assets(
     beach = (await search(viewer, alpha, "beach"))["hits"][0]
     assert beach["matched_fields"] == ["name", "description", "semantic"]
     assert beach["summary"].startswith("Waves rolling onto a sandy beach")
-    assert (beach["asset_id"], beach["segment_id"], beach["start_ms"]) == (
-        beach["asset"]["id"],
-        None,
-        None,
-    )
+    assert (beach["asset_id"], beach["segments"]) == (beach["asset"]["id"], [])
     vehicle = (await search(viewer, alpha, "red vehicle"))["hits"][0]
     assert vehicle["matched_fields"] == ["semantic"]
     parsed = await search(viewer, alpha, "show me vertical photos from 2024")
