@@ -4,7 +4,7 @@ from fastapi import APIRouter, status
 
 from framevory.orgs.models import Group
 from framevory_api.deps import Db, Member, ServicesDep
-from framevory_api.schemas import GroupOut, GroupWrite, UserSummary
+from framevory_api.schemas import GroupOut, GroupPrincipals, GroupWrite, UserSummary
 
 router = APIRouter(prefix="/orgs/{org_id}/groups", tags=["groups"])
 
@@ -71,3 +71,20 @@ async def remove_group_member(
 ) -> None:
     """Take a member out of a group."""
     await services.groups.remove_member(db, access, group_id, user_id)
+
+
+@router.get("/{group_id}/principals")
+async def get_group_principals(
+    group_id: UUID, access: Member, services: ServicesDep, db: Db
+) -> GroupPrincipals:
+    """List the upstream groups and domains mapped to a group."""
+    return GroupPrincipals(principals=await services.groups.principals(db, access, group_id))
+
+
+@router.put("/{group_id}/principals")
+async def set_group_principals(
+    group_id: UUID, body: GroupPrincipals, access: Member, services: ServicesDep, db: Db
+) -> GroupPrincipals:
+    """Give the group's members the file access of upstream groups and domains."""
+    principals = await services.groups.set_principals(db, access, group_id, body.principals)
+    return GroupPrincipals(principals=principals)

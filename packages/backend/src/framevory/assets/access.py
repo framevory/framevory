@@ -8,7 +8,8 @@ from framevory.assets.models import Asset
 from framevory.collections.models import Collection, CollectionAsset, CollectionGrant
 from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import GroupMembership, Role
-from framevory.sources.access import visible_source_ids
+from framevory.sources.access import member_principals, upstream_source_ids, visible_source_ids
+from framevory.sources.models import AssetPrincipal
 
 
 def granted_collection_ids(access: OrgAccess) -> Select[UUID]:
@@ -41,6 +42,7 @@ def asset_visible(
     """Return whether the member may see an asset: its source allows it and nothing denies it.
 
     A restricted collection hides its assets from members outside its groups; deny overrides.
+    Files of cloud sources with upstream permissions need a principal that stands for the member.
     """
     visible = asset.source_id.in_(visible_source_ids(access))
     if access.role == Role.ADMIN:
@@ -56,4 +58,9 @@ def asset_visible(
         restricted.restricted,
         restricted.id.not_in(granted_collection_ids(access)),
     )
-    return visible & ~hidden
+    upstream = exists().where(
+        AssetPrincipal.tenant_id == asset.tenant_id,
+        AssetPrincipal.asset_id == asset.id,
+        AssetPrincipal.principal.in_(member_principals(access)),
+    )
+    return visible & ~hidden & (asset.source_id.not_in(upstream_source_ids(access)) | upstream)

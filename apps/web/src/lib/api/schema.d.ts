@@ -1408,6 +1408,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/groups/{group_id}/principals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Group Principals
+         * @description List the upstream groups and domains mapped to a group.
+         */
+        get: operations["get_group_principals_api_v1_orgs__org_id__groups__group_id__principals_get"];
+        /**
+         * Set Group Principals
+         * @description Give the group's members the file access of upstream groups and domains.
+         */
+        put: operations["set_group_principals_api_v1_orgs__org_id__groups__group_id__principals_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/home": {
         parameters: {
             query?: never;
@@ -2828,6 +2852,14 @@ export interface components {
             name: string;
         };
         /**
+         * GroupPrincipals
+         * @description Upstream groups and domains whose file access a group's members get.
+         */
+        GroupPrincipals: {
+            /** Principals */
+            principals: string[];
+        };
+        /**
          * GroupWrite
          * @description A group name.
          */
@@ -3900,7 +3932,7 @@ export interface components {
          * @description Where a source's files live.
          * @enum {string}
          */
-        SourceKind: "managed" | "local" | "s3";
+        SourceKind: "managed" | "local" | "s3" | "google_drive" | "microsoft";
         /**
          * SourceOut
          * @description A source without its credentials.
@@ -6857,6 +6889,74 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_group_principals_api_v1_orgs__org_id__groups__group_id__principals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupPrincipals"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_group_principals_api_v1_orgs__org_id__groups__group_id__principals_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupPrincipals"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupPrincipals"];
+                };
             };
             /** @description Validation Error */
             422: {
