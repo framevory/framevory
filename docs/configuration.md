@@ -109,6 +109,8 @@ storage:
 | `max_upload_bytes` | 50 GiB | Largest file that a person can upload. |
 | `upload_ttl_hours` | `24` | An unfinished upload expires after this time and its parts are deleted. |
 | `deleted_retention_days` | `30` | Files of deleted uploads stay in storage for this time. Then Framevory removes them. |
+| `sync_interval_minutes` | `60` | Framevory reads server folders, buckets and cloud folders again after this time. `0` turns scheduled sync off; **Sync** still works. |
+| `full_rescan_days` | `7` | A cloud folder is read completely after this time. Between full reads, Framevory reads only the changes. |
 
 ### Server folders
 
@@ -122,6 +124,56 @@ FRAMEVORY_LOCAL_MEDIA=/srv/photos docker compose \
 
 The folder is then at `/media/local`. Add a `local_roots` entry with that path. Framevory
 does not follow symbolic links and refuses paths outside the folder.
+
+## `connectors`
+
+Organization admins can add Google Drive and Microsoft 365 (OneDrive and SharePoint)
+folders as sources. Each provider is available only when you register an OAuth app with
+the provider and configure it here. Framevory asks only for read access and never writes
+to or deletes from cloud folders.
+
+```yaml
+connectors:
+  google_drive:
+    client_id: 1234567890-abc.apps.googleusercontent.com
+    client_secret_ref: google_client_secret
+  microsoft:
+    client_id: 00000000-0000-0000-0000-000000000000
+    client_secret_ref: microsoft_client_secret
+    tenant: organizations
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `google_drive.client_id` | required | Client ID of the Google OAuth client. |
+| `google_drive.client_secret_ref` | required | Secret that holds the client secret. |
+| `google_drive.authorize_url`, `token_url`, `revoke_url`, `api_url` | Google addresses | Change them only for a test provider. |
+| `microsoft.client_id` | required | Application (client) ID of the Microsoft Entra app. |
+| `microsoft.client_secret_ref` | required | Secret that holds the client secret. |
+| `microsoft.tenant` | `organizations` | `organizations` accepts work and school accounts of all tenants. Use your tenant ID to accept only your own accounts. |
+| `microsoft.authority_url`, `graph_url` | Microsoft addresses | Change them for a national cloud or a test provider. |
+| `allow_insecure_http` | `false` | Allow `http` provider addresses and private download addresses. Use it only for development. |
+
+In both apps, register this redirect URI, with your `instance.public_url`:
+
+```text
+https://photos.example.com/api/v1/connectors/oauth/callback
+```
+
+**Google.** In the Google Cloud console, enable the Google Drive API and create an OAuth
+client of type **Web application**. Framevory asks for the
+`https://www.googleapis.com/auth/drive.readonly` scope. Google classifies this scope as
+restricted: an app for accounts outside your own Google Workspace organization needs
+verification by Google.
+
+**Microsoft.** In Microsoft Entra, register an app with a **Web** redirect URI and create a
+client secret. Add these delegated Microsoft Graph permissions: `offline_access`,
+`User.Read`, `User.ReadBasic.All`, `Files.Read.All` and `Sites.Read.All`. Your tenant
+policy can require admin consent.
+
+Framevory encrypts the refresh token of each cloud source with the instance secret key. The
+provider gives this token to the admin who connects the folder, so the source reads only what
+that account can read.
 
 ## `media`
 

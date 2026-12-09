@@ -62,6 +62,7 @@ response does not show whether a resource exists in another organization.
 | 409 | `managed_source` | You cannot change or delete the uploads source. |
 | 409 | `not_syncable` | The uploads source does not need a sync. |
 | 409 | `source_paused` | Resume the source first. |
+| 409 | `not_cloud_source` | Only Google Drive and Microsoft 365 sources can be reconnected. |
 | 409 | `read_only_source` | Framevory does not delete files in server folders or external buckets. |
 | 409 | `idempotency_conflict` | The idempotency key belongs to an upload with other values. |
 | 409 | `upload_closed` | The upload does not accept parts any more. |
@@ -85,7 +86,11 @@ response does not show whether a resource exists in another organization.
 | 422 | `invalid_token` | The password reset link is not valid or has expired. |
 | 422 | `account_required` | Give a display name and a password to create an account. |
 | 422 | `path_escape` | The path is outside the server folder. |
-| 422 | `folder_not_found` | The folder does not exist. |
+| 422 | `folder_not_found` | The folder does not exist, the link is not a folder link, or the connected account cannot read the folder. |
+| 422 | `connector_not_configured` | The instance has no OAuth app for this provider. See `connectors`. |
+| 422 | `connect_failed` | The provider did not grant access, or the authorization expired or belongs to another user. Start again. |
+| 422 | `credentials_revoked` | The provider no longer accepts the access of the source. Select **Reconnect**. |
+| 422 | `provider_refused` | The cloud provider refused a request. |
 | 422 | `endpoint_not_allowed` | Framevory does not connect to this address. See `storage.allow_private_endpoints`. |
 | 422 | `missing_credentials` | Give an access key and a secret key. |
 | 409 | `asset_missing` | The file is missing from its source. |
