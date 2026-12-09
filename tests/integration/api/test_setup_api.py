@@ -1,9 +1,14 @@
+from datetime import timedelta
 from typing import cast
 
 import pytest
 from fastapi import FastAPI
+from sqlalchemy import update
 
+from framevory.common.clock import utcnow
 from framevory.common.errors import ConflictError
+from framevory.system.models import SetupToken
+from framevory.system.setup import SETUP_TOKEN_TTL
 from framevory_api.services import Services
 from integration.support import ClientFactory, MakeUser
 
@@ -60,3 +65,19 @@ async def test_setup_token_cannot_be_issued_after_setup(
         with pytest.raises(ConflictError) as caught:
             await services.setup.create_token(db)
     assert caught.value.code == "setup_complete"
+
+
+async def test_expired_setup_token_is_refused(api_app: FastAPI, new_client: ClientFactory) -> None:
+    """A setup link stops working after 24 hours and setup stays open."""
+    assert timedelta(hours=24) == SETUP_TOKEN_TTL
+    token = await _setup_token(api_app)
+    services = cast("Services", api_app.state.services)
+    async with services.session_factory() as db, db.begin():
+        await db.execute(update(SetupToken).values(expires_at=utcnow() - timedelta(seconds=1)))
+    client = new_client()
+
+    response = await client.post("setup/complete", json=_body(token))
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "invalid_token"
+    assert (await client.get("setup/status")).json() == {"setup_required": True}
