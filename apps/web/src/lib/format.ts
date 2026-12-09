@@ -42,3 +42,13 @@ export function formatCaptureRange(start: string, end: string, locale?: string):
     new Date(end),
   );
 }
+
+/** Format a video time in milliseconds as m:ss, or h:mm:ss for long videos. */
+export function formatDuration(milliseconds: number): string {
+  const total = Math.max(0, Math.floor(milliseconds / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, "0");
+  if (hours === 0) return `${String(minutes)}:${seconds}`;
+  return `${String(hours)}:${String(minutes).padStart(2, "0")}:${seconds}`;
+}

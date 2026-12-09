@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, Download, ImageIcon, RefreshCw, Share2, Sparkles, Star } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,28 +7,40 @@ import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, PageHeader, Spinner } from "../../components/ui";
 import { api, type Schemas, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
-import { formatBytes, formatCaptureTime, formatDateTime } from "../../lib/format";
+import { formatBytes, formatCaptureTime, formatDateTime, formatDuration } from "../../lib/format";
 import { usePolicies } from "../../lib/policies";
 import { type Organization, useOrganization } from "../../lib/session";
 import { ShareDialog } from "../sharing/ShareDialog";
 import { type AssetDetail, isVideo, POLL_MS } from "./assets";
 import { CaptionCard } from "./CaptionCard";
 import { OrganizeCard } from "./OrganizeCard";
+import { VideoView } from "./VideoView";
 
 type Description = Schemas["DescriptionOut"];
+
+const ROUTE = "/app/$orgSlug/assets/$assetId";
 
 /** One asset with its preview, metadata and AI description. */
 export function AssetPage() {
   const { t } = useTranslation();
-  const { orgSlug, assetId } = useParams({ from: "/app/$orgSlug/assets/$assetId" });
+  const { orgSlug, assetId } = useParams({ from: ROUTE });
+  const { t: start } = useSearch({ from: ROUTE });
   const { organization, isPending } = useOrganization(orgSlug);
   if (isPending) return <Spinner label={t("common.loading")} />;
   if (!organization) return <Alert>{t("errors.not_found")}</Alert>;
-  return <AssetView organization={organization} assetId={assetId} />;
+  return <AssetView organization={organization} assetId={assetId} start={start} />;
 }
 
 /** Load the asset and show it while it changes. */
-function AssetView({ organization, assetId }: { organization: Organization; assetId: string }) {
+function AssetView({
+  organization,
+  assetId,
+  start,
+}: {
+  organization: Organization;
+  assetId: string;
+  start?: number;
+}) {
   const { t } = useTranslation();
   const asset = useQuery({
     queryKey: ["asset", organization.id, assetId],
@@ -66,6 +78,7 @@ function AssetView({ organization, assetId }: { organization: Organization; asse
       <AssetContent
         organization={organization}
         asset={asset.data}
+        start={start}
         onReload={async () => (await asset.refetch()).data}
       />
     </>
@@ -113,10 +126,12 @@ function FavoriteButton({
 function AssetContent({
   organization,
   asset,
+  start,
   onReload,
 }: {
   organization: Organization;
   asset: AssetDetail;
+  start?: number;
   onReload: () => Promise<AssetDetail | undefined>;
 }) {
   const { t } = useTranslation();
@@ -143,10 +158,7 @@ function AssetContent({
     },
   });
   const canReindex =
-    organization.role !== "viewer" &&
-    !isVideo(asset) &&
-    asset.status !== "missing" &&
-    asset.status !== "deleted";
+    organization.role !== "viewer" && asset.status !== "missing" && asset.status !== "deleted";
 
   return (
     <>
@@ -202,7 +214,11 @@ function AssetContent({
         )}
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            <Preview asset={asset} />
+            {isVideo(asset) ? (
+              <VideoView organization={organization} asset={asset} start={start} />
+            ) : (
+              <Preview asset={asset} />
+            )}
           </div>
           <div className="space-y-6">
             <CaptionCard organization={organization} asset={asset} onReload={onReload} />
@@ -239,12 +255,7 @@ function Preview({ asset }: { asset: AssetDetail }) {
       </div>
     );
   }
-  const message =
-    asset.status === "pending"
-      ? t("asset.previewPending")
-      : isVideo(asset)
-        ? t("asset.noVideoPreview")
-        : t("asset.noPreview");
+  const message = asset.status === "pending" ? t("asset.previewPending") : t("asset.noPreview");
   return (
     <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-lg bg-neutral-100 text-sm text-neutral-500 dark:bg-neutral-900">
       <ImageIcon aria-hidden className="size-10 text-neutral-400" />
@@ -280,6 +291,18 @@ function Details({ asset }: { asset: AssetDetail }) {
             <span className="tabular-nums">
               {t("asset.dimensionsValue", { width: asset.width, height: asset.height })}
             </span>
+          </Row>
+        )}
+        {asset.duration_ms !== null && (
+          <Row term={t("asset.duration")}>
+            <span className="tabular-nums">{formatDuration(asset.duration_ms)}</span>
+          </Row>
+        )}
+        {asset.video && (
+          <Row term={t("video.codecs")}>
+            {[asset.video.container, asset.video.video_codec, asset.video.audio_codec]
+              .filter(Boolean)
+              .join(" · ")}
           </Row>
         )}
         {asset.captured_at && (

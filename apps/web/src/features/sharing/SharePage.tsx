@@ -308,7 +308,16 @@ function Gallery({ share, onClose }: { share: PublicShare; onClose: () => void }
         >
           <div className="space-y-4">
             <div className="flex justify-center rounded-lg bg-neutral-100 p-2 dark:bg-neutral-800">
-              {(shown.preview_url ?? shown.thumbnail_url) ? (
+              {shown.proxy_url ? (
+                <video
+                  src={shown.proxy_url}
+                  poster={shown.preview_url ?? undefined}
+                  controls
+                  preload="metadata"
+                  aria-label={t("asset.previewOf", { name: shown.name })}
+                  className="max-h-[70vh] max-w-full"
+                />
+              ) : (shown.preview_url ?? shown.thumbnail_url) ? (
                 <img
                   src={shown.preview_url ?? shown.thumbnail_url ?? ""}
                   alt={t("asset.previewOf", { name: shown.name })}
