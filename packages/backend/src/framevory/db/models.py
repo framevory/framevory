@@ -22,6 +22,7 @@ from framevory.orgs.models import (
     OrgPolicy,
 )
 from framevory.people.models import AssetPerson, Person
+from framevory.quotas.models import OrganizationQuota, UsageEntry
 from framevory.search.models import AssistantConversation, AssistantMessage, SearchDocument
 from framevory.shares.models import Share
 from framevory.sources.models import (
@@ -64,6 +65,7 @@ __all__ = [
     "OidcIdentity",
     "OrgPolicy",
     "Organization",
+    "OrganizationQuota",
     "PasswordReset",
     "Person",
     "SearchDocument",
@@ -75,6 +77,7 @@ __all__ = [
     "SyncRun",
     "Upload",
     "UploadPart",
+    "UsageEntry",
     "UsageEvent",
     "User",
     "UserSession",

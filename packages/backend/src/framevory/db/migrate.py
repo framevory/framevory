@@ -10,7 +10,7 @@ from framevory.config.secrets import SecretResolver
 from framevory.db.engine import create_engine, database_url
 
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
-APPEND_ONLY_TABLES = ("audit_events", "usage_events")
+APPEND_ONLY_TABLES = ("audit_events", "usage_events", "usage_records")
 
 
 def alembic_config(connection: Connection) -> Config:
