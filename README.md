@@ -63,4 +63,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and code style.
 
 ## License
 
-Framevory is free software under the [GNU Affero General Public License v3.0](LICENSE).
+Framevory is free software under the [GNU Affero General Public License v3.0](LICENSE). The licenses of the packages that it uses are in
+[third-party licenses](docs/third-party-licenses.md).
