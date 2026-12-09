@@ -300,9 +300,7 @@ function Details({ asset }: { asset: AssetDetail }) {
         )}
         {asset.video && (
           <Row term={t("video.codecs")}>
-            {[asset.video.container, asset.video.video_codec, asset.video.audio_codec]
-              .filter(Boolean)
-              .join(" · ")}
+            {[asset.video.video_codec, asset.video.audio_codec].filter(Boolean).join(" · ")}
           </Row>
         )}
         {asset.captured_at && (

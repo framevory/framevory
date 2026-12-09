@@ -188,7 +188,7 @@ describe("asset page", () => {
     fireEvent.loadedMetadata(player);
     expect((player as HTMLVideoElement).currentTime).toBe(5);
     expect(screen.getByText("1:05")).toBeInTheDocument();
-    expect(screen.getByText("mp4 · h264 · aac")).toBeInTheDocument();
+    expect(screen.getByText("h264 · aac")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Index again" })).toBeInTheDocument();
 
     const second = await screen.findByRole("button", { name: "Play scene 2 from 0:30" });

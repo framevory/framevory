@@ -845,7 +845,7 @@
     "playScene": "Play scene {{number}} from {{time}}",
     "proxyFailed": "Framevory cannot make a playable preview of this video.",
     "noProxy": "This video has no playable preview.",
-    "codecs": "Format",
+    "codecs": "Codecs",
     "transcriptTitle": "Transcript",
     "noSpeech": "Framevory found no speech in this video.",
     "transcript": {

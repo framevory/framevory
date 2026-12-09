@@ -125,7 +125,7 @@ export function VideoView({
           )}
         </Card>
       )}
-      {asset.status === "ready" && asset.video && (
+      {segments.data && asset.video && (
         <Transcript
           video={asset.video}
           speech={speech}
