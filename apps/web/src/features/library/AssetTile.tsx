@@ -12,19 +12,26 @@ import { AssetThumbnail } from "./AssetThumbnail";
 export function AssetTile({
   asset,
   organization,
+  focusable = true,
+  download = true,
   children,
 }: {
   asset: Asset;
   organization: Organization;
+  focusable?: boolean;
+  download?: boolean;
   children?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
+  const tabIndex = focusable ? 0 : -1;
   return (
-    <li className="rounded-lg bg-white p-2 shadow-sm ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-800">
+    <div className="h-full rounded-lg bg-white p-2 shadow-sm ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-800">
       <Link
         to="/app/$orgSlug/assets/$assetId"
         params={{ orgSlug: organization.slug, assetId: asset.id }}
-        className="block rounded-md focus-visible:outline-2 focus-visible:outline-indigo-600"
+        tabIndex={tabIndex}
+        data-grid-focus
+        className="block rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
       >
         <AssetThumbnail asset={asset} />
         <span className="mt-2 block truncate px-1 text-sm font-medium">{asset.name}</span>
@@ -36,9 +43,10 @@ export function AssetTile({
             ? formatBytes(asset.size, i18n.language)
             : t(`library.statuses.${asset.status}`)}
         </span>
-        {asset.status !== "missing" && (
+        {download && asset.status !== "missing" && (
           <a
             href={`/api/v1/orgs/${organization.id}/assets/${asset.id}/download`}
+            tabIndex={tabIndex}
             className="shrink-0 rounded p-1 text-indigo-600 hover:bg-neutral-100 dark:text-indigo-400 dark:hover:bg-neutral-800"
             aria-label={t("library.downloadName", { name: asset.name })}
           >
@@ -46,6 +54,6 @@ export function AssetTile({
           </a>
         )}
       </div>
-    </li>
+    </div>
   );
 }
