@@ -35,3 +35,12 @@ ai:
   allow_org_overrides: true
   org_providers: [vllm]
   org_endpoints: [http://fake-ai:8000/v1]
+connectors:
+  allow_insecure_http: true
+  google_drive:
+    client_id: fake-client
+    client_secret_ref: fake_cloud_secret
+    authorize_url: http://localhost:8089/auth
+    token_url: http://fake-cloud:8000/token
+    revoke_url: http://fake-cloud:8000/revoke
+    api_url: http://fake-cloud:8000/drive/v3

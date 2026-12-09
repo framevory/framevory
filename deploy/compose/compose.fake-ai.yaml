@@ -18,12 +18,38 @@ services:
       interval: 10s
       timeout: 5s
       retries: 3
+  fake-cloud:
+    image: ${FRAMEVORY_BACKEND_IMAGE:-${FRAMEVORY_IMAGE_PREFIX:-framevory}/backend:${FRAMEVORY_VERSION:-dev}}
+    command: ["python", "/opt/fake-cloud-provider.py"]
+    environment:
+      FAKE_CLOUD_CLIENT_SECRET: fake-cloud-secret
+    volumes:
+      - ../../scripts/fake-cloud-provider.py:/opt/fake-cloud-provider.py:ro
+    networks:
+      - edge
+      - data
+    ports:
+      - "127.0.0.1:8089:8000"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
   api:
     environment:
       FRAMEVORY_SECRET_FAKE_AI_KEY: fake-ai-key
+      FRAMEVORY_SECRET_FAKE_CLOUD_SECRET: fake-cloud-secret
     depends_on:
       fake-ai:
+        condition: service_healthy
+      fake-cloud:
         condition: service_healthy
   worker:
     environment:
       FRAMEVORY_SECRET_FAKE_AI_KEY: fake-ai-key
+      FRAMEVORY_SECRET_FAKE_CLOUD_SECRET: fake-cloud-secret

@@ -391,6 +391,17 @@ FRAMEVORY_CONFIG_FILE=./framevory.fake-ai.yaml \
   bash scripts/dev-stack.sh -f deploy/compose/compose.fake-ai.yaml up -d --build --wait
 ```
 
+The same stack starts `scripts/fake-cloud-provider.py`, a fake Google Drive with OAuth.
+Connect a Google Drive folder with the folder link `fake-shoot`. The consent page
+(`http://localhost:8089/auth`) accepts at once. To test a sync, change a file and select
+**Sync**:
+
+```bash
+curl -X POST http://localhost:8089/fake/files/beach -d '{"name": "sea.png"}'
+curl -X POST http://localhost:8089/fake/files/forest -d '{"edit": true}'
+curl -X POST http://localhost:8089/fake/files/studio -d '{"trashed": true}'
+```
+
 ## `search`
 
 Search combines word matches with embedding similarity. Without an `embedding` task, or when
