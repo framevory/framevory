@@ -1,0 +1,129 @@
+# Operations
+
+The installer puts the `framevory` command on the server. Run it as root. It works on the
+installation in `/opt/framevory`, or in the folder that holds its release.
+
+| Command | Purpose |
+|---|---|
+| `framevory status` | Show the version, the containers, the API health and the last backup. |
+| `framevory logs [SERVICE...] [-f]` | Show the container logs. |
+| `framevory doctor` | Check Docker, the API, free disk, the last backup and the backup timer. |
+| `framevory setup-link` | Print a one-time link for the first administrator. |
+| `framevory backup [run\|init\|list\|check\|drill]` | Make, prepare, list, check or test backups. |
+| `framevory restore [SNAPSHOT] --confirm` | Replace all data with a snapshot. |
+| `framevory update BUNDLE [--force]` | Install a newer signed release. |
+| `framevory uninstall [--purge --confirm]` | Remove Framevory. |
+| `framevory compose ARGUMENTS...` | Run `docker compose` for this installation. |
+| `framevory version` | Print the installed version. |
+
+## Backups
+
+Framevory uses [restic](https://restic.net/) in a container. A snapshot contains:
+
+- a dump of the PostgreSQL database;
+- a copy of all uploaded media, with a manifest of sizes and SHA-256 checksums;
+- `framevory.yaml`, `.env`, `compose.media.yaml` and the secrets;
+- a manifest with the Framevory version and the database revision.
+
+Files in server folders and in external sources are not in the snapshot: they stay in their
+own place. Back them up with your usual tools.
+
+Restic encrypts each snapshot with the password in `/opt/framevory/secrets/backup_password`.
+**Copy this file to a safe place outside the server.** Without it, nobody can read the
+backups.
+
+### Repository
+
+Set the repository with the installer (`backup.repository` in the answers file):
+
+| Repository | Example |
+|---|---|
+| A folder on the server or a mounted disk | `/srv/framevory-backups` |
+| An S3 bucket | `s3:https://s3.example.com/bucket/framevory`, with `s3_access_key` and `s3_secret_key` |
+| A restic REST server | `rest:https://user:password@backup.example.com/framevory` |
+
+A folder on the same disk does not protect you from a disk failure. Use another disk, another
+server or a bucket.
+
+### Schedule
+
+With `backup.enabled: true`, the installer adds the systemd timer `framevory-backup.timer`.
+It runs `framevory backup run` at the time of `backup.schedule` (a cron expression), with a
+random delay of up to 10 minutes. When the server was off at that time, the backup runs after
+the next start. Restic removes snapshots older than `backup.retention_days`.
+
+On a server without systemd, add `framevory backup run` to cron.
+
+The result of the last run is in `/opt/framevory/state/backup-last.env`. `framevory doctor`
+reports a failed run.
+
+### Test a restore
+
+```bash
+framevory backup drill
+```
+
+The drill checks the repository, restores the latest snapshot into a temporary folder,
+verifies all checksums and media, and loads the database dump into a temporary PostgreSQL
+container without a network. The running installation does not change. Run a drill after
+the first backup and then regularly.
+
+## Restore
+
+```bash
+framevory restore latest --confirm
+```
+
+Restore replaces the database, the uploaded media, the settings and the secrets with the
+snapshot. Before it starts, Framevory keeps the current settings in
+`/opt/framevory/state/pre-restore-TIME/`. Use a snapshot ID from `framevory backup list` to
+restore an older snapshot.
+
+Restore refuses a snapshot from a newer Framevory version. Update first, then restore.
+
+To move Framevory to a new server:
+
+1. Install the same version on the new server, with the same backup repository.
+2. Copy the old `backup_password` file to `/opt/framevory/secrets/backup_password` with
+   mode `0644`. Do not run a backup before this step.
+3. Run `framevory restore latest --confirm`.
+
+## Update
+
+```bash
+framevory update framevory-1.1.0.tar.gz
+```
+
+The update:
+
+1. Checks the signature with the installed release key, and the checksums.
+2. Refuses an older version. The same version needs `--force`.
+3. Pulls the new images.
+4. Writes a database dump to `/opt/framevory/backup/pre-update/`, and a backup snapshot when
+   backups are configured.
+5. Starts the new release. The database migrations run at the start.
+
+When the new release does not become healthy, the update goes back to the previous release
+and, if the migrations changed the database, restores the dump. The command then fails with
+the message that the old version runs again.
+
+Updates that need a new release key are not possible with `framevory update`. Install such a
+release by hand after you check the new key.
+
+## Uninstall
+
+```bash
+framevory uninstall
+```
+
+This stops and removes the containers, the backup timer and the `framevory` command. The
+volumes, the settings, the secrets and the backups stay. Run the installer of the same
+version again to start Framevory with the kept data.
+
+```bash
+framevory uninstall --purge
+```
+
+This also deletes all volumes and `/opt/framevory`, including uploaded media, the database,
+the secrets and local backups. You must type `purge` to continue, or give `--confirm`.
+Backups in other places stay.

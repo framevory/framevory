@@ -336,3 +336,19 @@ keys protect all links of the instance.
 Links use `instance.public_url`, for example `https://media.example.com/s#TOKEN`. The token
 is in the fragment, so browsers do not send it to servers or in `Referer` headers. Framevory
 keeps only a hash of the token and an Argon2 hash of the password.
+
+## `backup`
+
+The installer writes this section. The `framevory` command reads it to plan backups. See
+[Operations](operations.md#backups).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Run scheduled backups. Requires `destination_ref`. |
+| `schedule` | `0 3 * * *` | Cron expression of the backup time: minute, hour, day of month, month, day of week. Ranges, lists and steps are allowed. |
+| `retention_days` | `14` | Snapshots older than this are removed after each backup. From 1 to 3650. |
+| `destination_ref` | none | Secret with the restic repository: `/repository` for the backup folder in `.env`, or an `s3:` or `rest:` address. |
+| `password_ref` | `backup_password` | Secret with the repository password. |
+| `s3_access_key_ref`, `s3_secret_key_ref` | none | Secrets with the S3 keys of an `s3:` repository. |
+
+The host folder of a folder repository is `FRAMEVORY_BACKUP_DIR` in `.env`.

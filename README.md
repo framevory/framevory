@@ -20,6 +20,18 @@ Framevory is being built to:
 
 Framevory does not perform facial recognition or automated identification of people.
 
+## Install
+
+Download a release bundle and run its installer as root on Ubuntu 22.04 or 24.04, or Debian
+12 or 13:
+
+```bash
+tar -xzf framevory-VERSION.tar.gz
+sudo framevory-VERSION/install.sh
+```
+
+See [Installation](docs/installation.md) and [Operations](docs/operations.md).
+
 ## Development quick start
 
 Requirements: Docker Engine with Compose v2 and Bash.
@@ -42,6 +54,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and code style.
 
 ## Documentation
 
+- [Installation](docs/installation.md)
+- [Operations](docs/operations.md)
 - [Configuration](docs/configuration.md)
 - [Administration](docs/administration.md)
 - [API errors](docs/api-errors.md)
