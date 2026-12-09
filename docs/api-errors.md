@@ -44,7 +44,8 @@ response does not show whether a resource exists in another organization.
 | 403 | `people_tags_disabled` | People tags are off in the organization policies. |
 | 404 | `not_found` | The resource does not exist or you cannot see it. |
 | 404 | `local_root_not_found` | The server folder does not exist or the organization cannot use it. |
-| 404 | `derivative_not_ready` | The thumbnail or preview does not exist yet. |
+| 404 | `derivative_not_ready` | The thumbnail, preview or preview video does not exist yet. |
+| 404 | `keyframe_not_found` | The scene has no keyframe. |
 | 404 | `share_unavailable` | The link does not exist, has expired, was revoked or its creator lost access. |
 | 409 | `conflict` | The request conflicts with the current state. |
 | 409 | `email_taken` | An account with this email address exists. |
@@ -67,6 +68,7 @@ response does not show whether a resource exists in another organization.
 | 409 | `upload_expired` | The upload expired. Start a new one. |
 | 409 | `parts_missing` | Send all parts before you complete the upload. |
 | 409 | `job_not_failed` | Only failed jobs can be retried. |
+| 409 | `job_not_active` | Only waiting or running jobs can be cancelled. |
 | 409 | `ai_not_configured` | No AI provider is configured for the task, or its secret is missing. |
 | 409 | `edit_conflict` | Someone changed the item after you read it. Read it again and use the new `revision`. |
 | 409 | `collection_name_taken` | A collection with this name exists. |
@@ -88,7 +90,6 @@ response does not show whether a resource exists in another organization.
 | 422 | `missing_credentials` | Give an access key and a secret key. |
 | 409 | `asset_missing` | The file is missing from its source. |
 | 422 | `credentials_unreadable` | The stored credentials cannot be decrypted. Enter them again. |
-| 409 | `not_supported` | Framevory cannot do this for this file, for example index a video. |
 | 422 | `not_supported` | The source does not support this action. |
 | 422 | `empty_file` | The file is empty. |
 | 422 | `file_too_large` | The file is larger than `storage.max_upload_bytes`. |
@@ -130,14 +131,21 @@ not HTTP errors.
 
 | Code | Meaning |
 |---|---|
-| `media_corrupt` | The file is damaged or is not a valid image. |
+| `media_corrupt` | The file is damaged or is not a valid image or video. |
 | `media_too_large` | The file or the image is larger than `media.max_file_bytes` or `media.max_pixels`. |
 | `unsupported_media_type` | Framevory cannot decode this file type. |
 | `decoder_limit` | The decoder reached its memory, CPU or file size limit. |
 | `decoder_timeout` | The decoder did not finish within `media.sandbox.timeout_seconds`. |
 | `decoder_failed` | The decoder stopped for another reason. |
 | `sandbox_unavailable` | The worker cannot load the seccomp filter, so it does not decode the file. |
+| `video_too_long` | The video is longer than `media.video.max_duration_seconds`. |
+| `unsupported_codec` | The video has no video stream that FFmpeg can decode. |
+| `cancelled` | An admin cancelled the index job. |
 | `index_failed` | Indexing failed after all retries. The worker logs have the reason. |
+
+A video whose preview video fails stays `ready`: the asset shows its poster and the
+`proxy_error` field of `video` has the code. A failed transcription sets `transcript_status`
+to `failed`.
 
 A failed description or embedding does not change the status of the asset. The job list
 shows these errors, for example `ai_invalid_output` or `embedding_profile_mismatch`. The
