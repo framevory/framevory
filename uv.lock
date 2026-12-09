@@ -840,6 +840,7 @@ name = "framevory-api"
 version = "0.1.0"
 source = { editable = "apps/api" }
 dependencies = [
+    { name = "anyio" },
     { name = "fastapi" },
     { name = "framevory" },
     { name = "uvicorn", extra = ["standard"] },
@@ -847,6 +848,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "anyio", specifier = ">=4.16" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "framevory", editable = "packages/backend" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34" },

@@ -13,6 +13,7 @@ from framevory.audit.service import AuditLog
 from framevory.common.crypto import SecretBox
 from framevory.config.schema import AiConfig
 from framevory.config.secrets import SecretResolver
+from framevory.quotas.service import QuotaBudget, QuotaService
 
 
 @dataclass(frozen=True)
@@ -32,9 +33,13 @@ def build_ai_services(
     audit: AuditLog,
     redis: Redis,
     http: httpx.AsyncClient,
+    quotas: QuotaService,
 ) -> AiServices:
     """Wire the gateway to the provider adapters, Redis limits and the usage table."""
     settings = AiSettingsService(config, secrets, box, session_factory, audit)
     usage = UsageLog(session_factory)
-    gateway = AiGateway(settings, build_adapters(http), RedisRateLimiter(redis), usage)
+    budget = QuotaBudget(session_factory, quotas)
+    gateway = AiGateway(
+        settings, build_adapters(http), RedisRateLimiter(redis), usage, budget=budget
+    )
     return AiServices(settings, gateway, usage)

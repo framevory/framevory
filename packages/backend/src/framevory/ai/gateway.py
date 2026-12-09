@@ -77,6 +77,13 @@ class TaskPlanner(Protocol):
         """Return the routes of the embedding configuration with this profile name."""
 
 
+class AiBudget(Protocol):
+    """Refuses AI requests of an organization that used its AI allowance."""
+
+    async def check(self, tenant_id: UUID) -> None:
+        """Raise when the organization may not send more AI requests."""
+
+
 @dataclass(frozen=True)
 class Served:
     """Which endpoint answered a request, for provenance and support."""
@@ -230,6 +237,7 @@ class AiGateway:
         limiter: RateLimiter,
         usage: UsageSink,
         *,
+        budget: AiBudget | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.monotonic,
         jitter: Callable[[], float] = random.random,
@@ -238,6 +246,7 @@ class AiGateway:
         self._adapters = adapters
         self._limiter = limiter
         self._usage = usage
+        self._budget = budget
         self._sleep = sleep
         self._clock = clock
         self._jitter = jitter
@@ -376,6 +385,8 @@ class AiGateway:
         accepts: Callable[[Route], AiInputError | None] | None = None,
     ) -> tuple[R, Served]:
         """Try the primary route, then the fallback after a transient failure."""
+        if tenant_id is not None and self._budget is not None:
+            await self._budget.check(tenant_id)
         failure: AiUnavailableError | None = None
         for route in plan.routes:
             refusal = self._refusal(plan.task, route) or (accepts(route) if accepts else None)

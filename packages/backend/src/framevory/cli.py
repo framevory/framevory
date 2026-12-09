@@ -45,6 +45,7 @@ from framevory.jobs.service import JobQueue
 from framevory.media.queueing import enqueue_unindexed
 from framevory.orgs.models import Organization
 from framevory.orgs.service import OrganizationService
+from framevory.quotas.service import QuotaService
 from framevory.search.admin import GOLD_FILE, activate, backfill, evaluate, profile_coverage
 from framevory.search.service import QueryEmbedder, SearchService
 from framevory.storage.managed import managed_location
@@ -98,8 +99,9 @@ async def _ai_runtime(
             httpx.AsyncClient(follow_redirects=False) as http,
         ):
             key = secrets.resolve(config.security.secret_key_ref).get_secret_value().encode()
+            audit = AuditLog(factory)
             ai = build_ai_services(
-                config.ai, secrets, SecretBox(key), factory, AuditLog(factory), redis, http
+                config.ai, secrets, SecretBox(key), factory, audit, redis, http, QuotaService(audit)
             )
             yield factory, ai, redis
     finally:
