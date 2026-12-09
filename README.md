@@ -60,6 +60,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and code style.
 - [Administration](docs/administration.md)
 - [API errors](docs/api-errors.md)
 - [Security](docs/security.md)
+- [Benchmarks](docs/benchmarks.md)
 
 ## License
 
