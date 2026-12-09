@@ -6,6 +6,7 @@ from uuid import uuid4
 from fastapi import FastAPI
 from httpx import AsyncClient, Response
 
+from framevory_api.cookies import CSRF_HEADER
 from integration.support import (
     ClientFactory,
     MakeUser,
@@ -100,6 +101,21 @@ async def test_private_routes_need_a_session(api_app: FastAPI, client: AsyncClie
         expected = PUBLIC.get((method, template), 401)
         if response.status_code != expected:
             wrong.append(f"{method} {template}: {response.status_code}")
+    assert not wrong, "; ".join(wrong)
+
+
+async def test_unsafe_routes_need_the_csrf_header(
+    api_app: FastAPI, new_client: ClientFactory, make_user: MakeUser
+) -> None:
+    """A signed-in browser without the CSRF header changes nothing through any route."""
+    alice, alpha, _, _ = await _tenants(new_client, make_user)
+    del alice.headers[CSRF_HEADER]
+    wrong = []
+    for method, template in routes(api_app):
+        if method in UNSAFE and (method, template) not in PUBLIC:
+            response = await call(alice, method, template, fill(template, {"org_id": alpha}))
+            if (response.status_code, response.json().get("code")) != (403, "csrf_failed"):
+                wrong.append(f"{method} {template}: {response.status_code}")
     assert not wrong, "; ".join(wrong)
 
 
