@@ -2,11 +2,12 @@ import json
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from itertools import chain, count
 from typing import Annotated, Any
 from uuid import UUID
 
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from framevory.assets.models import Asset, AssetStatus
@@ -43,6 +44,7 @@ from framevory.storage.ports import SourceReader
 from framevory.storage.s3 import S3Location, S3SourceReader, open_bucket
 
 MANAGED_SOURCE_NAME = "Uploads"
+MANAGED_LOCK_KEY = 7_270_002  # arbitrary advisory lock id reserved for upload sources
 MAX_LISTED_PRINCIPALS = 500
 SYNC_QUEUE = "sync"
 
@@ -177,23 +179,49 @@ class SourceService:
         )
 
     async def ensure_managed(self, db: AsyncSession, access: OrgAccess) -> Source:
-        """Return the organization's upload source, creating it on first use."""
-        source = await db.scalar(
-            select(Source).where(
-                Source.tenant_id == access.tenant_id, Source.kind == SourceKind.MANAGED
-            )
+        """Return the organization's upload source, creating it on first use.
+
+        A lock per organization keeps parallel first uploads from creating it twice.
+        """
+        source = await self._find_managed(db, access.tenant_id)
+        if source is not None:
+            return source
+        await db.execute(
+            text("SELECT pg_advisory_xact_lock(:key, hashtext(:tenant))"),
+            {"key": MANAGED_LOCK_KEY, "tenant": str(access.tenant_id)},
         )
+        source = await self._find_managed(db, access.tenant_id)
         if source is None:
             source = Source(
                 tenant_id=access.tenant_id,
                 kind=SourceKind.MANAGED,
-                name=MANAGED_SOURCE_NAME,
+                name=await self._free_managed_name(db, access.tenant_id),
                 settings={},
                 created_by=access.user_id,
             )
             db.add(source)
             await db.flush()
         return source
+
+    @staticmethod
+    async def _find_managed(db: AsyncSession, tenant_id: UUID) -> Source | None:
+        """Return the upload source of an organization, if it exists."""
+        return await db.scalar(
+            select(Source).where(Source.tenant_id == tenant_id, Source.kind == SourceKind.MANAGED)
+        )
+
+    @staticmethod
+    async def _free_managed_name(db: AsyncSession, tenant_id: UUID) -> str:
+        """Return Uploads, or the first numbered name that no other source uses."""
+        taken = set(
+            await db.scalars(
+                select(Source.name).where(
+                    Source.tenant_id == tenant_id, Source.name.startswith(MANAGED_SOURCE_NAME)
+                )
+            )
+        )
+        names = chain([MANAGED_SOURCE_NAME], (f"{MANAGED_SOURCE_NAME} {n}" for n in count(2)))
+        return next(name for name in names if name not in taken)
 
     async def create_local(
         self,
