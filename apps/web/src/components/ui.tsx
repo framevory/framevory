@@ -4,6 +4,7 @@ import type {
   InputHTMLAttributes,
   ReactNode,
   SelectHTMLAttributes,
+  TextareaHTMLAttributes,
 } from "react";
 import { forwardRef, useId, useState } from "react";
 
@@ -94,6 +95,14 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   },
 );
 
+/** Multi-line text input styled for forms. */
+export const Textarea = forwardRef<
+  HTMLTextAreaElement,
+  TextareaHTMLAttributes<HTMLTextAreaElement>
+>(function Textarea({ className = "", ...props }, ref) {
+  return <textarea ref={ref} className={`${FIELD_CLASS} ${className}`} {...props} />;
+});
+
 /** Framed content block. */
 export function Card({
   title,
@@ -139,6 +148,29 @@ export function Alert({
     >
       {children}
     </div>
+  );
+}
+
+/** Centered note for a list without items. */
+export function EmptyState({
+  icon,
+  title,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <Card>
+      <div className="flex flex-col items-center gap-3 py-10 text-center">
+        {icon}
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {children && (
+          <div className="max-w-md text-sm text-neutral-600 dark:text-neutral-300">{children}</div>
+        )}
+      </div>
+    </Card>
   );
 }
 
