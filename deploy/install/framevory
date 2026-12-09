@@ -1,0 +1,680 @@
+#!/usr/bin/env bash
+# Framevory operations: status, logs, backups, restore, update and uninstall.
+set -euo pipefail
+
+readonly PROJECT="framevory"
+readonly CONTAINER_UID=10001
+readonly BACKUP_HOST="framevory"
+readonly TIMER_NAME="framevory-backup"
+readonly SYSTEMD_DIR="${FRAMEVORY_SYSTEMD_DIR:-/etc/systemd/system}"
+readonly COMMAND_LINK="${FRAMEVORY_COMMAND_LINK:-/usr/local/bin/framevory}"
+readonly HEALTH_URL="http://127.0.0.1:8000/api/v1/health"
+readonly RESTIC_REPOSITORY_MISSING=10
+readonly EXIT_SETUP_DONE=3
+
+say() { printf '%s\n' "$*"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+
+die() {
+  printf 'error: %s\n' "$1" >&2
+  exit "${2:-1}"
+}
+
+script_path() { readlink -f "${BASH_SOURCE[0]}"; }
+
+install_dir() {
+  local release
+  release="$(dirname "$(script_path)")"
+  dirname "$release"
+}
+
+FRAMEVORY_DIR="${FRAMEVORY_DIR:-$(install_dir)}"
+
+release_value() {
+  local file="$FRAMEVORY_DIR/release/release.env"
+  [[ -f "$file" ]] || return 0
+  sed -n "s/^$1=//p" "$file" | tail -n 1
+}
+
+env_value() {
+  local file="$FRAMEVORY_DIR/.env"
+  [[ -f "$file" ]] || return 0
+  sed -n "s/^$1=//p" "$file" | tail -n 1
+}
+
+installed_version() { release_value FRAMEVORY_VERSION; }
+
+version_lt() {
+  [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" == "$1" ]]
+}
+
+host_path() {
+  # Compose resolves relative paths against the install folder.
+  case "$1" in
+    /*) printf '%s\n' "$1" ;;
+    *) printf '%s/%s\n' "$FRAMEVORY_DIR" "${1#./}" ;;
+  esac
+}
+
+stamp() { date -u +%Y%m%dT%H%M%SZ; }
+
+random_hex() { od -An -vtx1 -N"$1" /dev/urandom | tr -d ' \n'; }
+
+compose() {
+  local files=(--file "$FRAMEVORY_DIR/release/compose.yaml")
+  if [[ -f "$FRAMEVORY_DIR/compose.media.yaml" ]]; then
+    files+=(--file "$FRAMEVORY_DIR/compose.media.yaml")
+  fi
+  docker compose --project-name "$PROJECT" --project-directory "$FRAMEVORY_DIR" \
+    --env-file "$FRAMEVORY_DIR/release/release.env" --env-file "$FRAMEVORY_DIR/.env" \
+    "${files[@]}" "$@"
+}
+
+admin_cli() { compose run --rm --no-deps -T api framevory-admin "$@"; }
+
+restic() { compose run --rm --no-deps -T backup "$@"; }
+
+psql_owner() { compose exec -T postgres psql -U framevory_owner -d "${2:-framevory}" -Atc "$1"; }
+
+api_healthy() {
+  compose exec -T api python -c \
+    "import urllib.request; urllib.request.urlopen('$HEALTH_URL', timeout=5)" >/dev/null 2>&1
+}
+
+wait_healthy() {
+  local attempt
+  for attempt in $(seq 1 30); do
+    if api_healthy; then
+      return 0
+    fi
+    [[ "$attempt" -lt 30 ]] && sleep 2
+  done
+  return 1
+}
+
+public_url() {
+  sed -n 's/^  public_url: *//p' "$FRAMEVORY_DIR/framevory.yaml" 2>/dev/null | head -n 1 | tr -d "'\""
+}
+
+confirm_typed() {
+  local word="$1" question="$2" answer
+  [[ -t 0 ]] || die "run with --confirm, or in a terminal to type the confirmation"
+  read -r -p "$question Type '$word' to continue: " answer
+  [[ "$answer" == "$word" ]] || die "cancelled" 4
+}
+
+require_install() {
+  [[ -f "$FRAMEVORY_DIR/release/compose.yaml" && -f "$FRAMEVORY_DIR/.env" ]] ||
+    die "no Framevory installation in $FRAMEVORY_DIR"
+}
+
+require_root() { [[ "$(id -u)" -eq 0 ]] || die "run this command as root"; }
+
+# --- bundle verification ---------------------------------------------------
+
+verify_bundle() {
+  local dir="$1" key="$2" listed actual
+  [[ -f "$dir/SHA256SUMS" && -f "$dir/SHA256SUMS.sig" ]] || die "the bundle has no signed checksums"
+  openssl pkeyutl -verify -pubin -inkey "$key" -rawin -in "$dir/SHA256SUMS" \
+    -sigfile "$dir/SHA256SUMS.sig" >/dev/null 2>&1 || die "the bundle signature is not valid"
+  (cd "$dir" && sha256sum --check --strict --quiet SHA256SUMS) ||
+    die "the bundle files do not match their checksums"
+  listed="$(awk '{print $2}' "$dir/SHA256SUMS" | sed 's/^\*//' | sort)"
+  actual="$(cd "$dir" && find . -type f ! -name SHA256SUMS ! -name SHA256SUMS.sig | sed 's|^\./||' | sort)"
+  [[ "$listed" == "$actual" ]] || die "the bundle has files without checksums"
+  if find "$dir" -type l | grep -q .; then
+    die "the bundle contains links"
+  fi
+}
+
+bundle_version() { sed -n 's/^FRAMEVORY_VERSION=//p' "$1/release.env" | tail -n 1; }
+
+# --- status ----------------------------------------------------------------
+
+cmd_status() {
+  require_install
+  say "Framevory $(installed_version) in $FRAMEVORY_DIR"
+  say "Address: $(public_url)"
+  compose ps
+  if api_healthy; then say "API: healthy"; else say "API: not healthy"; fi
+  if [[ -f "$FRAMEVORY_DIR/state/backup-last.env" ]]; then
+    say "Last backup: $(tr '\n' ' ' <"$FRAMEVORY_DIR/state/backup-last.env")"
+  fi
+}
+
+cmd_logs() {
+  require_install
+  compose logs --tail 200 "$@"
+}
+
+cmd_setup_link() {
+  require_install
+  local code=0
+  compose exec -T api framevory-admin setup-token || code=$?
+  [[ "$code" -eq "$EXIT_SETUP_DONE" ]] && return 0
+  return "$code"
+}
+
+# --- backups ---------------------------------------------------------------
+
+backup_configured() {
+  [[ -s "$FRAMEVORY_DIR/secrets/backup_target" && -s "$FRAMEVORY_DIR/secrets/backup_password" ]]
+}
+
+load_backup_plan() {
+  local key value
+  BACKUP_ENABLED=0
+  BACKUP_ON_CALENDAR=""
+  BACKUP_RETENTION_DAYS=14
+  while IFS='=' read -r key value; do
+    value="${value#\'}"
+    value="${value%\'}"
+    case "$key" in
+      BACKUP_ENABLED) BACKUP_ENABLED="$value" ;;
+      BACKUP_ON_CALENDAR) BACKUP_ON_CALENDAR="$value" ;;
+      BACKUP_RETENTION_DAYS) BACKUP_RETENTION_DAYS="$value" ;;
+    esac
+  done < <(admin_cli backup plan)
+  [[ "$BACKUP_ENABLED" =~ ^[01]$ && "$BACKUP_RETENTION_DAYS" =~ ^[0-9]+$ &&
+    "$BACKUP_ON_CALENDAR" =~ ^[A-Za-z0-9*:,\ -]+$ ]] || die "the backup plan is not valid"
+}
+
+backup_dir() { host_path "$(env_value FRAMEVORY_BACKUP_DIR)"; }
+
+prepare_backup_folders() {
+  local staging="$1" repository
+  install -d -m 0700 "$FRAMEVORY_DIR/backup" "$staging" "$staging/db" "$staging/config"
+  install -d -m 0700 "$(host_path "${FRAMEVORY_RESTORE_DIR:-./backup/restore}")"
+  install -d -m 0700 -o "$CONTAINER_UID" -g "$CONTAINER_UID" "$staging/media"
+  repository="$(backup_dir)"
+  if [[ "$(cat "$FRAMEVORY_DIR/secrets/backup_target")" == "/repository" ]]; then
+    install -d -m 0700 "$repository"
+  fi
+}
+
+ensure_repository() {
+  local code=0
+  restic cat config >/dev/null 2>&1 || code=$?
+  if [[ "$code" -eq "$RESTIC_REPOSITORY_MISSING" ]]; then
+    say "Creating the backup repository"
+    restic init >/dev/null
+    say "Keep a copy of $FRAMEVORY_DIR/secrets/backup_password in a safe place."
+    say "Without it, nobody can read the backups."
+  elif [[ "$code" -ne 0 ]]; then
+    die "the backup repository cannot be opened (restic exit code $code)"
+  fi
+}
+
+copy_config() {
+  local target="$1"
+  install -d -m 0700 "$target/secrets"
+  install -m 0600 "$FRAMEVORY_DIR/framevory.yaml" "$target/framevory.yaml"
+  install -m 0600 "$FRAMEVORY_DIR/.env" "$target/env"
+  if [[ -f "$FRAMEVORY_DIR/compose.media.yaml" ]]; then
+    install -m 0600 "$FRAMEVORY_DIR/compose.media.yaml" "$target/compose.media.yaml"
+  fi
+  cp -pR "$FRAMEVORY_DIR/secrets/." "$target/secrets/"
+}
+
+write_manifest() {
+  local staging="$1"
+  {
+    printf 'FRAMEVORY_VERSION=%s\n' "$(installed_version)"
+    printf 'ALEMBIC_REVISION=%s\n' "$(psql_owner 'SELECT version_num FROM alembic_version')"
+    printf 'CREATED_AT=%s\n' "$(date -u +%FT%TZ)"
+  } >"$staging/manifest.env"
+  (
+    cd "$staging"
+    find db config manifest.env media/media-manifest.json -type f -print0 | sort -z |
+      xargs -0 sha256sum >manifest.sha256
+  )
+}
+
+record_backup() {
+  local result="$1"
+  install -d -m 0750 "$FRAMEVORY_DIR/state"
+  printf 'RESULT=%s\nFINISHED_AT=%s\n' "$result" "$(date -u +%FT%TZ)" \
+    >"$FRAMEVORY_DIR/state/backup-last.env"
+}
+
+backup_once() {
+  local staging="$FRAMEVORY_DIR/backup/staging"
+  backup_configured || die "backups are not configured; run the installer again to set a repository"
+  load_backup_plan
+  prepare_backup_folders "$staging"
+  say "Writing the database dump"
+  compose exec -T postgres pg_dump -U framevory_owner -d framevory -Fc >"$staging/db/db.dump.part"
+  mv "$staging/db/db.dump.part" "$staging/db/db.dump"
+  say "Copying uploaded media"
+  compose run --rm --no-deps -T -v "$staging/media:/mirror" api \
+    framevory-admin backup export-media /mirror
+  copy_config "$staging/config"
+  write_manifest "$staging"
+  ensure_repository
+  say "Writing the snapshot"
+  restic backup /staging --host "$BACKUP_HOST" --tag framevory --quiet
+  restic forget --host "$BACKUP_HOST" --keep-within "${BACKUP_RETENTION_DAYS}d" --prune --quiet
+  rm -f -- "$staging/db/db.dump"
+  rm -rf -- "${staging:?}/config"
+}
+
+cmd_backup_run() {
+  require_root
+  require_install
+  trap 'record_backup failed' EXIT
+  backup_once
+  trap - EXIT
+  record_backup ok
+  say "Backup finished"
+}
+
+cmd_backup_init() {
+  require_root
+  require_install
+  backup_configured || die "backups are not configured; run the installer again to set a repository"
+  prepare_backup_folders "$FRAMEVORY_DIR/backup/staging"
+  ensure_repository
+  say "The backup repository is ready"
+}
+
+restore_snapshot() {
+  local snapshot="$1" name="$2" root
+  root="$(host_path "${FRAMEVORY_RESTORE_DIR:-./backup/restore}")"
+  install -d -m 0700 "$root"
+  rm -rf -- "${root:?}/$name"
+  restic restore "$snapshot" --host "$BACKUP_HOST" --target "/restore/$name" --quiet
+  RESTORED="$root/$name/staging"
+  [[ -f "$RESTORED/manifest.sha256" ]] || die "the snapshot has no manifest"
+  (cd "$RESTORED" && sha256sum --check --strict --quiet manifest.sha256) ||
+    die "the restored files do not match their checksums"
+  compose run --rm --no-deps -T -v "$RESTORED/media:/mirror:ro" api \
+    framevory-admin backup verify-media /mirror
+}
+
+drill_database() {
+  local dump="$1" image container tables
+  image="$(release_value FRAMEVORY_POSTGRES_IMAGE)"
+  container="framevory-drill-$(random_hex 4)"
+  docker run -d --rm --name "$container" --network none \
+    -e POSTGRES_PASSWORD="$(random_hex 16)" "${image:-pgvector/pgvector:1.0.0-pg18}" >/dev/null
+  # shellcheck disable=SC2064
+  trap "docker stop '$container' >/dev/null 2>&1 || true" EXIT
+  local attempt
+  for attempt in $(seq 1 60); do
+    docker exec "$container" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 && break
+    [[ "$attempt" -eq 60 ]] && die "the drill database did not start"
+    sleep 1
+  done
+  docker exec "$container" psql -U postgres -q -c "CREATE ROLE framevory_owner" \
+    -c "CREATE ROLE framevory_app" -c "CREATE DATABASE drill OWNER framevory_owner" >/dev/null
+  docker exec -i "$container" pg_restore -U postgres -d drill --exit-on-error <"$dump"
+  tables="$(docker exec "$container" psql -U postgres -d drill -Atc \
+    "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")"
+  say "Database restored: $tables tables"
+  docker exec "$container" psql -U postgres -d drill -Atc \
+    "SELECT 'users ' || count(*) FROM users UNION ALL SELECT 'assets ' || count(*) FROM assets"
+  docker stop "$container" >/dev/null
+  trap - EXIT
+}
+
+cmd_backup_drill() {
+  require_root
+  require_install
+  backup_configured || die "backups are not configured"
+  local name
+  name="drill-$(stamp)"
+  say "Checking the repository"
+  restic check --quiet
+  say "Restoring the latest snapshot into a temporary folder"
+  restore_snapshot latest "$name"
+  drill_database "$RESTORED/db/db.dump"
+  rm -rf -- "$(dirname "${RESTORED:?}")"
+  say "The restore drill passed; the running installation was not changed"
+}
+
+cmd_backup() {
+  local action="${1:-run}"
+  [[ $# -gt 0 ]] && shift
+  case "$action" in
+    run) cmd_backup_run ;;
+    init) cmd_backup_init ;;
+    list) require_install && restic snapshots --host "$BACKUP_HOST" ;;
+    check) require_install && restic check ;;
+    drill) cmd_backup_drill ;;
+    *) die "unknown backup command: $action" 2 ;;
+  esac
+}
+
+# --- restore ---------------------------------------------------------------
+
+keep_current_settings() {
+  local target
+  target="$FRAMEVORY_DIR/state/pre-restore-$(stamp)"
+  install -d -m 0700 "$target"
+  cp -pR "$FRAMEVORY_DIR/framevory.yaml" "$FRAMEVORY_DIR/.env" "$FRAMEVORY_DIR/secrets" "$target/"
+  [[ -f "$FRAMEVORY_DIR/compose.media.yaml" ]] && cp -p "$FRAMEVORY_DIR/compose.media.yaml" "$target/"
+  say "The current settings are kept in $target"
+}
+
+put_back_settings() {
+  local config="$1"
+  install -m 0644 "$config/framevory.yaml" "$FRAMEVORY_DIR/framevory.yaml"
+  install -m 0600 "$config/env" "$FRAMEVORY_DIR/.env"
+  if [[ -f "$config/compose.media.yaml" ]]; then
+    install -m 0644 "$config/compose.media.yaml" "$FRAMEVORY_DIR/compose.media.yaml"
+  else
+    rm -f -- "$FRAMEVORY_DIR/compose.media.yaml"
+  fi
+  local secret
+  for secret in "$config"/secrets/*; do
+    install -m 0644 "$secret" "$FRAMEVORY_DIR/secrets/$(basename "$secret")"
+  done
+}
+
+restore_database() {
+  local dump="$1"
+  compose up -d --force-recreate --wait postgres
+  # The owner password follows the restored secret; the local socket needs no password.
+  # shellcheck disable=SC2016
+  printf '%s\n' "ALTER ROLE framevory_owner PASSWORD :'pw';" |
+    compose exec -T postgres sh -c \
+      'psql -U framevory_owner -d postgres -q -v pw="$(cat /run/secrets/db_owner_password)"'
+  psql_owner "DROP DATABASE IF EXISTS framevory WITH (FORCE)" postgres >/dev/null
+  psql_owner "CREATE DATABASE framevory OWNER framevory_owner" postgres >/dev/null
+  compose exec -T postgres pg_restore -U framevory_owner -d framevory --exit-on-error <"$dump"
+}
+
+cmd_restore() {
+  require_root
+  require_install
+  local snapshot="latest" confirmed=0 argument backup_version name
+  for argument in "$@"; do
+    case "$argument" in
+      --confirm) confirmed=1 ;;
+      -*) die "unknown option: $argument" 2 ;;
+      *) snapshot="$argument" ;;
+    esac
+  done
+  backup_configured || die "backups are not configured"
+  [[ "$confirmed" -eq 1 ]] ||
+    confirm_typed restore "Restore replaces the database, media and settings with snapshot $snapshot."
+  name="restore-$(stamp)"
+  restore_snapshot "$snapshot" "$name"
+  backup_version="$(sed -n 's/^FRAMEVORY_VERSION=//p' "$RESTORED/manifest.env")"
+  if version_lt "$(installed_version)" "$backup_version"; then
+    die "the backup comes from Framevory $backup_version, which is newer than $(installed_version)"
+  fi
+  say "Stopping Framevory"
+  compose stop caddy api worker scheduler
+  keep_current_settings
+  put_back_settings "$RESTORED/config"
+  compose rm -sf redis rustfs >/dev/null
+  docker volume rm "${PROJECT}_redis_data" >/dev/null 2>&1 || true
+  if [[ "$(env_value COMPOSE_PROFILES)" == *bundled-storage* ]]; then
+    docker volume rm "${PROJECT}_rustfs_data" >/dev/null 2>&1 || true
+    compose up -d --wait rustfs
+  fi
+  compose up -d --wait redis
+  say "Restoring the database"
+  restore_database "$RESTORED/db/db.dump"
+  say "Restoring uploaded media"
+  compose run --rm --no-deps -T -v "$RESTORED/media:/mirror:ro" api \
+    framevory-admin backup import-media /mirror --delete-extra
+  say "Starting Framevory"
+  compose up -d --wait
+  wait_healthy || die "Framevory does not answer after the restore; see 'framevory logs api'"
+  rm -rf -- "$(dirname "${RESTORED:?}")"
+  say "Restore finished"
+}
+
+# --- backup timer ----------------------------------------------------------
+
+have_systemd() { [[ -d /run/systemd/system ]]; }
+
+remove_timer() {
+  if have_systemd && [[ -f "$SYSTEMD_DIR/$TIMER_NAME.timer" ]]; then
+    systemctl disable --now "$TIMER_NAME.timer" >/dev/null 2>&1 || true
+  fi
+  rm -f -- "$SYSTEMD_DIR/$TIMER_NAME.timer" "$SYSTEMD_DIR/$TIMER_NAME.service"
+  if have_systemd; then systemctl daemon-reload; fi
+}
+
+install_timer() {
+  load_backup_plan
+  if [[ "$BACKUP_ENABLED" != "1" ]] || ! backup_configured; then
+    remove_timer
+    say "Scheduled backups are off"
+    return 0
+  fi
+  if ! have_systemd; then
+    warn "systemd does not run here; schedule 'framevory backup run' with cron"
+    return 0
+  fi
+  cat >"$SYSTEMD_DIR/$TIMER_NAME.service" <<EOF
+[Unit]
+Description=Framevory backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=$COMMAND_LINK backup run
+Nice=10
+IOSchedulingClass=idle
+EOF
+  cat >"$SYSTEMD_DIR/$TIMER_NAME.timer" <<EOF
+[Unit]
+Description=Scheduled Framevory backup
+
+[Timer]
+OnCalendar=$BACKUP_ON_CALENDAR
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl daemon-reload
+  systemctl enable --now "$TIMER_NAME.timer" >/dev/null
+  say "Scheduled backups: $BACKUP_ON_CALENDAR"
+}
+
+# --- update ----------------------------------------------------------------
+
+pull_images() {
+  local env_file="$1" key image
+  for key in FRAMEVORY_BACKEND_IMAGE FRAMEVORY_WEB_IMAGE FRAMEVORY_POSTGRES_IMAGE \
+    FRAMEVORY_REDIS_IMAGE FRAMEVORY_RUSTFS_IMAGE FRAMEVORY_RESTIC_IMAGE; do
+    image="$(sed -n "s/^$key=//p" "$env_file" | tail -n 1)"
+    [[ -n "$image" ]] || die "the release does not name $key"
+    if ! docker image inspect "$image" >/dev/null 2>&1; then
+      say "Pulling $image"
+      docker pull --quiet "$image" >/dev/null
+    fi
+  done
+}
+
+install_release() {
+  local source="$1" target="$FRAMEVORY_DIR/release.new" file
+  rm -rf -- "$target"
+  install -d -m 0755 "$target"
+  for file in install.sh framevory compose.yaml release.env release-key.pub SHA256SUMS SHA256SUMS.sig; do
+    install -m 0644 "$source/$file" "$target/$file"
+  done
+  chmod 0755 "$target/install.sh" "$target/framevory"
+  if [[ -d "$FRAMEVORY_DIR/release" ]]; then
+    rm -rf -- "$FRAMEVORY_DIR/state/previous-release"
+    mv "$FRAMEVORY_DIR/release" "$FRAMEVORY_DIR/state/previous-release"
+  fi
+  mv "$target" "$FRAMEVORY_DIR/release"
+}
+
+put_back_release() {
+  rm -rf -- "$FRAMEVORY_DIR/release"
+  mv "$FRAMEVORY_DIR/state/previous-release" "$FRAMEVORY_DIR/release"
+}
+
+cmd_update() {
+  require_root
+  require_install
+  local bundle="" force=0 argument work source new_version old_version revision dump
+  for argument in "$@"; do
+    case "$argument" in
+      --force) force=1 ;;
+      -*) die "unknown option: $argument" 2 ;;
+      *) bundle="$argument" ;;
+    esac
+  done
+  [[ -f "$bundle" ]] || die "give the path of a release bundle (framevory-VERSION.tar.gz)" 2
+  work="$(mktemp -d)"
+  # shellcheck disable=SC2064
+  trap "rm -rf -- '$work'" EXIT
+  tar -xzf "$bundle" -C "$work" --no-same-owner --no-same-permissions
+  source="$(dirname "$(find "$work" -maxdepth 2 -name SHA256SUMS -print -quit)")"
+  [[ -f "$source/SHA256SUMS" ]] || die "the file is not a Framevory release bundle"
+  verify_bundle "$source" "$FRAMEVORY_DIR/release-key.pub"
+  new_version="$(bundle_version "$source")"
+  old_version="$(installed_version)"
+  if version_lt "$new_version" "$old_version"; then
+    die "Framevory $new_version is older than the installed $old_version"
+  fi
+  if [[ "$new_version" == "$old_version" && "$force" -ne 1 ]]; then
+    die "Framevory $new_version is installed already; use --force to install it again"
+  fi
+  say "Updating Framevory $old_version to $new_version"
+  pull_images "$source/release.env"
+  revision="$(psql_owner 'SELECT version_num FROM alembic_version')"
+  install -d -m 0700 "$FRAMEVORY_DIR/backup/pre-update"
+  dump="$FRAMEVORY_DIR/backup/pre-update/db-$old_version-$(stamp).dump"
+  say "Writing a database dump to $dump"
+  compose exec -T postgres pg_dump -U framevory_owner -d framevory -Fc >"$dump"
+  if backup_configured; then
+    say "Writing a backup snapshot"
+    backup_once
+  fi
+  install_release "$source"
+  if compose up -d --wait --remove-orphans && wait_healthy; then
+    say "Framevory $new_version is running"
+    return 0
+  fi
+  warn "the new release does not start; going back to $old_version"
+  local current
+  current="$(psql_owner 'SELECT version_num FROM alembic_version' 2>/dev/null || true)"
+  compose stop caddy api worker scheduler || true
+  put_back_release
+  if [[ "$current" != "$revision" ]]; then
+    say "Restoring the database dump from before the update"
+    restore_database "$dump"
+  fi
+  if ! compose up -d --wait --remove-orphans || ! wait_healthy; then
+    die "the rollback did not start; see 'framevory logs' and docs/operations.md"
+  fi
+  die "the update failed; Framevory $old_version is running again"
+}
+
+# --- doctor, uninstall, version ------------------------------------------
+
+cmd_doctor() {
+  require_install
+  local problems=0 free_kib
+  check() {
+    if "${@:2}" >/dev/null 2>&1; then
+      say "ok    $1"
+    else
+      say "FAIL  $1"
+      problems=$((problems + 1))
+    fi
+  }
+  check "Docker answers" docker info --format '{{.ServerVersion}}'
+  check "Compose answers" docker compose version --short
+  check "API is healthy" api_healthy
+  free_kib="$(df -Pk "$FRAMEVORY_DIR" | awk 'NR == 2 {print $4}')"
+  check "At least 5 GiB free in $FRAMEVORY_DIR" test "$free_kib" -ge $((5 * 1024 * 1024))
+  if backup_configured; then
+    check "Last backup succeeded" grep -q '^RESULT=ok' "$FRAMEVORY_DIR/state/backup-last.env"
+    if have_systemd; then
+      check "Backup timer is active" systemctl is-active --quiet "$TIMER_NAME.timer"
+    fi
+  else
+    say "info  Backups are not configured"
+  fi
+  compose ps --format '{{.Service}}: {{.State}} {{.Health}}'
+  [[ "$problems" -eq 0 ]]
+}
+
+cmd_uninstall() {
+  require_root
+  require_install
+  local purge=0 confirmed=0 argument
+  for argument in "$@"; do
+    case "$argument" in
+      --purge) purge=1 ;;
+      --confirm) confirmed=1 ;;
+      *) die "unknown option: $argument" 2 ;;
+    esac
+  done
+  if [[ "$purge" -eq 1 && "$confirmed" -ne 1 ]]; then
+    confirm_typed purge "This deletes all photos, the database, settings, keys and backups in $FRAMEVORY_DIR."
+  fi
+  remove_timer
+  if [[ "$purge" -eq 1 ]]; then
+    compose down --volumes --remove-orphans
+  else
+    compose down --remove-orphans
+  fi
+  if [[ -L "$COMMAND_LINK" ]]; then rm -f -- "$COMMAND_LINK"; fi
+  if [[ "$purge" -eq 1 ]]; then
+    [[ "$FRAMEVORY_DIR" == /* && "$FRAMEVORY_DIR" != "/" ]] || die "unsafe install folder"
+    rm -rf -- "${FRAMEVORY_DIR:?}"
+    say "Framevory and its data are removed"
+  else
+    say "Framevory is stopped and removed; data, settings and backups stay in $FRAMEVORY_DIR"
+  fi
+}
+
+usage() {
+  cat <<'EOF'
+Usage: framevory COMMAND [ARGUMENTS]
+
+Commands:
+  status                      Show containers, health and the last backup
+  logs [SERVICE...] [-f]      Show container logs
+  compose ARGUMENTS...        Run docker compose for this installation
+  setup-link                  Print a one-time link for the first administrator
+  backup [run|init|list|check|drill]
+                              Back up now, prepare, list, verify or test a restore
+  restore [SNAPSHOT] --confirm
+                              Replace all data with a snapshot (default: latest)
+  update BUNDLE [--force]     Install a newer signed release bundle
+  doctor                      Check the installation
+  uninstall [--purge --confirm]
+                              Remove Framevory; --purge also deletes all data
+  version                     Print the installed version
+EOF
+}
+
+main() {
+  local command="${1:-}"
+  [[ $# -gt 0 ]] && shift
+  case "$command" in
+    status) cmd_status ;;
+    logs) cmd_logs "$@" ;;
+    compose) require_install && compose "$@" ;;
+    setup-link) cmd_setup_link ;;
+    backup) cmd_backup "$@" ;;
+    restore) cmd_restore "$@" ;;
+    update) cmd_update "$@" ;;
+    doctor) cmd_doctor ;;
+    uninstall) cmd_uninstall "$@" ;;
+    version) installed_version ;;
+    -h | --help | help | "") usage ;;
+    *)
+      usage >&2
+      exit 2
+      ;;
+  esac
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi
