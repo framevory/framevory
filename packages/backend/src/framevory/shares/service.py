@@ -290,10 +290,9 @@ class ShareService:
             policies = await self._policies.get(db, share.tenant_id)
             if not policies.sharing_enabled:
                 raise _unavailable()
-            target_id = share.asset_id or share.collection_id or share.event_id
-            if target_id is None:
-                raise _unavailable()
-            name = await self._target_name(db, access, ShareTarget(share.target_type), target_id)
+            name = await self._target_name(
+                db, access, ShareTarget(share.target_type), share.target_id
+            )
         except DomainError as exc:
             raise _unavailable() from exc
         return OpenShare(share, access, policies, name)

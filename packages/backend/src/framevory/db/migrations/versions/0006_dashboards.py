@@ -85,6 +85,21 @@ ASSET_TRIGGER = """CREATE TRIGGER search_document_asset
    AFTER INSERT OR UPDATE OF name, external_id, source_id{columns}
    ON assets FOR EACH ROW EXECUTE FUNCTION search_document_asset_changed()"""
 
+JOB_FUNCTIONS = [
+    """CREATE FUNCTION job_overview()
+       RETURNS TABLE(kind text, state text, jobs bigint, oldest_due timestamptz)
+       LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
+       AS $$ SELECT j.kind::text, j.state::text, count(*), min(j.run_after)
+             FROM jobs j GROUP BY j.kind, j.state ORDER BY j.kind, j.state $$""",
+    """CREATE FUNCTION recent_failed_jobs(max_rows integer)
+       RETURNS TABLE(id uuid, tenant_id uuid, kind text, error_code text, attempt integer,
+                     finished_at timestamptz)
+       LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
+       AS $$ SELECT j.id, j.tenant_id, j.kind::text, j.error_code::text, j.attempt, j.finished_at
+             FROM jobs j WHERE j.state = 'failed'
+             ORDER BY j.finished_at DESC NULLS LAST LIMIT max_rows $$""",
+]
+
 RLS_STATEMENTS = [
     """CREATE FUNCTION app_share_token_hash() RETURNS bytea LANGUAGE sql STABLE
        AS $$ SELECT decode(NULLIF(current_setting('app.share_token_hash', true), ''), 'hex') $$""",
@@ -506,7 +521,7 @@ def upgrade() -> None:
         ["id"],
         ondelete="SET NULL",
     )
-    for statement in RLS_STATEMENTS:
+    for statement in RLS_STATEMENTS + JOB_FUNCTIONS:
         op.execute(statement)
     op.execute(DOCUMENT_REFRESH)
     op.execute("DROP TRIGGER search_document_asset ON assets")
@@ -544,5 +559,6 @@ def downgrade() -> None:
     op.drop_index("ix_events_tenant_id_status_starts_at", table_name="events")
     op.drop_table("events")
     op.drop_table("collections")
-    op.execute("DROP FUNCTION app_share_token_hash()")
+    for function in ("app_share_token_hash()", "job_overview()", "recent_failed_jobs(integer)"):
+        op.execute(f"DROP FUNCTION {function}")
     op.execute("SELECT search_document_refresh(tenant_id, id) FROM assets")

@@ -70,3 +70,11 @@ class Share(Base):
     last_opened_at: Mapped[datetime | None]
     open_count: Mapped[int] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(default=utcnow, server_default=func.now())
+
+    @property
+    def target_id(self) -> UUID:
+        """Return the id of what the link opens; the table allows exactly one target."""
+        target = self.asset_id or self.collection_id or self.event_id
+        if target is None:
+            raise ValueError("A share has no target")
+        return target

@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter
 
 from framevory.ai.registry import AiTask
-from framevory.common.errors import InvalidInputError
+from framevory.common.errors import InvalidInputError, PermissionDeniedError
 from framevory.media.service import MediaService
 from framevory.search.service import SearchHit, SearchRequest
 from framevory_api.deps import Db, Member, ServicesDep
@@ -57,6 +57,10 @@ async def search(
     body: SearchRequestBody, access: Member, services: ServicesDep, db: Db
 ) -> SearchOut:
     """Find the assets that match a query and filters, best first."""
+    if body.filters.person_id is not None and not await services.people.enabled(db, access):
+        raise PermissionDeniedError(
+            "People tags are turned off in this organization", code="people_tags_disabled"
+        )
     result = await services.search.search(
         db,
         access,
