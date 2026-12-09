@@ -31,6 +31,7 @@ import { EventsPage, eventsSearch } from "../features/events/EventsPage";
 import { FavoritesPage } from "../features/favorites/FavoritesPage";
 import { HomePage } from "../features/home/HomePage";
 import { AssetPage } from "../features/library/AssetPage";
+import { assetSearch } from "../features/library/assets";
 import { DuplicatesPage } from "../features/library/DuplicatesPage";
 import { LibraryPage } from "../features/library/LibraryPage";
 import { JobsPage } from "../features/org/JobsPage";
@@ -117,7 +118,12 @@ const routes = [
   page("/app/$orgSlug", OrgRedirect),
   page("/app/$orgSlug/home", signedIn(HomePage)),
   page("/app/$orgSlug/library", signedIn(LibraryPage)),
-  page("/app/$orgSlug/assets/$assetId", signedIn(AssetPage)),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/app/$orgSlug/assets/$assetId",
+    validateSearch: assetSearch,
+    component: signedIn(AssetPage),
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/app/$orgSlug/search",

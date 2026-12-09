@@ -76,10 +76,16 @@ run it again.
 
 ## Media indexing
 
-After an upload or a sync, the worker indexes each new or changed image. The library then
-shows a thumbnail. Select a file to see its preview, metadata and AI description. Editors
-and admins can select **Index again** to make the thumbnail, preview, description and
-embedding again. This uses AI quota.
+After an upload or a sync, the worker indexes each new or changed image or video. The
+library then shows a thumbnail, and videos show their length. Select a file to see its
+preview, metadata and AI description. Editors and admins can select **Index again** to make
+the thumbnail, preview, description and embedding again. This uses AI quota.
+
+A video page plays the preview video. **Scenes** shows a keyframe for each scene, and
+**Transcript** shows the timed speech when the `transcription` task is configured. Select a
+scene or a line to play from there. A link with `?t=` and a number of seconds opens the video
+at that time. Search results show the matching moments, for example "1:23 speech", as links
+to that time. Transcripts and scene descriptions come from AI models and can contain errors.
 
 If indexing fails, the file shows **Failed** with the reason. Framevory does not retry a
 file that it cannot decode. It retries storage and network errors with increasing delays.
@@ -89,8 +95,9 @@ Framevory never deletes a file because of a duplicate. Editors and admins select
 **Not duplicates** to hide a pair. Images that are almost flat, for example one colour,
 are only compared byte for byte.
 
-After an upgrade, existing files are indexed when a source syncs. To index them at once,
-run this command from a shell on the server:
+After an upgrade, existing files are indexed when a source syncs. Videos that were added
+before Framevory indexed videos stay **Pending** until then. To index them at once, run this
+command from a shell on the server:
 
 ```bash
 docker compose exec api framevory-admin media reindex
@@ -112,6 +119,9 @@ docker compose exec api framevory-admin media reindex
   library. Docker and Podman allow the filter with their default security profiles. If the
   filter cannot load, indexing fails with `sandbox_unavailable` and Framevory does not
   decode the file without it.
+- Long videos need time: each step of a video gets the `sandbox` limits plus
+  `media.video.cpu_seconds_per_minute` for each started minute. The job keeps its lease
+  while it runs, so a long job is not started again by another worker.
 - The decoder can use up to `media.sandbox.memory_mb` for each running job. The worker runs
   `FRAMEVORY_WORKER_CONCURRENCY` jobs at the same time, with a default of 2. Keep
   `FRAMEVORY_WORKER_MEMORY` larger than the decoder limit multiplied by the concurrency, or
@@ -192,8 +202,9 @@ Admins set the rules of the organization on **Policies**:
 
 ## Status and jobs
 
-Organization admins see the background jobs of the organization on **Jobs** and retry
-failed jobs. Instance admins see **Instance > Health**, with the state and response time of
+Organization admins see the background jobs of the organization on **Jobs**, retry
+failed jobs and cancel waiting or running jobs. A cancelled index job stops its decoder at
+once and deletes its work files; the file shows **Failed** with the reason `cancelled`. Instance admins see **Instance > Health**, with the state and response time of
 the database, Redis and managed storage, and **Instance > Jobs**, with the number of jobs by
 kind and state and the latest failures. These pages show error codes, not file content or
 secrets.

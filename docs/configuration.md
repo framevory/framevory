@@ -125,9 +125,11 @@ does not follow symbolic links and refuses paths outside the folder.
 
 ## `media`
 
-Framevory indexes each image in the background. It makes a thumbnail and a preview, reads
-the metadata and looks for duplicates. When the `vision` and `embedding` AI tasks are
-configured, it also stores a description and a search embedding.
+Framevory indexes each image and video in the background. It makes a thumbnail and a
+preview, reads the metadata and looks for duplicates. When the `vision` and `embedding` AI
+tasks are configured, it also stores a description and a search embedding. Videos also get
+scenes with keyframes, a playable preview video and, with the `transcription` task, timed
+speech.
 
 ```yaml
 media:
@@ -139,6 +141,11 @@ media:
     memory_mb: 1536
     cpu_seconds: 120
     timeout_seconds: 180
+  video:
+    max_duration_seconds: 14400
+    max_keyframes: 24
+    proxy: true
+    proxy_short_side: 720
 ```
 
 | Key | Default | Meaning |
@@ -156,9 +163,52 @@ media:
 | `sandbox.timeout_seconds` | `180` | Time limit of the decoder process. |
 
 Framevory decodes JPEG, PNG, GIF (first frame), WebP, TIFF, BMP, AVIF, HEIC and HEIF,
-the raw formats DNG, CR2, CR3, NEF, ARW, ORF, RW2, RAF, PEF and SRW, and SVG. It does not
-index videos yet. A raw file uses its embedded JPEG when it is large enough. Otherwise
-Framevory develops the raw data at half size.
+the raw formats DNG, CR2, CR3, NEF, ARW, ORF, RW2, RAF, PEF and SRW, and SVG. A raw file uses
+its embedded JPEG when it is large enough. Otherwise Framevory develops the raw data at half
+size.
+
+### Videos
+
+Framevory reads MP4, MOV, M4V, 3GP, Matroska, WebM, AVI, MPEG, MPEG-TS and WMV files with the
+FFmpeg libraries of PyAV, in the same sandbox as images. For each video it:
+
+1. Reads the duration, size, rotation, codecs, capture time and, with `store_location`, the
+   position.
+2. Finds the scenes: a cut is a large change of colour between two sampled frames. Short
+   scenes join the previous scene, and long scenes split into parts.
+3. Saves a keyframe from the middle of each scene. The poster, which gives the thumbnail and
+   the preview, comes from the longest of the first three scenes.
+4. Cuts the sound into mono Opus chunks for transcription. A video without sound, or with
+   sound below `video.silence_dbfs`, is not sent to the provider.
+5. Encodes a preview video: H.264 and AAC in MP4, with the short side at most
+   `video.proxy_short_side`. Browsers play the preview, never the original.
+
+With the `vision` task, each keyframe gets a description, and the video description joins
+them. With the `transcription` task, the speech becomes segments of at most 30 seconds.
+Search finds scenes and speech by their words and by their meaning, and the results link to
+the time in the video.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `video.max_duration_seconds` | `14400` | Longest video, from 10 seconds to 24 hours. A longer video fails with `video_too_long`. |
+| `video.analysis_fps` | `4.0` | Frames per second that scene detection samples. |
+| `video.scene_threshold` | `27.0` | Colour change that counts as a cut. Lower values find more scenes. |
+| `video.min_scene_seconds` | `2.0` | Shortest scene. |
+| `video.max_segment_seconds` | `60` | Longest scene before it splits into parts. |
+| `video.max_keyframes` | `24` | Most keyframes, and so most `vision` requests, for one video. The maximum is 200. |
+| `video.keyframe_size` | `768` | Longest side of a keyframe in pixels. |
+| `video.proxy` | `true` | Make a preview video. Without it, a video shows its poster only. |
+| `video.proxy_short_side` | `720` | Short side of the preview video in pixels. |
+| `video.proxy_crf` | `28` | H.264 quality, from 15 (best) to 40 (smallest). |
+| `video.proxy_audio_kbps` | `96` | AAC bit rate of the preview video. |
+| `video.max_proxy_mb` | `4096` | Largest preview video. A larger one is not kept, and the video shows its poster. |
+| `video.transcription_chunk_seconds` | `600` | Length of one sound chunk, and so of one `transcription` request. |
+| `video.silence_dbfs` | `-50.0` | Sound with a lower peak level counts as silent. |
+| `video.cpu_seconds_per_minute` | `60` | Extra CPU and wall time for each started minute of video, added to the `sandbox` limits of each step. |
+
+The preview video and the keyframes use managed storage. The size of a preview video depends
+on the content and on `video.proxy_crf`; `video.max_proxy_mb` limits it.
+`media.max_file_bytes` also limits videos.
 
 Each file is decoded in a separate process with the `sandbox` limits. This process opens
 only the file and its two outputs. After that it cannot open other files, open network

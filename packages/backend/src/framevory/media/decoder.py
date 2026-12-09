@@ -15,6 +15,7 @@ from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
 
 from framevory.media.exif import PhotoMetadata, read_metadata
 from framevory.media.formats import RAW_TYPES, SVG_TYPE
+from framevory.media.imaging import dhash, fit, save_jpeg
 from framevory.media.protocol import (
     PREVIEW_FILE,
     RESOURCES_DIR,
@@ -23,7 +24,6 @@ from framevory.media.protocol import (
     DecodeReply,
     DecodeRequest,
     DecodeResult,
-    DerivativeFile,
     MediaError,
 )
 from framevory.media.sandbox import Limits, confine
@@ -186,29 +186,6 @@ def _to_srgb(image: Image.Image) -> Image.Image:
     return _flatten(image)
 
 
-def _fit(image: Image.Image, size: int) -> Image.Image:
-    """Return a copy that fits in a square of the given size, never enlarged."""
-    copy = image.copy()
-    copy.thumbnail((size, size), Image.Resampling.LANCZOS, reducing_gap=3.0)
-    return copy
-
-
-def _save(image: Image.Image, target: BinaryIO, name: str, quality: int) -> DerivativeFile:
-    """Write a JPEG without metadata and describe it."""
-    image.save(target, "JPEG", quality=quality, optimize=True)
-    target.flush()
-    return DerivativeFile(file=name, width=image.width, height=image.height, size=target.tell())
-
-
-def dhash(image: Image.Image) -> int:
-    """Return the 64-bit difference hash as a signed integer for a BIGINT column."""
-    gray = np.asarray(image.convert("L").resize((9, 8), Image.Resampling.LANCZOS), dtype=np.int16)
-    value = 0
-    for bit in (gray[:, 1:] > gray[:, :-1]).flatten():
-        value = (value << 1) | int(bit)
-    return value - (1 << 64) if value >= 1 << 63 else value
-
-
 def decode(
     request: DecodeRequest, source: BinaryIO, thumbnail: BinaryIO, preview: BinaryIO
 ) -> DecodeResult:
@@ -225,8 +202,8 @@ def decode(
             raise MediaError(
                 f"{request.media_type} files are not supported", code="unsupported_media_type"
             )
-    large = _fit(_to_srgb(image), request.preview_size)
-    small = _fit(large, request.thumbnail_size)
+    large = fit(_to_srgb(image), request.preview_size)
+    small = fit(large, request.thumbnail_size)
     return DecodeResult(
         width=size[0],
         height=size[1],
@@ -235,8 +212,8 @@ def decode(
         latitude=metadata.latitude,
         longitude=metadata.longitude,
         phash=dhash(large),
-        thumbnail=_save(small, thumbnail, THUMBNAIL_FILE, 80),
-        preview=_save(large, preview, PREVIEW_FILE, 85),
+        thumbnail=save_jpeg(small, thumbnail, THUMBNAIL_FILE, 80),
+        preview=save_jpeg(large, preview, PREVIEW_FILE, 85),
     )
 
 

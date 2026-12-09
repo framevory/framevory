@@ -13,7 +13,6 @@ from framevory.db.context import set_worker_context
 from framevory.jobs.models import Job
 from framevory.jobs.runner import LeaseKeeper, PermanentJobError
 from framevory.jobs.service import JobQueue
-from framevory.media.formats import VIDEO_MEDIA_TYPES
 from framevory.media.jobs import index_job
 from framevory.media.queueing import enqueue_unindexed
 from framevory.sources.models import Source, SourceKind, SourceStatus, SyncRun
@@ -137,7 +136,7 @@ class SourceSyncer:
                 )
             ).all()
             for asset_id, version, media_type, _ in changed:
-                if media_type is not None and media_type not in VIDEO_MEDIA_TYPES:
+                if media_type is not None:
                     await self._jobs.enqueue(db, index_job(tenant_id, asset_id, version))
             await db.execute(
                 update(Asset)

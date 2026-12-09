@@ -26,6 +26,7 @@ from framevory.media.models import Derivative, DerivativeKind
 from framevory.media.protocol import DecodeResult, DerivativeFile, MediaError
 from framevory.media.sandbox import SandboxError
 from framevory.media.scratch import WORK_PREFIX
+from framevory.media.video_indexing import VideoIndexer
 from framevory.sources.models import Source, SourceStatus
 from framevory.sources.service import SourceService
 from framevory.storage.managed import ManagedStore
@@ -50,7 +51,7 @@ def _current(asset: Asset | None, target: AssetTarget) -> Asset | None:
 
 
 class AssetIndexer:
-    """Decode an asset version, store its derivatives and metadata and queue its description."""
+    """Decode an asset version, store its derivatives and metadata and queue its AI work."""
 
     def __init__(
         self,
@@ -62,6 +63,7 @@ class AssetIndexer:
         jobs: JobQueue,
         planner: TaskPlanner,
         config: MediaConfig,
+        video: VideoIndexer,
     ) -> None:
         self._session_factory = session_factory
         self._sources = sources
@@ -71,6 +73,7 @@ class AssetIndexer:
         self._jobs = jobs
         self._planner = planner
         self._config = config
+        self._video = video
 
     async def __call__(self, job: Job) -> None:
         """Index the asset version of a job; the last failed attempt marks the asset failed."""
@@ -112,6 +115,7 @@ class AssetIndexer:
                 return
             media_type = decoding_type(sniff_media_type(head), declared)
             if media_type in VIDEO_MEDIA_TYPES:
+                await self._video.index(target, original, output, sha256, media_type)
                 return
             if media_type is None or media_type not in DECODED_TYPES:
                 raise PermanentJobError("unsupported_media_type")

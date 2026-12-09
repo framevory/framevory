@@ -10,14 +10,14 @@ from fastapi.responses import StreamingResponse
 from starlette.exceptions import HTTPException
 
 from framevory.assets.models import Asset, AssetStatus
-from framevory.media.models import DerivativeKind, Description
+from framevory.media.models import DerivativeKind, Description, SegmentKind, Video, VideoSegment
 from framevory.media.service import MediaService
 from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Role
 from framevory.storage.ports import ByteRange
 from framevory_api.deps import Db, Member, ServicesDep
 from framevory_api.library_schemas import CaptionBody, NamedRef
-from framevory_api.media_schemas import AssetDetailOut, DescriptionOut
+from framevory_api.media_schemas import AssetDetailOut, DescriptionOut, SegmentOut, VideoOut
 from framevory_api.services import Services
 from framevory_api.storage_schemas import AssetOut, AssetPage
 
@@ -60,9 +60,11 @@ def _fields(asset: Asset, versions: dict[tuple[UUID, str], str]) -> dict[str, ob
         "error_code": asset.error_code,
         "width": asset.width,
         "height": asset.height,
+        "duration_ms": asset.duration_ms,
         "captured_at": asset.captured_at,
         "thumbnail_url": _derivative_url(asset, DerivativeKind.THUMBNAIL, versions),
         "preview_url": _derivative_url(asset, DerivativeKind.PREVIEW, versions),
+        "proxy_url": _derivative_url(asset, DerivativeKind.PROXY, versions),
         "modified_at": asset.modified_at,
         "created_at": asset.created_at,
         "updated_at": asset.updated_at,
@@ -116,12 +118,40 @@ def description_out(description: Description) -> DescriptionOut:
     )
 
 
+def video_out(video: Video) -> VideoOut:
+    """Describe the streams of a video and its transcript state."""
+    return VideoOut.model_validate(video, from_attributes=True)
+
+
+def keyframe_url(tenant_id: UUID, asset_id: UUID, segment_id: UUID) -> str:
+    """Return the address of the keyframe of a scene."""
+    return f"{API_PATH}/orgs/{tenant_id}/assets/{asset_id}/segments/{segment_id}/keyframe"
+
+
+def segment_out(asset: Asset, segment: VideoSegment) -> SegmentOut:
+    """Describe a scene or a stretch of speech with the address of its keyframe."""
+    keyframe = None
+    if segment.keyframe_key is not None:
+        keyframe = keyframe_url(asset.tenant_id, asset.id, segment.id)
+    data = segment.caption.get("data", {}) if segment.caption else {}
+    return SegmentOut(
+        id=segment.id,
+        kind=SegmentKind(segment.kind),
+        start_ms=segment.start_ms,
+        end_ms=segment.end_ms,
+        text=segment.text,
+        description=data.get("description"),
+        keyframe_url=keyframe,
+    )
+
+
 async def asset_detail(
     db: Db, services: Services, access: OrgAccess, asset: Asset
 ) -> AssetDetailOut:
     """Describe an asset with its metadata, description and what members organized around it."""
     versions = await MediaService.current_derivatives(db, asset.tenant_id, [asset])
     description = await MediaService.description(db, asset)
+    video = await MediaService.video(db, asset)
     policies = await services.policies.get(db, access.tenant_id)
     favorites = await services.favorites.marked(db, access, [asset.id])
     collections = await services.collections.of_asset(db, access, asset.id)
@@ -135,6 +165,7 @@ async def asset_detail(
             "longitude": float(asset.longitude) if asset.longitude is not None else None,
             "indexed_at": asset.indexed_at,
             "description": description_out(description) if description else None,
+            "video": video_out(video) if video else None,
             "caption": asset.caption,
             "caption_at": asset.caption_at,
             "revision": asset.revision,
@@ -282,6 +313,91 @@ async def asset_preview(
     """Return the large JPEG of an asset."""
     return await send_derivative(
         asset_id, DerivativeKind.PREVIEW, access, services, db, v, if_none_match
+    )
+
+
+@router.get("/{asset_id}/segments")
+async def list_segments(
+    asset_id: UUID,
+    access: Member,
+    services: ServicesDep,
+    db: Db,
+    kind: SegmentKind | None = None,
+) -> list[SegmentOut]:
+    """List the scenes and speech of a video in time order."""
+    asset = await services.assets.get(db, access, asset_id)
+    segments = await services.media.segments(db, access, asset_id, kind)
+    return [segment_out(asset, segment) for segment in segments]
+
+
+@router.get(
+    "/{asset_id}/segments/{segment_id}/keyframe",
+    response_class=Response,
+    responses=DERIVATIVE_RESPONSES,
+)
+async def segment_keyframe(
+    asset_id: UUID,
+    segment_id: UUID,
+    access: Member,
+    services: ServicesDep,
+    db: Db,
+    if_none_match: Annotated[str | None, Header()] = None,
+) -> Response:
+    """Return the keyframe of a scene; a new version of the video gets new scene ids."""
+    segment = await services.media.keyframe(db, access, asset_id, segment_id)
+    etag = f'"{segment.version}-{segment.position}"'
+    headers = {**DERIVATIVE_HEADERS, "ETag": etag, "Cache-Control": IMMUTABLE}
+    if if_none_match == etag or segment.keyframe_key is None:
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    data = b"".join([chunk async for chunk in services.managed.bucket.stream(segment.keyframe_key)])
+    return Response(data, media_type="image/jpeg", headers=headers)
+
+
+@router.get(
+    "/{asset_id}/proxy",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"video/mp4": {}}}, 206: {}, 416: {}},
+)
+async def asset_proxy(
+    asset_id: UUID,
+    access: Member,
+    services: ServicesDep,
+    db: Db,
+    range_header: Annotated[str | None, Header(alias="Range")] = None,
+) -> StreamingResponse:
+    """Stream the preview video of a video, in byte ranges for the player."""
+    return await stream_proxy(asset_id, access, services, db, range_header)
+
+
+async def stream_proxy(
+    asset_id: UUID,
+    access: OrgAccess,
+    services: Services,
+    db: Db,
+    range_header: str | None,
+) -> StreamingResponse:
+    """Stream the preview video of a visible asset from managed storage."""
+    derivative = await services.media.derivative(db, access, asset_id, DerivativeKind.PROXY)
+    byte_range = parse_range(range_header, derivative.size)
+    headers = {
+        **DERIVATIVE_HEADERS,
+        "Accept-Ranges": "bytes",
+        "ETag": f'"{derivative.version}"',
+        "Cache-Control": REVALIDATE,
+    }
+    if byte_range is None:
+        headers["Content-Length"] = str(derivative.size)
+        status_code = status.HTTP_200_OK
+    else:
+        end = derivative.size - 1 if byte_range.end is None else byte_range.end
+        headers["Content-Length"] = str(end - byte_range.start + 1)
+        headers["Content-Range"] = f"bytes {byte_range.start}-{end}/{derivative.size}"
+        status_code = status.HTTP_206_PARTIAL_CONTENT
+    return StreamingResponse(
+        services.managed.bucket.stream(derivative.key, byte_range),
+        status_code=status_code,
+        media_type=derivative.media_type,
+        headers=headers,
     )
 
 

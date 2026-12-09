@@ -108,6 +108,13 @@ def confine(limits: Limits) -> None:
     _deny_syscalls(DENIED_SYSCALLS)
 
 
+async def _kill(process: asyncio.subprocess.Process) -> None:
+    """Stop a child and everything it started, then reap it."""
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(process.pid, signal.SIGKILL)
+    await asyncio.shield(process.wait())
+
+
 async def run_confined(argv: Sequence[str], payload: bytes, timeout_seconds: float) -> bytes:
     """Run a program with a clean environment and wall-clock limit; return its output."""
     process = await asyncio.create_subprocess_exec(
@@ -121,10 +128,11 @@ async def run_confined(argv: Sequence[str], payload: bytes, timeout_seconds: flo
     try:
         output, _ = await asyncio.wait_for(process.communicate(payload), timeout_seconds)
     except TimeoutError:
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(process.pid, signal.SIGKILL)
-        await process.wait()
+        await _kill(process)
         raise SandboxError("The decoder took too long", code="decoder_timeout") from None
+    except asyncio.CancelledError:
+        await _kill(process)
+        raise
     if process.returncode in LIMIT_SIGNALS:
         raise SandboxError("The decoder reached a resource limit", code="decoder_limit")
     if process.returncode != 0:

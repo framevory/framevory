@@ -4,7 +4,6 @@ from uuid import UUID
 
 from framevory.jobs.models import Job
 from framevory.jobs.service import JobRequest
-from framevory.media.models import DerivativeKind
 from framevory.storage.managed import ManagedStore
 
 CLEANUP_KIND = "derivatives.delete"
@@ -36,7 +35,4 @@ class DerivativeCleanup:
         if job.tenant_id is None:
             return
         for asset_id in job.payload["asset_ids"]:
-            for kind in DerivativeKind:
-                await self._managed.bucket.delete(
-                    self._managed.derivative_key(job.tenant_id, UUID(asset_id), kind)
-                )
+            await self._managed.delete_derivatives(job.tenant_id, UUID(asset_id))

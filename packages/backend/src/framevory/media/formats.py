@@ -34,7 +34,9 @@ INDEXED_TYPES = frozenset(IMAGE_TYPES.values()) & DECODED_TYPES
 
 
 def decoding_type(sniffed: str | None, declared: str | None) -> str | None:
-    """Choose how to decode a file: content wins, except for raw files built on TIFF."""
+    """Choose how to decode a file: content wins, except for formats built on another one."""
     if sniffed == "image/tiff" and declared in RAW_TYPES:
+        return declared
+    if sniffed == "video/x-matroska" and declared == "video/webm":
         return declared
     return sniffed

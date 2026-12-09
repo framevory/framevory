@@ -8,6 +8,7 @@ from framevory.jobs.service import JobRequest
 INDEX_KIND = "asset.index"
 DESCRIBE_KIND = "asset.describe"
 EMBED_KIND = "asset.embed"
+TRANSCRIBE_KIND = "asset.transcribe"
 
 
 def version_digest(version: str) -> str:
@@ -43,14 +44,32 @@ def describe_job(tenant_id: UUID, asset_id: UUID, digest: str, *, force: bool) -
     )
 
 
+def transcribe_job(tenant_id: UUID, asset_id: UUID, digest: str, *, force: bool) -> JobRequest:
+    """Ask the transcription provider for the speech of a video version."""
+    return JobRequest(
+        kind=TRANSCRIBE_KIND,
+        queue="inference",
+        idempotency_key=f"{TRANSCRIBE_KIND}:{asset_id}:{digest}",
+        tenant_id=tenant_id,
+        payload=_payload(asset_id, digest, force=force),
+    )
+
+
 def embed_job(
-    tenant_id: UUID, asset_id: UUID, digest: str, profile: str, *, force: bool
+    tenant_id: UUID,
+    asset_id: UUID,
+    digest: str,
+    profile: str,
+    *,
+    force: bool,
+    scope: str | None = None,
 ) -> JobRequest:
-    """Embed the description of an asset version with one profile."""
+    """Embed the texts of an asset version with one profile; a scope runs beside other runs."""
+    suffix = f":{scope}" if scope else ""
     return JobRequest(
         kind=EMBED_KIND,
         queue="embeddings",
-        idempotency_key=f"{EMBED_KIND}:{asset_id}:{digest}:{profile}",
+        idempotency_key=f"{EMBED_KIND}:{asset_id}:{digest}:{profile}{suffix}",
         tenant_id=tenant_id,
         payload={**_payload(asset_id, digest, force=force), "profile": profile},
     )

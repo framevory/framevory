@@ -1,9 +1,10 @@
+import asyncio
 import ipaddress
 import socket
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, BinaryIO
 
 import aiohttp
 from aiobotocore.config import AioConfig
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
 
 MISSING_CODES = frozenset({"404", "NoSuchKey", "NotFound", "NoSuchUpload"})
 MISSING_BUCKET_CODES = frozenset({"404", "NoSuchBucket", "NotFound"})
+UPLOAD_PART_BYTES = 16 * 1024**2
 
 
 @dataclass(frozen=True)
@@ -216,6 +218,28 @@ class S3Bucket:
             )
         except (ClientError, BotoCoreError, aiohttp.ClientError, OSError) as exc:
             raise StorageUnavailableError("The upload cannot be completed") from exc
+
+    async def upload_file(
+        self, key: str, file: BinaryIO, content_type: str, part_bytes: int = UPLOAD_PART_BYTES
+    ) -> None:
+        """Store an open file from its current position, in parts when it is large."""
+        chunk = await asyncio.to_thread(file.read, part_bytes)
+        if len(chunk) < part_bytes:
+            await self.put(key, chunk, content_type)
+            return
+        upload_id = await self.create_multipart(key, content_type)
+        parts: list[UploadedPart] = []
+        try:
+            while chunk:
+                number = len(parts) + 1
+                parts.append(
+                    UploadedPart(number, await self.upload_part(key, upload_id, number, chunk))
+                )
+                chunk = await asyncio.to_thread(file.read, part_bytes)
+            await self.complete_multipart(key, upload_id, parts)
+        except BaseException:
+            await self.abort_multipart(key, upload_id)
+            raise
 
     async def abort_multipart(self, key: str, upload_id: str) -> None:
         """Abort an upload and free its parts; an unknown upload is not an error."""

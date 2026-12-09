@@ -114,6 +114,26 @@ class SandboxConfig(StrictModel):
     timeout_seconds: int = Field(default=180, ge=5, le=7200)
 
 
+class VideoConfig(StrictModel):
+    """Scene detection, keyframes, preview video and audio for transcription."""
+
+    max_duration_seconds: int = Field(default=4 * 3600, ge=10, le=24 * 3600)
+    analysis_fps: float = Field(default=4.0, gt=0, le=30)
+    scene_threshold: float = Field(default=27.0, gt=0, le=255)
+    min_scene_seconds: float = Field(default=2.0, ge=0, le=600)
+    max_segment_seconds: int = Field(default=60, ge=5, le=3600)
+    max_keyframes: int = Field(default=24, ge=1, le=200)
+    keyframe_size: int = Field(default=768, ge=128, le=2048)
+    proxy: bool = True
+    proxy_short_side: int = Field(default=720, ge=144, le=2160)
+    proxy_crf: int = Field(default=28, ge=15, le=40)
+    proxy_audio_kbps: int = Field(default=96, ge=32, le=320)
+    max_proxy_mb: int = Field(default=4096, ge=16, le=65_536)
+    transcription_chunk_seconds: int = Field(default=600, ge=60, le=1800)
+    silence_dbfs: float = Field(default=-50.0, ge=-100, le=0)
+    cpu_seconds_per_minute: int = Field(default=60, ge=1, le=3600)
+
+
 class MediaConfig(StrictModel):
     """Media decoding, derivatives, metadata privacy and duplicate detection."""
 
@@ -126,6 +146,7 @@ class MediaConfig(StrictModel):
     description_language: str = Field(default="English", pattern=r"^[A-Za-z][A-Za-z ()-]{1,39}$")
     duplicate_distance: int = Field(default=6, ge=0, le=16)
     sandbox: SandboxConfig = Field(default_factory=SandboxConfig)
+    video: VideoConfig = Field(default_factory=VideoConfig)
 
     @model_validator(mode="after")
     def check_sizes(self) -> Self:

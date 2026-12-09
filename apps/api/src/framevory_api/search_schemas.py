@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import Field, StringConstraints, model_validator
 
+from framevory.media.models import SegmentKind
 from framevory.search.query import MediaKind, Orientation, ParsedFilter, SearchFilters
 from framevory.search.service import MatchedField, SearchMode
 from framevory_api.schemas import ApiModel
@@ -73,15 +74,25 @@ class SearchRequestBody(ApiModel):
     cursor: str | None = Field(default=None, max_length=64)
 
 
+class SegmentMatchOut(ApiModel):
+    """A moment of a video that matched; the text is a plain-text excerpt."""
+
+    id: UUID
+    kind: SegmentKind
+    start_ms: int
+    end_ms: int
+    text: str
+    keyframe_url: str | None
+
+
 class SearchHitOut(ApiModel):
-    """One result with the evidence for why it matched; segments are for video moments."""
+    """One result with the evidence for why it matched and its best video moments."""
 
     asset_id: UUID
-    segment_id: UUID | None = None
-    start_ms: int | None = None
     score: float
     matched_fields: list[MatchedField]
     summary: str | None
+    segments: list[SegmentMatchOut]
     asset: AssetOut
 
 

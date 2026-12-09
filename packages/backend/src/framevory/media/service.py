@@ -10,10 +10,17 @@ from framevory.audit.models import AuditResult
 from framevory.audit.service import AuditEntry, AuditLog
 from framevory.common.clock import utcnow
 from framevory.common.errors import ConflictError, NotFoundError
+from framevory.jobs.models import Job
 from framevory.jobs.service import JobQueue
-from framevory.media.formats import VIDEO_MEDIA_TYPES
-from framevory.media.jobs import embed_job, index_job, version_digest
-from framevory.media.models import Derivative, DerivativeKind, Description
+from framevory.media.jobs import INDEX_KIND, embed_job, index_job, version_digest
+from framevory.media.models import (
+    Derivative,
+    DerivativeKind,
+    Description,
+    SegmentKind,
+    Video,
+    VideoSegment,
+)
 from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Role
 
@@ -66,14 +73,53 @@ class MediaService:
             return None
         return description
 
+    @staticmethod
+    async def video(db: AsyncSession, asset: Asset) -> Video | None:
+        """Return the stream metadata of the asset's current version, if it is a video."""
+        video = await db.get(Video, (asset.tenant_id, asset.id))
+        if video is None or video.version != version_digest(asset.version):
+            return None
+        return video
+
+    async def segments(
+        self, db: AsyncSession, access: OrgAccess, asset_id: UUID, kind: SegmentKind | None
+    ) -> Sequence[VideoSegment]:
+        """Return the scenes and speech of a visible video in time order."""
+        asset = await self._assets.get(db, access, asset_id)
+        statement = select(VideoSegment).where(
+            VideoSegment.tenant_id == access.tenant_id,
+            VideoSegment.asset_id == asset.id,
+            VideoSegment.version == version_digest(asset.version),
+        )
+        if kind is not None:
+            statement = statement.where(VideoSegment.kind == kind)
+        return (
+            await db.scalars(
+                statement.order_by(VideoSegment.start_ms, VideoSegment.kind, VideoSegment.position)
+            )
+        ).all()
+
+    async def keyframe(
+        self, db: AsyncSession, access: OrgAccess, asset_id: UUID, segment_id: UUID
+    ) -> VideoSegment:
+        """Return a scene of a visible video that has a keyframe, or raise not found."""
+        asset = await self._assets.get(db, access, asset_id)
+        segment = await db.get(VideoSegment, (access.tenant_id, segment_id))
+        if (
+            segment is None
+            or segment.asset_id != asset.id
+            or segment.keyframe_key is None
+            or segment.version != version_digest(asset.version)
+        ):
+            raise NotFoundError("The keyframe does not exist", code="keyframe_not_found")
+        return segment
+
     async def reindex(self, db: AsyncSession, access: OrgAccess, asset_id: UUID) -> Asset:
         """Decode and describe an asset again; editors and admins only."""
         access.require(Role.EDITOR)
         asset = await self._assets.get(db, access, asset_id)
         if asset.status == AssetStatus.MISSING:
             raise ConflictError("The file is missing from its source", code="asset_missing")
-        if asset.media_type in VIDEO_MEDIA_TYPES:
-            raise ConflictError("Video indexing is not available yet", code="not_supported")
         await self._jobs.enqueue(
             db, index_job(access.tenant_id, asset.id, asset.version, force=True)
         )
@@ -141,3 +187,18 @@ class MediaService:
             ),
         )
         return asset
+
+    @staticmethod
+    async def job_cancelled(db: AsyncSession, job: Job) -> None:
+        """Mark an asset whose indexing was cancelled, so that it does not stay pending."""
+        if job.kind != INDEX_KIND or job.tenant_id is None:
+            return
+        await db.execute(
+            update(Asset)
+            .where(
+                Asset.tenant_id == job.tenant_id,
+                Asset.id == UUID(str(job.payload["asset_id"])),
+                Asset.status == AssetStatus.PENDING,
+            )
+            .values(status=AssetStatus.FAILED, error_code="cancelled")
+        )

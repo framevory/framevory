@@ -328,6 +328,17 @@
             "title": "Download Allowed",
             "type": "boolean"
           },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
           "error_code": {
             "anyOf": [
               {
@@ -456,6 +467,17 @@
             ],
             "title": "Preview Url"
           },
+          "proxy_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proxy Url"
+          },
           "revision": {
             "title": "Revision",
             "type": "integer"
@@ -499,6 +521,16 @@
             "title": "Updated At",
             "type": "string"
           },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "width": {
             "anyOf": [
               {
@@ -522,9 +554,11 @@
           "error_code",
           "width",
           "height",
+          "duration_ms",
           "captured_at",
           "thumbnail_url",
           "preview_url",
+          "proxy_url",
           "modified_at",
           "created_at",
           "updated_at",
@@ -533,6 +567,7 @@
           "longitude",
           "indexed_at",
           "description",
+          "video",
           "caption",
           "caption_at",
           "revision",
@@ -565,6 +600,17 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
           },
           "error_code": {
             "anyOf": [
@@ -631,6 +677,17 @@
             ],
             "title": "Preview Url"
           },
+          "proxy_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proxy Url"
+          },
           "sha256": {
             "anyOf": [
               {
@@ -693,9 +750,11 @@
           "error_code",
           "width",
           "height",
+          "duration_ms",
           "captured_at",
           "thumbnail_url",
           "preview_url",
+          "proxy_url",
           "modified_at",
           "created_at",
           "updated_at"
@@ -2597,7 +2656,9 @@
           "name",
           "folder",
           "description",
-          "semantic"
+          "semantic",
+          "scene",
+          "speech"
         ],
         "title": "MatchedField",
         "type": "string"
@@ -3160,6 +3221,17 @@
             ],
             "title": "Download Url"
           },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
           "height": {
             "anyOf": [
               {
@@ -3202,6 +3274,17 @@
             ],
             "title": "Preview Url"
           },
+          "proxy_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proxy Url"
+          },
           "thumbnail_url": {
             "anyOf": [
               {
@@ -3231,9 +3314,11 @@
           "media_type",
           "width",
           "height",
+          "duration_ms",
           "captured_at",
           "thumbnail_url",
           "preview_url",
+          "proxy_url",
           "download_url"
         ],
         "title": "PublicAssetOut",
@@ -3529,7 +3614,7 @@
       },
       "SearchHitOut": {
         "additionalProperties": false,
-        "description": "One result with the evidence for why it matched; segments are for video moments.",
+        "description": "One result with the evidence for why it matched and its best video moments.",
         "properties": {
           "asset": {
             "$ref": "#/components/schemas/AssetOut"
@@ -3550,28 +3635,12 @@
             "title": "Score",
             "type": "number"
           },
-          "segment_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Segment Id"
-          },
-          "start_ms": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Start Ms"
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentMatchOut"
+            },
+            "title": "Segments",
+            "type": "array"
           },
           "summary": {
             "anyOf": [
@@ -3590,6 +3659,7 @@
           "score",
           "matched_fields",
           "summary",
+          "segments",
           "asset"
         ],
         "title": "SearchHitOut",
@@ -3700,6 +3770,121 @@
           }
         },
         "title": "SearchRequestBody",
+        "type": "object"
+      },
+      "SegmentKind": {
+        "description": "What marks a time span of a video.",
+        "enum": [
+          "scene",
+          "speech"
+        ],
+        "title": "SegmentKind",
+        "type": "string"
+      },
+      "SegmentMatchOut": {
+        "additionalProperties": false,
+        "description": "A moment of a video that matched; the text is a plain-text excerpt.",
+        "properties": {
+          "end_ms": {
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "keyframe_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyframe Url"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SegmentKind"
+          },
+          "start_ms": {
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "start_ms",
+          "end_ms",
+          "text",
+          "keyframe_url"
+        ],
+        "title": "SegmentMatchOut",
+        "type": "object"
+      },
+      "SegmentOut": {
+        "additionalProperties": false,
+        "description": "A scene or a stretch of speech of a video; text from AI models is plain text.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end_ms": {
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "keyframe_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyframe Url"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SegmentKind"
+          },
+          "start_ms": {
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "start_ms",
+          "end_ms",
+          "text",
+          "description",
+          "keyframe_url"
+        ],
+        "title": "SegmentOut",
         "type": "object"
       },
       "SessionInfo": {
@@ -4360,6 +4545,19 @@
         "title": "TaskLimitsOut",
         "type": "object"
       },
+      "TranscriptStatus": {
+        "description": "Whether the speech of a video has a transcript.",
+        "enum": [
+          "none",
+          "silent",
+          "unavailable",
+          "pending",
+          "done",
+          "failed"
+        ],
+        "title": "TranscriptStatus",
+        "type": "string"
+      },
       "UploadCreate": {
         "additionalProperties": false,
         "description": "A file the client is about to send.",
@@ -4696,6 +4894,102 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VideoOut": {
+        "additionalProperties": false,
+        "description": "Stream metadata of a video and the state of its transcript.",
+        "properties": {
+          "audio_codec": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Codec"
+          },
+          "container": {
+            "title": "Container",
+            "type": "string"
+          },
+          "frame_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame Rate"
+          },
+          "proxy_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proxy Error"
+          },
+          "transcript_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Language"
+          },
+          "transcript_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Model"
+          },
+          "transcript_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Provider"
+          },
+          "transcript_status": {
+            "$ref": "#/components/schemas/TranscriptStatus"
+          },
+          "video_codec": {
+            "title": "Video Codec",
+            "type": "string"
+          }
+        },
+        "required": [
+          "container",
+          "video_codec",
+          "audio_codec",
+          "frame_rate",
+          "proxy_error",
+          "transcript_status",
+          "transcript_language",
+          "transcript_provider",
+          "transcript_model"
+        ],
+        "title": "VideoOut",
         "type": "object"
       }
     }
@@ -6704,6 +6998,78 @@
         ]
       }
     },
+    "/api/v1/orgs/{org_id}/assets/{asset_id}/proxy": {
+      "get": {
+        "description": "Stream the preview video of a video, in byte ranges for the player.",
+        "operationId": "asset_proxy_api_v1_orgs__org_id__assets__asset_id__proxy_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Range"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "video/mp4": {}
+            },
+            "description": "Successful Response"
+          },
+          "206": {
+            "description": "Partial Content"
+          },
+          "416": {
+            "description": "Range Not Satisfiable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Asset Proxy",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/assets/{asset_id}/reindex": {
       "post": {
         "description": "Decode and describe an asset again.",
@@ -6753,6 +7119,159 @@
           }
         },
         "summary": "Reindex Asset",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/assets/{asset_id}/segments": {
+      "get": {
+        "description": "List the scenes and speech of a video in time order.",
+        "operationId": "list_segments_api_v1_orgs__org_id__assets__asset_id__segments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SegmentKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SegmentOut"
+                  },
+                  "title": "Response List Segments Api V1 Orgs  Org Id  Assets  Asset Id  Segments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Segments",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/assets/{asset_id}/segments/{segment_id}/keyframe": {
+      "get": {
+        "description": "Return the keyframe of a scene; a new version of the video gets new scene ids.",
+        "operationId": "segment_keyframe_api_v1_orgs__org_id__assets__asset_id__segments__segment_id__keyframe_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "segment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Segment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-none-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "Not modified"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Segment Keyframe",
         "tags": [
           "assets"
         ]
@@ -9195,6 +9714,60 @@
         ]
       }
     },
+    "/api/v1/orgs/{org_id}/jobs/{job_id}/cancel": {
+      "post": {
+        "description": "Stop a waiting or running job; admins only.",
+        "operationId": "cancel_job_api_v1_orgs__org_id__jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/jobs/{job_id}/retry": {
       "post": {
         "description": "Run a failed job again; admins only.",
@@ -10976,6 +11549,68 @@
           }
         },
         "summary": "Shared Preview",
+        "tags": [
+          "public shares"
+        ]
+      }
+    },
+    "/api/v1/public/shares/current/assets/{asset_id}/proxy": {
+      "get": {
+        "description": "Stream the preview video of a shared video.",
+        "operationId": "shared_proxy_api_v1_public_shares_current_assets__asset_id__proxy_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Range"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "video/mp4": {}
+            },
+            "description": "Successful Response"
+          },
+          "206": {
+            "description": "Partial Content"
+          },
+          "416": {
+            "description": "Range Not Satisfiable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shared Proxy",
         "tags": [
           "public shares"
         ]

@@ -8,9 +8,9 @@ from PIL import Image, ImageStat
 from pydantic import ValidationError
 
 from framevory.config.schema import MediaConfig
-from framevory.media.decoder import dhash
 from framevory.media.decoding import MediaDecoder
 from framevory.media.duplicates import has_detail
+from framevory.media.imaging import dhash
 from framevory.media.protocol import DecodeReply, DecodeResult, DerivativeFile, MediaError
 from framevory.media.sandbox import SandboxError, run_confined
 from media_files import FORMATS, encode, jpeg, picture, png_bomb, svg

@@ -423,6 +423,7 @@ async def test_derivatives_are_removed_with_their_assets(
         services.managed.derivative_key(UUID(alpha), UUID(assets[name]["id"]), kind)
         for name in ("photo.jpg", "local.jpg")
         for kind in DerivativeKind
+        if kind != DerivativeKind.PROXY
     ]
     for key in keys:
         await services.managed.bucket.head(key)

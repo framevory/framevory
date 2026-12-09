@@ -2,6 +2,7 @@ import os
 import stat
 import sys
 from pathlib import Path
+from typing import BinaryIO
 
 from pydantic import ValidationError
 
@@ -59,12 +60,19 @@ class MediaDecoder:
     @staticmethod
     def read(output_dir: Path, derivative: DerivativeFile) -> bytes:
         """Read a file that the decoder wrote, refusing links, special files and large files."""
-        try:
-            fd = os.open(output_dir / derivative.file, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        except OSError as exc:
-            raise MediaError("The decoder output is missing", code="decoder_failed") from exc
-        with os.fdopen(fd, "rb") as file:
-            info = os.fstat(file.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_size != derivative.size:
-                raise MediaError("The decoder output is not valid", code="decoder_failed")
+        with open_output(output_dir, derivative.file, derivative.size) as file:
             return file.read(OUTPUT_BYTES)
+
+
+def open_output(output_dir: Path, name: str, size: int) -> BinaryIO:
+    """Open a file that a child wrote, refusing links, special files and other sizes."""
+    try:
+        fd = os.open(output_dir / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as exc:
+        raise MediaError("The decoder output is missing", code="decoder_failed") from exc
+    file = os.fdopen(fd, "rb")
+    info = os.fstat(file.fileno())
+    if not stat.S_ISREG(info.st_mode) or info.st_size != size:
+        file.close()
+        raise MediaError("The decoder output is not valid", code="decoder_failed")
+    return file

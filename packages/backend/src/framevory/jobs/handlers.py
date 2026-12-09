@@ -15,7 +15,10 @@ from framevory.media.decoding import MediaDecoder
 from framevory.media.describer import AssetDescriber, AssetEmbedder
 from framevory.media.duplicates import DuplicateFinder
 from framevory.media.indexer import AssetIndexer
-from framevory.media.jobs import DESCRIBE_KIND, EMBED_KIND, INDEX_KIND
+from framevory.media.jobs import DESCRIBE_KIND, EMBED_KIND, INDEX_KIND, TRANSCRIBE_KIND
+from framevory.media.transcriber import AssetTranscriber
+from framevory.media.video import VideoProcessor
+from framevory.media.video_indexing import VideoIndexer
 from framevory.search.assistant import ConversationPurge
 from framevory.sources.service import SourceService
 from framevory.sources.sync import SourceSyncer
@@ -47,6 +50,16 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
         context.jobs,
     )
     profiles = config.ai.embedding_profiles()
+    duplicates = DuplicateFinder(config.media.duplicate_distance)
+    video = VideoIndexer(
+        factory,
+        managed,
+        VideoProcessor(config.media),
+        duplicates,
+        jobs,
+        context.ai.settings,
+        config.media,
+    )
     return {
         "upload.verify": UploadVerifier(factory, managed, jobs, context.audit),
         "source.sync": SourceSyncer(factory, context.sources, jobs),
@@ -64,10 +77,11 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
             context.sources,
             managed,
             MediaDecoder(config.media),
-            DuplicateFinder(config.media.duplicate_distance),
+            duplicates,
             jobs,
             context.ai.settings,
             config.media,
+            video,
         ),
         DESCRIBE_KIND: AssetDescriber(
             factory,
@@ -78,6 +92,7 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
             config.media.description_language,
         ),
         EMBED_KIND: AssetEmbedder(factory, context.ai.gateway, profiles),
+        TRANSCRIBE_KIND: AssetTranscriber(factory, managed, context.ai.gateway, jobs, profiles),
     }
 
 

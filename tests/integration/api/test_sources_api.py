@@ -68,10 +68,10 @@ async def test_local_folder_is_scanned_and_served(
     roots = (await alice.get(f"orgs/{alpha}/local-roots")).json()
     assert roots == [{"id": "media", "display_name": "Media"}]
     source = (await alice.post(f"orgs/{alpha}/sources", json=_local("Archive"))).json()
-    assert await run_jobs(storage_app) == 2
+    assert await run_jobs(storage_app) == 3
     assert await _names(alice, alpha, source["id"]) == {
         "beach.jpg": "failed",
-        "clip.mp4": "pending",
+        "clip.mp4": "failed",
     }
     assets = (await alice.get(f"orgs/{alpha}/assets")).json()["items"]
     beach = next(item for item in assets if item["name"] == "beach.jpg")
@@ -84,13 +84,12 @@ async def test_local_folder_is_scanned_and_served(
     await run_jobs(storage_app)
     assert await _names(alice, alpha, source["id"]) == {
         "beach.jpg": "missing",
-        "clip.mp4": "pending",
+        "clip.mp4": "failed",
         "new.png": "failed",
     }
     jobs = (await alice.get(f"orgs/{alpha}/jobs")).json()["items"]
     assert [(job["kind"], job["state"]) for job in jobs] == [
-        ("asset.index", "failed"),
-        ("asset.index", "failed"),
+        *[("asset.index", "failed")] * 3,
         ("source.sync", "succeeded"),
     ]
     assert (await alice.post(f"orgs/{alpha}/sources/{source['id']}/test")).status_code == 204

@@ -70,6 +70,7 @@ class Asset(Base):
     latitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
     longitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
     phash: Mapped[int | None] = mapped_column(BigInteger)
+    duration_ms: Mapped[int | None]
     indexed_at: Mapped[datetime | None]
     modified_at: Mapped[datetime | None]
     last_seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
