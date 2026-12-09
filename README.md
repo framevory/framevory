@@ -59,6 +59,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and code style.
 - [Configuration](docs/configuration.md)
 - [Administration](docs/administration.md)
 - [API errors](docs/api-errors.md)
+- [Security](docs/security.md)
 
 ## License
 
