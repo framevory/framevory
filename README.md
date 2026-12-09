@@ -16,7 +16,7 @@ Framevory is being built to:
 - Find assets with natural-language search that combines keyword and semantic retrieval, and
   return video timestamps.
 - Keep every organization isolated and respect source and collection permissions.
-- Run fully self-hosted with Docker Compose. No vendor cloud account, no mandatory telemetry.
+- Run fully self-hosted with Docker Compose. No vendor cloud account and no telemetry.
 
 Framevory does not perform facial recognition or automated identification of people.
 
