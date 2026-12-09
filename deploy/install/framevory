@@ -292,7 +292,7 @@ restore_snapshot() {
 }
 
 drill_database() {
-  local dump="$1" image container tables
+  local dump="$1" image container tables protected
   image="$(release_value FRAMEVORY_POSTGRES_IMAGE)"
   container="framevory-drill-$(random_hex 4)"
   docker run -d --rm --name "$container" --network none \
@@ -311,6 +311,11 @@ drill_database() {
   tables="$(docker exec "$container" psql -U postgres -d drill -Atc \
     "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")"
   say "Database restored: $tables tables"
+  protected="$(docker exec "$container" psql -U postgres -d drill -Atc \
+    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity")"
+  [[ "$protected" -gt 0 ]] || die "the restored database has no row-level security"
+  say "Row-level security: $protected tables"
   docker exec "$container" psql -U postgres -d drill -Atc \
     "SELECT 'users ' || count(*) FROM users UNION ALL SELECT 'assets ' || count(*) FROM assets"
   docker stop "$container" >/dev/null
