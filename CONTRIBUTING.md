@@ -15,6 +15,7 @@ All checks run in containers, so you only need Docker and Bash:
 ```bash
 scripts/check-backend.sh   # ruff, mypy, pytest
 scripts/check-web.sh       # eslint, prettier, vitest, build
+scripts/check-shell.sh     # shellcheck
 ```
 
 The continuous integration pipeline runs the same scripts, a Compose smoke test and a secret scan.
