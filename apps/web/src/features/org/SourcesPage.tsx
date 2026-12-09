@@ -1,8 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import { type UseFormRegisterReturn, useForm, useWatch } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
@@ -20,9 +20,17 @@ import { api, unwrap, type Schemas } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
 import { useOrganization } from "../../lib/session";
+import {
+  AddCloudSource,
+  cloudFolder,
+  ConnectResult,
+  isCloud,
+  openConsent,
+  UpstreamGroups,
+} from "./CloudSources";
+import { AccessFields, orgPath, useRefresh } from "./sourceShared";
 
 type Source = Schemas["SourceOut"];
-type Access = Schemas["SourceAccess"];
 
 const name = z.string().trim().min(1).max(200);
 const localSchema = z.object({
@@ -60,7 +68,10 @@ export function SourcesPage() {
     <>
       <PageHeader title={t("sources.title", { organization: organization.name })} />
       <div className="space-y-6">
+        <ConnectResult />
         <SourceList orgId={organization.id} />
+        <UpstreamGroups orgId={organization.id} />
+        <AddCloudSource orgId={organization.id} />
         <AddLocalSource orgId={organization.id} />
         <AddS3Source orgId={organization.id} />
         <JobList orgId={organization.id} />
@@ -69,21 +80,10 @@ export function SourcesPage() {
   );
 }
 
-/** Return the path parameters of an organization. */
-function orgPath(orgId: string) {
-  return { params: { path: { org_id: orgId } } };
-}
-
-/** Refresh sources, jobs and assets after a change. */
-function useRefresh(orgId: string) {
-  const queryClient = useQueryClient();
-  return async () => {
-    await Promise.all(
-      ["sources", "jobs", "assets"].map((key) =>
-        queryClient.invalidateQueries({ queryKey: [key, orgId] }),
-      ),
-    );
-  };
+/** Return the actions of a source; cloud sources can be reconnected. */
+function actions(source: Source) {
+  const base = ["sync", "test", "pause", "delete"] as const;
+  return isCloud(source) ? (["reconnect", ...base] as const) : base;
 }
 
 /** Sources with their state and actions. */
@@ -111,6 +111,12 @@ function SourceList({ orgId }: { orgId: string }) {
           api.POST("/api/v1/orgs/{org_id}/sources/{source_id}/test", sourcePath(source)),
         );
         setNotice(t("sources.testPassed", { name: source.name }));
+      } else if (kind === "reconnect") {
+        openConsent(
+          await unwrap(
+            api.POST("/api/v1/orgs/{org_id}/sources/{source_id}/reconnect", sourcePath(source)),
+          ),
+        );
       } else if (kind === "pause") {
         await unwrap(
           api.PATCH("/api/v1/orgs/{org_id}/sources/{source_id}", {
@@ -138,9 +144,15 @@ function SourceList({ orgId }: { orgId: string }) {
           <li key={source.id} className="flex flex-wrap items-center gap-3 py-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{source.name}</p>
+              {isCloud(source) && (
+                <p className="truncate text-sm text-neutral-500">{cloudFolder(source)}</p>
+              )}
               <p className="text-sm text-neutral-500">
                 {t(`sources.kinds.${source.kind}`)} · {t(`sources.statuses.${source.status}`)}
                 {source.access === "restricted" && ` · ${t("sources.restricted")}`}
+                {isCloud(source) &&
+                  source.permissions === "upstream" &&
+                  ` · ${t("sources.cloud.upstream")}`}
                 {source.last_sync_at &&
                   ` · ${t("sources.lastSync", { time: formatDateTime(source.last_sync_at, i18n.language) })}`}
               </p>
@@ -154,7 +166,7 @@ function SourceList({ orgId }: { orgId: string }) {
             </div>
             {source.kind !== "managed" && (
               <div className="flex flex-wrap gap-2">
-                {(["sync", "test", "pause", "delete"] as const).map((kind) => (
+                {actions(source).map((kind) => (
                   <Button
                     key={kind}
                     variant={kind === "delete" ? "danger" : "secondary"}
@@ -183,51 +195,6 @@ function SourceList({ orgId }: { orgId: string }) {
         ))}
       </ul>
     </Card>
-  );
-}
-
-/** Access level and groups of a new source. */
-function AccessFields({
-  orgId,
-  access,
-  accessField,
-  groupField,
-}: {
-  orgId: string;
-  access: Access;
-  accessField: UseFormRegisterReturn;
-  groupField: UseFormRegisterReturn;
-}) {
-  const { t } = useTranslation();
-  const groups = useQuery({
-    queryKey: ["groups", orgId],
-    queryFn: () => unwrap(api.GET("/api/v1/orgs/{org_id}/groups", orgPath(orgId))),
-  });
-  return (
-    <>
-      <Field label={t("sources.access")}>
-        {(id) => (
-          <Select id={id} {...accessField}>
-            <option value="organization">{t("sources.accessOrganization")}</option>
-            <option value="restricted">{t("sources.accessRestricted")}</option>
-          </Select>
-        )}
-      </Field>
-      {access === "restricted" && (
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">{t("sources.groups")}</legend>
-          {groups.data?.length === 0 && (
-            <p className="text-sm text-neutral-500">{t("sources.noGroups")}</p>
-          )}
-          {groups.data?.map((group) => (
-            <label key={group.id} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" value={group.id} {...groupField} />
-              {group.name}
-            </label>
-          ))}
-        </fieldset>
-      )}
-    </>
   );
 }
 

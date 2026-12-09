@@ -1,6 +1,6 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { App } from "../../app/App";
 import { mockApi, ORGANIZATION, problem, USER } from "../../test/mockApi";
@@ -14,14 +14,29 @@ const LOCAL = {
   settings: { root_id: "media", subpath: "2026" },
   access: "organization",
   group_ids: [],
+  permissions: "source",
   status: "error",
   last_error_code: "folder_not_found",
   last_sync_at: null,
   created_at: "2026-12-08T10:00:00Z",
 };
+const DRIVE = {
+  ...LOCAL,
+  id: "0190a000-0000-7000-8000-000000000302",
+  kind: "google_drive",
+  name: "Shoot",
+  settings: { account: "ada@example.com", root_id: "g1", root_name: "Shoot 2026", drive_id: null },
+  permissions: "upstream",
+  last_error_code: "credentials_revoked",
+};
+const DESIGN = "group:google_drive:design@corp.test";
 
 /** Render the sources page of the test organization. */
-function renderSources(handlers: Parameters<typeof mockApi>[0] = {}, role = "admin") {
+function renderSources(
+  handlers: Parameters<typeof mockApi>[0] = {},
+  role = "admin",
+  entry = "/org-admin/studio/sources",
+) {
   const calls = mockApi({
     "GET /api/v1/me": () => Response.json(USER),
     "GET /api/v1/orgs": () => Response.json([{ ...ORGANIZATION, role }]),
@@ -31,7 +46,7 @@ function renderSources(handlers: Parameters<typeof mockApi>[0] = {}, role = "adm
     [`GET ${ORG}/jobs`]: () => Response.json({ items: [], next_cursor: null }),
     ...handlers,
   });
-  render(<App history={createMemoryHistory({ initialEntries: ["/org-admin/studio/sources"] })} />);
+  render(<App history={createMemoryHistory({ initialEntries: [entry] })} />);
   return calls;
 }
 
@@ -40,7 +55,9 @@ describe("sources", () => {
     renderSources();
     expect(await screen.findByText("Archive")).toBeInTheDocument();
     expect(screen.getByText(/Server folder · Error/)).toBeInTheDocument();
-    expect(screen.getByText("This folder does not exist on the server.")).toBeInTheDocument();
+    expect(
+      screen.getByText("The folder does not exist or Framevory cannot read it."),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sources" })).toBeInTheDocument();
   });
 
@@ -82,6 +99,80 @@ describe("sources", () => {
     fireEvent.click(form.getByRole("button", { name: "Add source" }));
     expect(
       await screen.findByText("Framevory does not connect to this address."),
+    ).toBeInTheDocument();
+  });
+
+  it("connects a cloud folder through the provider consent page", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { origin: window.location.origin, assign });
+    const calls = renderSources({
+      [`GET ${ORG}/connectors`]: () =>
+        Response.json([{ provider: "google_drive" }, { provider: "microsoft" }]),
+      [`POST ${ORG}/sources/connect`]: () =>
+        Response.json({ authorize_url: "https://accounts.example.test/consent" }),
+    });
+    const form = await findForm("Connect a cloud folder");
+    fireEvent.change(form.getByLabelText("Service"), { target: { value: "microsoft" } });
+    fireEvent.input(form.getByLabelText("Name"), { target: { value: "Projects" } });
+    fireEvent.input(form.getByLabelText("Folder link"), {
+      target: { value: "https://contoso.sharepoint.com/:f:/s/team/projects" },
+    });
+    fireEvent.change(form.getByLabelText("Who sees the files"), { target: { value: "source" } });
+    fireEvent.click(form.getByRole("button", { name: "Connect" }));
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith("https://accounts.example.test/consent");
+    });
+    const connect = calls.find((request) => request.url.endsWith("/sources/connect"));
+    expect(await connect?.json()).toEqual({
+      provider: "microsoft",
+      name: "Projects",
+      folder_url: "https://contoso.sharepoint.com/:f:/s/team/projects",
+      permissions: "source",
+      access: "organization",
+      group_ids: [],
+    });
+  });
+
+  it("shows a cloud source, reconnects it and maps an upstream group", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { origin: window.location.origin, assign });
+    const calls = renderSources({
+      [`GET ${ORG}/sources`]: () => Response.json([DRIVE]),
+      [`GET ${ORG}/sources/${DRIVE.id}/principals`]: () =>
+        Response.json([{ principal: DESIGN, files: 2, group_ids: [] }]),
+      [`GET ${ORG}/groups/${GROUP.id}/principals`]: () =>
+        Response.json({ principals: ["domain:corp.test"] }),
+      [`PUT ${ORG}/groups/${GROUP.id}/principals`]: async (request) =>
+        Response.json(await request.json()),
+      [`POST ${ORG}/sources/${DRIVE.id}/reconnect`]: () =>
+        Response.json({ authorize_url: "https://accounts.example.test/again" }),
+    });
+    expect(await screen.findByText("ada@example.com · Shoot 2026")).toBeInTheDocument();
+    expect(screen.getByText(/Google Drive · Error · Upstream permissions/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The service no longer accepts the access of this source. Select Reconnect.",
+      ),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("· 2 files")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Give Group design@corp.test files to Photographers"));
+    await waitFor(() => {
+      expect(calls.some((request) => request.method === "PUT")).toBe(true);
+    });
+    const put = calls.find((request) => request.method === "PUT");
+    expect(await put?.json()).toEqual({ principals: ["domain:corp.test", DESIGN] });
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith("https://accounts.example.test/again");
+    });
+  });
+
+  it("explains the result of a connection", async () => {
+    renderSources({}, "admin", "/org-admin/studio/sources?connect_error=folder_not_found");
+    expect(
+      await screen.findByText("The folder does not exist or Framevory cannot read it.", {
+        selector: "[role=alert] *, [role=alert]",
+      }),
     ).toBeInTheDocument();
   });
 
