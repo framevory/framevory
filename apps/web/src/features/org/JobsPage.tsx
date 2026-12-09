@@ -12,7 +12,9 @@ import { OrgPage } from "../library/OrgPage";
 const PAGE_SIZE = 50;
 const POLL_MS = 5000;
 
-/** Background jobs of the organization; admins retry failed ones. */
+const ACTIVE_STATES = new Set(["pending", "running", "retry_wait"]);
+
+/** Background jobs of the organization; admins retry failed ones and cancel active ones. */
 export function JobsPage() {
   const { orgSlug } = useParams({ from: "/org-admin/$orgSlug/jobs" });
   return (
@@ -47,6 +49,18 @@ function Jobs({ organization }: { organization: Organization }) {
       ),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["jobs", orgId] }),
   });
+  const cancel = useMutation({
+    mutationFn: (jobId: string) =>
+      unwrap(
+        api.POST("/api/v1/orgs/{org_id}/jobs/{job_id}/cancel", {
+          params: { path: { org_id: orgId, job_id: jobId } },
+        }),
+      ),
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["jobs", orgId] });
+      await queryClient.invalidateQueries({ queryKey: ["assets", orgId] });
+    },
+  });
   if (organization.role !== "admin") return <Alert>{t("errors.forbidden")}</Alert>;
   const items = jobs.data?.pages.flatMap((page) => page.items) ?? [];
   return (
@@ -56,6 +70,7 @@ function Jobs({ organization }: { organization: Organization }) {
         {jobs.isPending && <Spinner label={t("common.loading")} />}
         {jobs.isError && <Alert>{errorMessage(jobs.error, t)}</Alert>}
         {retry.isError && <Alert>{errorMessage(retry.error, t)}</Alert>}
+        {cancel.isError && <Alert>{errorMessage(cancel.error, t)}</Alert>}
         {jobs.data && items.length === 0 && (
           <Card>
             <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("jobs.none")}</p>
@@ -107,6 +122,20 @@ function Jobs({ organization }: { organization: Organization }) {
                             }}
                           >
                             {t("jobs.retry")}
+                          </Button>
+                        )}
+                        {ACTIVE_STATES.has(job.state) && (
+                          <Button
+                            variant="secondary"
+                            busy={cancel.isPending && cancel.variables === job.id}
+                            aria-label={t("jobs.cancelKind", {
+                              kind: t(`jobs.kinds.${job.kind}`, { defaultValue: job.kind }),
+                            })}
+                            onClick={() => {
+                              cancel.mutate(job.id);
+                            }}
+                          >
+                            {t("jobs.cancel")}
                           </Button>
                         )}
                       </td>
