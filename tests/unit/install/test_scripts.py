@@ -436,7 +436,7 @@ ASSUME_YES="$4"
 DRY_RUN=0
 NEEDS_DOCKER=1
 bash() { printf '%s\n' "$@" >"$calls"; }
-run_docker_service() { :; }
+start_docker() { :; }
 preflight_docker() { NEEDS_DOCKER=0; }
 install_dependencies
 echo installed
@@ -475,3 +475,37 @@ def test_rerun_with_the_same_release_continues(tmp_path: Path, bundle: Path) -> 
     result = bash(script, str(bundle / "install.sh"), str(folder))
 
     assert result.stdout.strip() == "continue", result.stderr
+
+
+STOPPED_DOCKER = """
+started="$1/started"
+DRY_RUN="$2"
+stub_answers="$3"
+sleep() { :; }
+run_docker_service() { touch "$started"; }
+docker() {
+  case "$*" in
+    "version --format {{.Server.Version}}")
+      if [[ -f "$started" && "$stub_answers" == yes ]]; then echo 27.3.1; else return 1; fi ;;
+    "compose version --short") echo v2.29.7 ;;
+    "info --format {{.DockerRootDir}}") echo /var/lib/docker ;;
+    *) echo '{}' ;;
+  esac
+}
+preflight_docker
+"""
+
+
+@pytest.mark.parametrize(
+    ("dry_run", "answers", "expected"),
+    [
+        ("0", "yes", "0\nDocker: 27.3.1, Compose: 2.29.7"),
+        ("0", "no", "Docker started but does not answer"),
+        ("1", "no", "0\nDocker: installed, not running"),
+    ],
+)
+def test_stopped_docker_is_started(
+    tmp_path: Path, dry_run: str, answers: str, expected: str
+) -> None:
+    """The installer starts Docker and waits until it answers; a dry run only reports it."""
+    assert expected in installer(STOPPED_DOCKER, str(tmp_path), dry_run, answers)

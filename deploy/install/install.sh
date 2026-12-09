@@ -8,6 +8,7 @@ readonly MIN_DOCKER=24.0
 readonly MIN_COMPOSE=2.20
 readonly GIB_KIB=$((1024 * 1024))
 readonly EXIT_ENGINE_CANCELLED=4
+readonly DOCKER_START_ATTEMPTS=30
 readonly STEPS="preflight dependencies files images configuration folders start admin timer summary"
 
 MODE="terminal"
@@ -175,10 +176,14 @@ preflight_docker() {
     return 0
   fi
   local server compose_version root
-  if ! server="$(docker version --format '{{.Server.Version}}' 2>/dev/null)"; then
-    run_docker_service || die "Docker is installed but does not start; see its service log"
-    server="$(docker version --format '{{.Server.Version}}' 2>/dev/null)" ||
-      die "Docker is installed but does not answer"
+  if ! server="$(docker_version)"; then
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+      say "Docker: installed, not running"
+      run_docker_service
+      return 0
+    fi
+    start_docker
+    server="$(docker_version)"
   fi
   version_at_least "$server" "$MIN_DOCKER" || die "Docker $server is too old; Framevory needs $MIN_DOCKER or later"
   compose_version="$(docker compose version --short 2>/dev/null)" ||
@@ -216,6 +221,18 @@ run_docker_service() {
   else
     run service docker start
   fi
+}
+
+docker_version() { docker version --format '{{.Server.Version}}' 2>/dev/null; }
+
+start_docker() {
+  local attempt
+  run_docker_service || die "Docker does not start; see its service log"
+  for attempt in $(seq 1 "$DOCKER_START_ATTEMPTS"); do
+    docker_version >/dev/null && return 0
+    sleep 2
+  done
+  die "Docker started but does not answer; see its service log"
 }
 
 dependency_commands() {
@@ -258,7 +275,7 @@ install_dependencies() {
   fi
   DEBIAN_FRONTEND=noninteractive bash -euo pipefail -c "$commands"
   if [[ "$NEEDS_DOCKER" -eq 1 ]]; then
-    run_docker_service || die "Docker was installed but does not start; see its service log"
+    start_docker
   fi
   preflight_docker
   [[ "$NEEDS_DOCKER" -eq 0 ]] || die "Docker does not answer after the installation"
