@@ -489,7 +489,8 @@ pull_images() {
     [[ -n "$image" ]] || die "the release does not name $key"
     if ! docker image inspect "$image" >/dev/null 2>&1; then
       say "Pulling $image"
-      docker pull --quiet "$image" >/dev/null
+      docker pull --quiet "$image" >/dev/null ||
+        die "cannot pull $image; check the network access to its registry"
     fi
   done
 }

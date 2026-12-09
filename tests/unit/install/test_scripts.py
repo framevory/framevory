@@ -509,3 +509,25 @@ def test_stopped_docker_is_started(
 ) -> None:
     """The installer starts Docker and waits until it answers; a dry run only reports it."""
     assert expected in installer(STOPPED_DOCKER, str(tmp_path), dry_run, answers)
+
+
+def test_unreachable_registry_is_reported(bundle: Path) -> None:
+    """A failed pull names the image and the registry access."""
+    script = """
+source "$1"
+docker() { return 1; }
+pull_images "$2"
+"""
+    release = bundle / "release.env"
+    release.write_text(
+        "".join(
+            f"FRAMEVORY_{name}_IMAGE=example/{name.lower()}@{DIGEST}\n"
+            for name in ("BACKEND", "WEB", "POSTGRES", "REDIS", "RUSTFS", "RESTIC")
+        ),
+        encoding="utf-8",
+    )
+
+    result = bash(script, str(SCRIPTS / "framevory"), str(release))
+
+    assert result.returncode == 1
+    assert f"cannot pull example/backend@{DIGEST}" in result.stderr
