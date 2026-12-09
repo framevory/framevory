@@ -1,12 +1,11 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import Boolean, Row, func, literal_column, select, update
+from sqlalchemy import Boolean, Row, func, literal_column, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from framevory.assets.models import Asset, AssetStatus
-from framevory.common.clock import utcnow
 from framevory.common.errors import InvalidInputError, NotFoundError
 from framevory.common.ids import uuid7
 from framevory.db.context import set_worker_context
@@ -14,8 +13,9 @@ from framevory.jobs.models import Job
 from framevory.jobs.runner import LeaseKeeper, PermanentJobError
 from framevory.jobs.service import JobQueue
 from framevory.media.jobs import index_job
-from framevory.media.queueing import enqueue_unindexed
-from framevory.sources.models import Source, SourceKind, SourceStatus, SyncRun
+from framevory.sources.cloud_sync import CloudSyncer
+from framevory.sources.models import CLOUD_KINDS, Source, SourceKind, SourceStatus, SyncRun
+from framevory.sources.runs import close_run, current_run, record_failure
 from framevory.sources.service import SourceService
 from framevory.storage.media_types import media_type_for
 from framevory.storage.ports import ObjectInfo, StorageUnavailableError
@@ -31,28 +31,39 @@ class SourceSyncer:
         session_factory: async_sessionmaker[AsyncSession],
         sources: SourceService,
         jobs: JobQueue,
+        cloud: CloudSyncer,
     ) -> None:
         self._session_factory = session_factory
         self._sources = sources
         self._jobs = jobs
+        self._cloud = cloud
 
     async def __call__(self, job: Job) -> None:
         """Run or resume a scan of the source named in the job."""
         tenant_id = job.tenant_id
         if tenant_id is None:
             return
-        source_id = UUID(job.payload["source_id"])
         async with self._session_factory() as db, db.begin():
             await set_worker_context(db, tenant_id)
-            source = await db.get(Source, source_id)
-            if (
-                source is None
-                or source.kind == SourceKind.MANAGED
-                or source.status == SourceStatus.PAUSED
-            ):
-                return
+            source = await db.get(Source, UUID(job.payload["source_id"]))
+        if (
+            source is None
+            or source.kind == SourceKind.MANAGED
+            or source.status == SourceStatus.PAUSED
+        ):
+            return
+        if source.kind in CLOUD_KINDS:
+            await self._cloud.sync(job, source)
+        else:
+            await self._scan(job, source)
+
+    async def _scan(self, job: Job, source: Source) -> None:
+        """List a folder or bucket in name order from the position of the unfinished run."""
+        tenant_id, source_id = source.tenant_id, source.id
+        async with self._session_factory() as db, db.begin():
+            await set_worker_context(db, tenant_id)
             slug = await self._sources.org_slug(db, tenant_id)
-            run = await self._current_run(db, source)
+            run = await current_run(db, source)
             run_id, cursor = run.id, run.cursor
         lease = LeaseKeeper(self._session_factory, self._jobs, job.id)
         try:
@@ -67,26 +78,16 @@ class SourceSyncer:
                 if batch:
                     await self._store(tenant_id, source_id, run_id, batch)
         except StorageUnavailableError as exc:
-            await self._mark_error(tenant_id, source_id, run_id, exc.code, final=False)
+            await record_failure(
+                self._session_factory, tenant_id, source_id, run_id, exc.code, final=False
+            )
             raise
         except (InvalidInputError, NotFoundError) as exc:
-            await self._mark_error(tenant_id, source_id, run_id, exc.code, final=True)
+            await record_failure(
+                self._session_factory, tenant_id, source_id, run_id, exc.code, final=True
+            )
             raise PermanentJobError(exc.code) from exc
         await self._finish(tenant_id, source_id, run_id)
-
-    async def _current_run(self, db: AsyncSession, source: Source) -> SyncRun:
-        """Return the unfinished run of a source or start a new one."""
-        run = await db.scalar(
-            select(SyncRun)
-            .where(SyncRun.source_id == source.id, SyncRun.status == "running")
-            .order_by(SyncRun.started_at.desc())
-            .limit(1)
-        )
-        if run is None:
-            run = SyncRun(id=uuid7(), tenant_id=source.tenant_id, source_id=source.id)
-            db.add(run)
-            await db.flush()
-        return run
 
     async def _store(
         self, tenant_id: UUID, source_id: UUID, run_id: UUID, batch: Sequence[ObjectInfo]
@@ -178,30 +179,4 @@ class SourceSyncer:
                 .returning(Asset.id)
             )
             run.missing = len(missing.all())
-            await enqueue_unindexed(db, self._jobs, tenant_id, source_id=source_id)
-            run.status = "succeeded"
-            run.finished_at = utcnow()
-            source = await db.get(Source, source_id)
-            if source is not None:
-                source.last_sync_at = utcnow()
-                source.last_error_code = None
-                if source.status == SourceStatus.ERROR:
-                    source.status = SourceStatus.ACTIVE
-
-    async def _mark_error(
-        self, tenant_id: UUID, source_id: UUID, run_id: UUID, code: str, *, final: bool
-    ) -> None:
-        """Record a scan failure on the source; a final failure also closes the run."""
-        async with self._session_factory() as db, db.begin():
-            await set_worker_context(db, tenant_id)
-            source = await db.get(Source, source_id)
-            if source is not None:
-                source.last_error_code = code
-                if source.status != SourceStatus.PAUSED:
-                    source.status = SourceStatus.ERROR
-            if final:
-                await db.execute(
-                    update(SyncRun)
-                    .where(SyncRun.id == run_id)
-                    .values(status="failed", error_code=code, finished_at=func.now())
-                )
+            await close_run(db, self._jobs, run)

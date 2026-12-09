@@ -82,6 +82,11 @@ class Source(Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 
+def credentials_context(source: Source) -> bytes:
+    """Bind sealed credentials to their source."""
+    return f"source:{source.tenant_id}:{source.id}".encode()
+
+
 class SourceGrant(Base):
     """A group that can see a restricted source."""
 

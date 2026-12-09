@@ -6,10 +6,10 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from framevory.assets.models import Asset
+from framevory.assets.models import Asset, AssetStatus
 from framevory.audit.models import AuditResult
 from framevory.audit.service import AuditEntry, AuditLog
 from framevory.common.crypto import SecretBox, SecretBoxError
@@ -17,22 +17,54 @@ from framevory.common.egress import check_endpoint
 from framevory.common.errors import ConflictError, InvalidInputError, NotFoundError
 from framevory.common.ids import uuid7
 from framevory.config.schema import BucketName, LocalRootConfig, StorageConfig
+from framevory.connectors.base import CloudDrive
+from framevory.connectors.http import FolderNotFoundError
+from framevory.connectors.service import CloudSettings, Connectors
 from framevory.jobs.service import JobQueue, JobRequest
 from framevory.media.cleanup import cleanup_jobs
 from framevory.media.models import Derivative
 from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Group, Organization, Role
 from framevory.sources.access import visible_source_ids
-from framevory.sources.models import Source, SourceAccess, SourceGrant, SourceKind, SourceStatus
+from framevory.sources.models import (
+    CLOUD_KINDS,
+    AssetPrincipal,
+    GroupPrincipal,
+    Source,
+    SourceAccess,
+    SourceGrant,
+    SourceKind,
+    SourceStatus,
+    credentials_context,
+)
 from framevory.storage.local import LocalFolderReader, relative_parts
 from framevory.storage.managed import ManagedStore
 from framevory.storage.ports import SourceReader
 from framevory.storage.s3 import S3Location, S3SourceReader, open_bucket
 
 MANAGED_SOURCE_NAME = "Uploads"
+MAX_LISTED_PRINCIPALS = 500
 SYNC_QUEUE = "sync"
 
 S3Prefix = Annotated[str, StringConstraints(max_length=1024, pattern=r"^([^/\x00][^\x00]*)?$")]
+
+
+@dataclass(frozen=True)
+class SourcePrincipal:
+    """An upstream group or domain, how many files it reads and the groups mapped to it."""
+
+    principal: str
+    files: int
+    group_ids: list[UUID]
+
+
+@dataclass(frozen=True)
+class CloudSharing:
+    """Who sees a new cloud source: its access mode, groups and upstream permission mode."""
+
+    access: SourceAccess
+    group_ids: Sequence[UUID]
+    upstream_acl: bool
 
 
 def sync_job(tenant_id: UUID, source_id: UUID) -> JobRequest:
@@ -85,11 +117,7 @@ class SourceChanges:
     group_ids: Sequence[UUID] | None = None
     paused: bool | None = None
     credentials: S3Credentials | None = None
-
-
-def _credentials_context(source: Source) -> bytes:
-    """Bind sealed credentials to their source."""
-    return f"source:{source.tenant_id}:{source.id}".encode()
+    upstream_acl: bool | None = None
 
 
 class SourceService:
@@ -102,12 +130,14 @@ class SourceService:
         managed: ManagedStore | None,
         jobs: JobQueue,
         audit: AuditLog,
+        connectors: Connectors,
     ) -> None:
         self._config = config
         self._box = box
         self._managed = managed
         self._jobs = jobs
         self._audit = audit
+        self._connectors = connectors
 
     @staticmethod
     async def org_slug(db: AsyncSession, tenant_id: UUID) -> str:
@@ -209,11 +239,113 @@ class SourceService:
         stored = settings.model_copy(update={"prefix": prefix}).model_dump(mode="json")
         source = await self._add(db, access, SourceKind.S3, name, stored, mode)
         source.credentials = self._box.seal(
-            credentials.model_dump_json().encode(), context=_credentials_context(source)
+            credentials.model_dump_json().encode(), context=credentials_context(source)
         )
         await self._set_grants(db, access, source, mode, group_ids)
         await self._enqueue_sync(db, source)
         return source
+
+    async def create_cloud(
+        self,
+        db: AsyncSession,
+        access: OrgAccess,
+        kind: SourceKind,
+        name: str,
+        settings: CloudSettings,
+        refresh_token: str,
+        sharing: CloudSharing,
+    ) -> Source:
+        """Add a cloud folder that Framevory reads with a sealed refresh token; admins only."""
+        access.require(Role.ADMIN)
+        stored = settings.model_dump(mode="json")
+        source = await self._add(db, access, kind, name, stored, sharing.access)
+        source.credentials = self._connectors.seal(source, refresh_token)
+        source.upstream_acl = sharing.upstream_acl
+        await self._set_grants(db, access, source, sharing.access, sharing.group_ids)
+        await self._enqueue_sync(db, source)
+        return source
+
+    async def reconnect(
+        self,
+        db: AsyncSession,
+        access: OrgAccess,
+        source_id: UUID,
+        drive: CloudDrive,
+        refresh_token: str,
+    ) -> Source:
+        """Replace the token of a cloud source after the new account proves it reads the folder."""
+        access.require(Role.ADMIN)
+        source = await self.get(db, access, source_id)
+        if source.kind not in CLOUD_KINDS:
+            raise ConflictError("Only cloud sources can be reconnected", code="not_cloud_source")
+        settings = self._connectors.settings(source)
+        try:
+            folder = await drive.item(settings.root_id)
+        except NotFoundError as exc:
+            raise FolderNotFoundError("The account cannot read the folder") from exc
+        if folder.removed or not folder.is_folder:
+            raise FolderNotFoundError("The account cannot read the folder")
+        account = await drive.account()
+        source.settings = settings.model_copy(update={"account": account}).model_dump(mode="json")
+        source.credentials = self._connectors.seal(source, refresh_token)
+        source.last_error_code = None
+        if source.status == SourceStatus.ERROR:
+            source.status = SourceStatus.ACTIVE
+        await self._record(db, access, "source.reconnect", source.id)
+        await self._enqueue_sync(db, source)
+        return source
+
+    async def principals(
+        self, db: AsyncSession, access: OrgAccess, source_id: UUID
+    ) -> list[SourcePrincipal]:
+        """Return the upstream groups and domains of a source's files and their mapped groups."""
+        access.require(Role.ADMIN)
+        source = await self.get(db, access, source_id)
+        shared = or_(
+            AssetPrincipal.principal.startswith("group:"),
+            AssetPrincipal.principal.startswith("domain:"),
+        )
+        rows = (
+            await db.execute(
+                select(AssetPrincipal.principal, func.count())
+                .join(
+                    Asset,
+                    (Asset.tenant_id == AssetPrincipal.tenant_id)
+                    & (Asset.id == AssetPrincipal.asset_id),
+                )
+                .where(
+                    Asset.tenant_id == access.tenant_id,
+                    Asset.source_id == source.id,
+                    Asset.status.not_in((AssetStatus.MISSING, AssetStatus.DELETED)),
+                    shared,
+                )
+                .group_by(AssetPrincipal.principal)
+                .order_by(func.count().desc(), AssetPrincipal.principal)
+                .limit(MAX_LISTED_PRINCIPALS)
+            )
+        ).all()
+        mapped: dict[str, list[UUID]] = {}
+        for principal, group_id in await db.execute(
+            select(GroupPrincipal.principal, GroupPrincipal.group_id)
+            .where(
+                GroupPrincipal.tenant_id == access.tenant_id,
+                GroupPrincipal.principal.in_([principal for principal, _ in rows]),
+            )
+            .order_by(GroupPrincipal.group_id)
+        ):
+            mapped.setdefault(principal, []).append(group_id)
+        return [
+            SourcePrincipal(principal, files, mapped.get(principal, []))
+            for principal, files in rows
+        ]
+
+    async def check_new(
+        self, db: AsyncSession, access: OrgAccess, name: str, group_ids: Sequence[UUID]
+    ) -> None:
+        """Refuse a taken name or unknown groups before an admin leaves to authorize."""
+        access.require(Role.ADMIN)
+        await self._ensure_name_free(db, access, name)
+        await self._check_groups(db, access, set(group_ids))
 
     async def update(
         self, db: AsyncSession, access: OrgAccess, source_id: UUID, changes: SourceChanges
@@ -227,10 +359,16 @@ class SourceService:
         if changes.credentials is not None and source.kind == SourceKind.S3:
             source.credentials = self._box.seal(
                 changes.credentials.model_dump_json().encode(),
-                context=_credentials_context(source),
+                context=credentials_context(source),
             )
         if changes.paused is not None and source.kind != SourceKind.MANAGED:
             source.status = SourceStatus.PAUSED if changes.paused else SourceStatus.ACTIVE
+        upstream = changes.upstream_acl
+        if upstream is not None and source.kind in CLOUD_KINDS and upstream != source.upstream_acl:
+            source.upstream_acl = upstream
+            source.full_scan_at = None
+            if source.status != SourceStatus.PAUSED:
+                await self._enqueue_sync(db, source)
         mode = changes.access or SourceAccess(source.access)
         if changes.access is not None or changes.group_ids is not None:
             current = await self.grants(db, source.id)
@@ -261,6 +399,8 @@ class SourceService:
         )
         for request in cleanup_jobs(access.tenant_id, source_id, list(indexed)):
             await self._jobs.enqueue(db, request)
+        if source.kind in CLOUD_KINDS:
+            await self._connectors.revoke(source)
         await db.delete(source)
         await self._record(db, access, "source.delete", source_id)
 
@@ -290,6 +430,9 @@ class SourceService:
                 raise InvalidInputError("Managed storage is not available", code="not_supported")
             yield self._managed.reader(source.tenant_id)
             return
+        if source.kind in CLOUD_KINDS:
+            yield self._connectors.reader(source)
+            return
         if source.kind == SourceKind.LOCAL:
             settings = LocalSettings.model_validate(source.settings)
             root = self._local_root(org_slug, settings.root_id)
@@ -301,7 +444,7 @@ class SourceService:
         if source.credentials is None:
             raise InvalidInputError("The source has no credentials", code="missing_credentials")
         try:
-            sealed = self._box.open(source.credentials, context=_credentials_context(source))
+            sealed = self._box.open(source.credentials, context=credentials_context(source))
         except SecretBoxError as exc:
             raise InvalidInputError(
                 "The stored credentials cannot be read; enter them again",
@@ -361,22 +504,26 @@ class SourceService:
     ) -> None:
         """Replace the groups of a restricted source; open sources keep no grants."""
         wanted = set(group_ids) if mode == SourceAccess.RESTRICTED else set()
-        if wanted:
-            found = set(
-                await db.scalars(
-                    select(Group.id).where(
-                        Group.tenant_id == access.tenant_id, Group.id.in_(wanted)
-                    )
-                )
-            )
-            if found != wanted:
-                raise NotFoundError("Group not found")
+        await self._check_groups(db, access, wanted)
         source.access = mode
         await db.execute(delete(SourceGrant).where(SourceGrant.source_id == source.id))
         db.add_all(
             SourceGrant(tenant_id=access.tenant_id, source_id=source.id, group_id=group_id)
             for group_id in sorted(wanted)
         )
+
+    @staticmethod
+    async def _check_groups(db: AsyncSession, access: OrgAccess, wanted: set[UUID]) -> None:
+        """Refuse groups that are not in the organization."""
+        if not wanted:
+            return
+        found = set(
+            await db.scalars(
+                select(Group.id).where(Group.tenant_id == access.tenant_id, Group.id.in_(wanted))
+            )
+        )
+        if found != wanted:
+            raise NotFoundError("Group not found")
 
     async def _enqueue_sync(self, db: AsyncSession, source: Source) -> None:
         """Queue a scan unless one is already waiting or running."""
