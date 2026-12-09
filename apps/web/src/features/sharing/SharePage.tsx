@@ -19,6 +19,7 @@ const PASSWORD_CODES = new Set([
   "share_password_invalid",
   "rate_limited",
 ]);
+const LOST_CODES = new Set(["share_unavailable", "share_session_required"]);
 const PAGE_SIZE = 60;
 
 /** Return the code of an API problem, if the error is one. */
@@ -50,6 +51,20 @@ function Unavailable({ message }: { message: string }) {
         <p className="max-w-md text-sm text-neutral-600 dark:text-neutral-300">{message}</p>
       </div>
     </Card>
+  );
+}
+
+/** Note for a link that stopped working, also while it was open. */
+function Lost({ error }: { error: unknown }) {
+  const { t } = useTranslation();
+  return (
+    <Unavailable
+      message={
+        codeOf(error) === "share_session_required"
+          ? t("publicShare.openAgain")
+          : errorMessage(error, t)
+      }
+    />
   );
 }
 
@@ -103,6 +118,8 @@ export function SharePage() {
         }}
       />
     );
+  } else if (current.isError && (!current.data || LOST_CODES.has(codeOf(current.error) ?? ""))) {
+    content = <Lost error={current.error} />;
   } else if (current.data) {
     content = (
       <Gallery
@@ -110,17 +127,6 @@ export function SharePage() {
         onClose={() => {
           setClosed(true);
         }}
-      />
-    );
-  } else if (current.isError) {
-    const code = codeOf(current.error);
-    content = (
-      <Unavailable
-        message={
-          code === "share_session_required"
-            ? t("publicShare.openAgain")
-            : errorMessage(current.error, t)
-        }
       />
     );
   } else {
@@ -244,6 +250,9 @@ function Gallery({ share, onClose }: { share: PublicShare; onClose: () => void }
     onSuccess: onClose,
   });
   const items = assets.data?.pages.flatMap((page) => page.items) ?? [];
+  if (assets.isError && LOST_CODES.has(codeOf(assets.error) ?? "")) {
+    return <Lost error={assets.error} />;
+  }
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">

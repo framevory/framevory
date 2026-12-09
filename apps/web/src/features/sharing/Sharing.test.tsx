@@ -1,3 +1,4 @@
+import { focusManager } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -123,6 +124,31 @@ describe("share links", () => {
       [`GET ${PUBLIC}/current`]: () => problem(401, "share_session_required"),
     });
     expect(await screen.findByText("Open the link that you received again.")).toBeInTheDocument();
+  });
+
+  it("hides the gallery when the link is revoked while it is open", async () => {
+    let revoked = false;
+    visit("", {
+      [`GET ${PUBLIC}/current`]: () =>
+        revoked ? problem(404, "share_unavailable") : Response.json(OPENED),
+      [`GET ${PUBLIC}/current/assets`]: () =>
+        Response.json({ items: [SHARED_ASSET], next_cursor: null }),
+    });
+    expect(await screen.findByRole("button", { name: "View beach.jpg" })).toBeInTheDocument();
+    revoked = true;
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    expect(await screen.findByText("This link is not available")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View beach.jpg" })).not.toBeInTheDocument();
+    focusManager.setFocused(undefined);
+  });
+
+  it("hides the gallery when its items are no longer available", async () => {
+    visit("", {
+      [`GET ${PUBLIC}/current`]: () => Response.json(OPENED),
+      [`GET ${PUBLIC}/current/assets`]: () => problem(404, "share_unavailable"),
+    });
+    expect(await screen.findByText("This link is not available")).toBeInTheDocument();
   });
 
   it("closes the link on this device", async () => {
