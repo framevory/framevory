@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from framevory.assets.models import Asset, AssetStatus
 from framevory.jobs.models import ACTIVE_STATES, Job
 from framevory.jobs.service import JobQueue
-from framevory.media.formats import VIDEO_MEDIA_TYPES
 from framevory.media.jobs import index_job
 
 BATCH_SIZE = 500
@@ -22,7 +21,7 @@ async def enqueue_unindexed(
     statuses: Sequence[AssetStatus] = (AssetStatus.PENDING,),
     force: bool = False,
 ) -> int:
-    """Queue index jobs for image assets in the given states that have no active job."""
+    """Queue index jobs for assets in the given states that have no active job."""
     queued = 0
     after: UUID | None = None
     while True:
@@ -32,7 +31,6 @@ async def enqueue_unindexed(
                 Asset.tenant_id == tenant_id,
                 Asset.status.in_(statuses),
                 Asset.media_type.is_not(None),
-                Asset.media_type.not_in(VIDEO_MEDIA_TYPES),
             )
             .order_by(Asset.id)
             .limit(BATCH_SIZE)
