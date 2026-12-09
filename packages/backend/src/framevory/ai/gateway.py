@@ -173,6 +173,39 @@ HEALTH_IMAGE = _png(HEALTH_IMAGE_SIZE, (40, 120, 200))
 HEALTH_AUDIO = _silent_wav(1.0)
 
 
+async def probe(task: AiTask, adapter: ProviderAdapter, endpoint: Endpoint) -> Usage:
+    """Send the smallest useful request for a task and check the answer."""
+    if task is AiTask.VISION:
+        completion = await adapter.describe_image(
+            endpoint,
+            VisionRequest(
+                HEALTH_IMAGE,
+                "image/png",
+                "You check that an image service works. Answer in JSON.",
+                'Return the JSON object {"ok": true}.',
+            ),
+        )
+        if not completion.text.strip():
+            raise AiProviderError("The provider returned no text", code="ai_invalid_output")
+        return completion.usage
+    if task is AiTask.EMBEDDING:
+        result = await adapter.embed(endpoint, [HEALTH_TEXT])
+        check_vectors(result.vectors, 1, endpoint.dimensions)
+        return result.usage
+    if task is AiTask.ASSISTANT:
+        generation = await adapter.generate(
+            endpoint,
+            GenerateRequest("Answer in one word.", [Message("user", "Reply with OK.")]),
+        )
+        if not generation.text.strip() and not generation.tool_calls:
+            raise AiProviderError("The provider returned no text", code="ai_invalid_output")
+        return generation.usage
+    transcript = await adapter.transcribe(
+        endpoint, AudioInput(HEALTH_AUDIO, "audio/wav", "health-check.wav")
+    )
+    return transcript.usage
+
+
 def check_vectors(vectors: Sequence[Sequence[float]], count: int, dimensions: int | None) -> None:
     """Refuse embeddings whose number or size does not match the request and profile."""
     if len(vectors) != count:
@@ -415,7 +448,7 @@ class AiGateway:
             if refusal is not None:
                 raise refusal
             await self._admit(plan.limits, route)
-            usage = await self._probe(plan.task, self._adapters[endpoint.provider], endpoint)
+            usage = await probe(plan.task, self._adapters[endpoint.provider], endpoint)
         except DomainError as exc:
             await self._record(plan, route, tenant_id, HEALTH_PURPOSE, error=exc)
             return HealthResult(
@@ -442,39 +475,6 @@ class AiGateway:
             ok=True,
             latency_ms=latency_ms,
         )
-
-    @staticmethod
-    async def _probe(task: AiTask, adapter: ProviderAdapter, endpoint: Endpoint) -> Usage:
-        """Send the smallest useful request for a task."""
-        if task is AiTask.VISION:
-            completion = await adapter.describe_image(
-                endpoint,
-                VisionRequest(
-                    HEALTH_IMAGE,
-                    "image/png",
-                    "You check that an image service works. Answer in JSON.",
-                    'Return the JSON object {"ok": true}.',
-                ),
-            )
-            if not completion.text.strip():
-                raise AiProviderError("The provider returned no text", code="ai_invalid_output")
-            return completion.usage
-        if task is AiTask.EMBEDDING:
-            result = await adapter.embed(endpoint, [HEALTH_TEXT])
-            check_vectors(result.vectors, 1, endpoint.dimensions)
-            return result.usage
-        if task is AiTask.ASSISTANT:
-            generation = await adapter.generate(
-                endpoint,
-                GenerateRequest("Answer in one word.", [Message("user", "Reply with OK.")]),
-            )
-            if not generation.text.strip() and not generation.tool_calls:
-                raise AiProviderError("The provider returned no text", code="ai_invalid_output")
-            return generation.usage
-        transcript = await adapter.transcribe(
-            endpoint, AudioInput(HEALTH_AUDIO, "audio/wav", "health-check.wav")
-        )
-        return transcript.usage
 
     async def _admit(self, limits: TaskLimits, route: Route) -> None:
         """Apply the configured request rate of a route."""
