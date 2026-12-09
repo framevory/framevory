@@ -34,3 +34,11 @@ export function formatCaptureTime(value: string, locale?: string): string {
     timeZone: "UTC",
   }).format(new Date(value));
 }
+
+/** Format the days of a capture-time range, for example 3–5 May 2024. */
+export function formatCaptureRange(start: string, end: string, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).formatRange(
+    new Date(start),
+    new Date(end),
+  );
+}
