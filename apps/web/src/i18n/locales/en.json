@@ -888,5 +888,9 @@
       "done": "Framevory found no speech in this video.",
       "failed": "Framevory cannot transcribe this video."
     }
+  },
+  "about": {
+    "line": "Framevory {{version}} · {{license}}",
+    "source": "Source code"
   }
 }

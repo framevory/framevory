@@ -8,6 +8,8 @@ import type {
 } from "react";
 import { forwardRef, useId, useState } from "react";
 
+import { AboutLine } from "./AboutLine";
+
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 
 const VARIANTS: Record<Variant, string> = {
@@ -191,6 +193,7 @@ export function AuthLayout({ title, children }: { title: string; children: React
       <div className="w-full max-w-md space-y-6">
         <h1 className="text-center text-2xl font-semibold tracking-tight">{title}</h1>
         <Card>{children}</Card>
+        <AboutLine className="text-center" />
       </div>
     </main>
   );
