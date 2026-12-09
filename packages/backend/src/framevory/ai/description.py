@@ -31,6 +31,13 @@ Write in {language}."""
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+LISTS = (
+    ("Objects", "objects"),
+    ("Actions", "actions"),
+    ("Tags", "tags"),
+    ("Colors", "colors"),
+    ("Visible text", "visible_text"),
+)
 FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
 
 
@@ -62,6 +69,7 @@ class ImageContext:
     folder: str | None = None
     captured_at: str | None = None
     notes: str | None = None
+    video_time: str | None = None
 
 
 def _clean(value: str) -> str:
@@ -83,6 +91,7 @@ def vision_user_prompt(context: ImageContext) -> str:
             ("file_name", context.file_name),
             ("folder", context.folder),
             ("captured_at", context.captured_at),
+            ("video_time", context.video_time),
             ("organization_notes", context.notes),
         )
         if value
@@ -104,3 +113,15 @@ def parse_description(text: str) -> ImageDescription:
             "The image description does not match the expected JSON schema",
             code="ai_invalid_output",
         ) from exc
+
+
+def description_text(description: ImageDescription) -> str:
+    """Flatten a description into the text that search and embeddings use."""
+    parts = [description.description]
+    if description.setting:
+        parts.append(f"Setting: {description.setting}")
+    for label, field in LISTS:
+        values: list[str] = getattr(description, field)
+        if values:
+            parts.append(f"{label}: {', '.join(values)}")
+    return "\n".join(parts)
