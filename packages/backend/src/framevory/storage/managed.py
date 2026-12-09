@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
 from contextlib import asynccontextmanager
 from uuid import UUID
 
@@ -39,9 +39,31 @@ class ManagedStore:
         """Return the full key of the object that an upload writes."""
         return self.tenant_prefix(tenant_id) + self.upload_external_id(upload_id)
 
+    def derivatives_prefix(self, tenant_id: UUID, asset_id: UUID) -> str:
+        """Return the key prefix that holds every generated file of an asset."""
+        return f"{self.tenant_prefix(tenant_id)}derivatives/{asset_id}/"
+
     def derivative_key(self, tenant_id: UUID, asset_id: UUID, kind: str) -> str:
-        """Return the key of a generated image of an asset."""
-        return f"{self.tenant_prefix(tenant_id)}derivatives/{asset_id}/{kind}.jpg"
+        """Return the key of a generated image or preview video of an asset."""
+        extension = "mp4" if kind == "proxy" else "jpg"
+        return f"{self.derivatives_prefix(tenant_id, asset_id)}{kind}.{extension}"
+
+    def keyframe_key(self, tenant_id: UUID, asset_id: UUID, digest: str, index: int) -> str:
+        """Return the key of one scene keyframe of a video version."""
+        return f"{self.derivatives_prefix(tenant_id, asset_id)}keyframes/{digest}/{index:03d}.jpg"
+
+    def audio_key(self, tenant_id: UUID, asset_id: UUID, digest: str, index: int) -> str:
+        """Return the key of one audio chunk of a video version, kept until transcription."""
+        return f"{self.derivatives_prefix(tenant_id, asset_id)}audio/{digest}/{index:04d}.ogg"
+
+    async def delete_derivatives(
+        self, tenant_id: UUID, asset_id: UUID, keep: Collection[str] = frozenset()
+    ) -> None:
+        """Delete the generated files of an asset, except the listed keys."""
+        prefix = self.derivatives_prefix(tenant_id, asset_id)
+        stale = [key async for key, _, _, _ in self.bucket.iter_keys(prefix) if key not in keep]
+        for key in stale:
+            await self.bucket.delete(key)
 
     def reader(self, tenant_id: UUID) -> S3SourceReader:
         """Return a reader limited to one organization's objects."""
