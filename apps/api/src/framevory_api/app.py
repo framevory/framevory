@@ -7,6 +7,7 @@ from framevory import __version__
 from framevory.config.loader import config_path_from_env, load_config
 from framevory.config.schema import FramevoryConfig
 from framevory.config.secrets import SecretResolver
+from framevory_api.access_log import install_query_redactor
 from framevory_api.errors import install_error_handlers
 from framevory_api.request_id import RequestIdMiddleware
 from framevory_api.routes import (
@@ -66,6 +67,7 @@ def create_app(
         redoc_url=None,
         lifespan=lifespan,
     )
+    install_query_redactor()
     app.add_middleware(RequestIdMiddleware)
     install_error_handlers(app)
     routers = (
