@@ -368,6 +368,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connectors/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Connect Callback
+         * @description Finish a connection and return the browser to the sources page of the organization.
+         */
+        get: operations["connect_callback_api_v1_connectors_oauth_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -1071,6 +1091,26 @@ export interface paths {
          * @description Take an asset out of a collection; editors and admins only.
          */
         delete: operations["remove_collection_asset_api_v1_orgs__org_id__collections__collection_id__assets__asset_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Connectors
+         * @description List the cloud providers this instance can connect to; admins only.
+         */
+        get: operations["list_connectors_api_v1_orgs__org_id__connectors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1820,6 +1860,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/sources/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect Source
+         * @description Start connecting a cloud folder; the admin grants read access at the provider.
+         */
+        post: operations["connect_source_api_v1_orgs__org_id__sources_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/sources/{source_id}": {
         parameters: {
             query?: never;
@@ -1846,6 +1906,46 @@ export interface paths {
          * @description Rename, pause, restrict or rotate the keys of a source; admins only.
          */
         patch: operations["update_source_api_v1_orgs__org_id__sources__source_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/sources/{source_id}/principals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Source Principals
+         * @description List the upstream groups and domains of a source's files; admins only.
+         */
+        get: operations["list_source_principals_api_v1_orgs__org_id__sources__source_id__principals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/sources/{source_id}/reconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reconnect Source
+         * @description Start granting a new token to a cloud source; admins only.
+         */
+        post: operations["reconnect_source_api_v1_orgs__org_id__sources__source_id__reconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/orgs/{org_id}/sources/{source_id}/sync": {
@@ -2490,6 +2590,14 @@ export interface components {
             next_cursor: string | null;
         };
         /**
+         * AuthorizeOut
+         * @description The provider page where the admin grants read access.
+         */
+        AuthorizeOut: {
+            /** Authorize Url */
+            authorize_url: string;
+        };
+        /**
          * CaptionBody
          * @description A new human caption for the asset revision that the editor saw.
          */
@@ -2498,6 +2606,27 @@ export interface components {
             caption: string;
             /** Revision */
             revision: number;
+        };
+        /**
+         * CloudConnect
+         * @description A cloud folder to connect once the admin grants read access.
+         */
+        CloudConnect: {
+            /** @default organization */
+            access: components["schemas"]["SourceAccess"];
+            /** Folder Url */
+            folder_url: string;
+            /** Group Ids */
+            group_ids?: string[];
+            /** Name */
+            name: string;
+            /** @default upstream */
+            permissions: components["schemas"]["SourcePermissions"];
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "google_drive" | "microsoft";
         };
         /**
          * CollectionAccessBody
@@ -2571,6 +2700,13 @@ export interface components {
          * @enum {string}
          */
         ConfiguredBy: "instance" | "organization";
+        /**
+         * ConnectorOut
+         * @description A cloud provider that sources can connect to.
+         */
+        ConnectorOut: {
+            provider: components["schemas"]["SourceKind"];
+        };
         /**
          * ConversationOut
          * @description The questions and answers of an own conversation.
@@ -3958,11 +4094,30 @@ export interface components {
             last_sync_at: string | null;
             /** Name */
             name: string;
+            permissions: components["schemas"]["SourcePermissions"];
             /** Settings */
             settings: {
                 [key: string]: unknown;
             };
             status: components["schemas"]["SourceStatus"];
+        };
+        /**
+         * SourcePermissions
+         * @description Whether upstream file permissions or only the source access decide who sees files.
+         * @enum {string}
+         */
+        SourcePermissions: "upstream" | "source";
+        /**
+         * SourcePrincipalOut
+         * @description An upstream group or domain of a cloud source and the groups mapped to it.
+         */
+        SourcePrincipalOut: {
+            /** Files */
+            files: number;
+            /** Group Ids */
+            group_ids: string[];
+            /** Principal */
+            principal: string;
         };
         /**
          * SourceStatus
@@ -3984,6 +4139,7 @@ export interface components {
             name?: string | null;
             /** Paused */
             paused?: boolean | null;
+            permissions?: components["schemas"]["SourcePermissions"] | null;
             /** Secret Key */
             secret_key?: string | null;
         };
@@ -4696,6 +4852,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionStarted"];
+                };
+            };
+        };
+    };
+    connect_callback_api_v1_connectors_oauth_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
+                error?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6143,6 +6332,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_connectors_api_v1_orgs__org_id__connectors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorOut"][];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -7783,6 +8003,41 @@ export interface operations {
             };
         };
     };
+    connect_source_api_v1_orgs__org_id__sources_connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloudConnect"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorizeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_source_api_v1_orgs__org_id__sources__source_id__get: {
         parameters: {
             query?: never;
@@ -7868,6 +8123,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_source_principals_api_v1_orgs__org_id__sources__source_id__principals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcePrincipalOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reconnect_source_api_v1_orgs__org_id__sources__source_id__reconnect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorizeOut"];
                 };
             };
             /** @description Validation Error */

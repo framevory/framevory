@@ -20,6 +20,7 @@ from framevory_api.storage_schemas import (
     LocalSourceCreate,
     SourceCreate,
     SourceOut,
+    SourcePermissions,
     SourceUpdate,
 )
 
@@ -39,6 +40,7 @@ async def _source_out(
         settings=settings,
         access=SourceAccess(source.access),
         group_ids=await services.sources.grants(db, source.id) if admin else [],
+        permissions=SourcePermissions.UPSTREAM if source.upstream_acl else SourcePermissions.SOURCE,
         status=SourceStatus(source.status),
         last_error_code=source.last_error_code,
         last_sync_at=source.last_sync_at,
@@ -124,6 +126,9 @@ async def update_source(
             group_ids=body.group_ids,
             paused=body.paused,
             credentials=credentials,
+            upstream_acl=None
+            if body.permissions is None
+            else body.permissions == SourcePermissions.UPSTREAM,
         ),
     )
     return await _source_out(services, db, access, source)

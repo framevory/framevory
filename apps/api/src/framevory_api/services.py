@@ -20,6 +20,7 @@ from framevory.common.ratelimit import FailureLimiter
 from framevory.config.schema import FramevoryConfig
 from framevory.config.secrets import SecretResolver
 from framevory.config.urls import redis_url
+from framevory.connectors.service import Connectors
 from framevory.db.engine import create_engine, database_url, session_factory
 from framevory.events.service import EventService
 from framevory.jobs.service import JobQueue
@@ -34,6 +35,7 @@ from framevory.search.assistant import AssistantService
 from framevory.search.service import QueryEmbedder, SearchService
 from framevory.shares.service import ShareService
 from framevory.shares.session import ShareSessionCodec
+from framevory.sources.connect import CloudConnectService
 from framevory.sources.service import SourceService
 from framevory.storage.managed import ManagedStore, open_managed_store
 from framevory.system.setup import SetupService
@@ -62,6 +64,8 @@ class Services:
     managed: ManagedStore
     jobs: JobQueue
     sources: SourceService
+    connectors: Connectors
+    cloud_connect: CloudConnectService
     uploads: UploadService
     assets: AssetService
     media: MediaService
@@ -113,7 +117,8 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
     master_key = secrets.resolve(security.secret_key_ref).get_secret_value().encode()
     box = SecretBox(master_key)
     jobs = JobQueue()
-    sources = SourceService(config.storage, box, managed, jobs, audit)
+    connectors = Connectors(config.connectors, secrets, box, http, factory)
+    sources = SourceService(config.storage, box, managed, jobs, audit, connectors)
     assets = AssetService(audit)
     ai = build_ai_services(config.ai, secrets, box, factory, audit, redis, http)
     profiles = [settings.profile for settings in config.ai.embedding_profiles()]
@@ -142,6 +147,8 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         managed=managed,
         jobs=jobs,
         sources=sources,
+        connectors=connectors,
+        cloud_connect=CloudConnectService(connectors, sources, redis),
         uploads=UploadService(config.storage, managed, sources, jobs, audit),
         assets=assets,
         media=MediaService(assets, jobs, audit, profiles),
