@@ -7,6 +7,7 @@ import { Alert, Card, PageHeader, Select, Spinner } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { useOrganization } from "../../lib/session";
+import { QuotaMeters } from "../quotas/QuotaMeters";
 
 const PERIODS = [7, 30, 90] as const;
 const MS_PER_MINUTE = 60_000;
@@ -28,6 +29,12 @@ export function UsagePage() {
           params: { path: { org_id: orgId }, query: { days } },
         }),
       ),
+    enabled: organization?.role === "admin",
+  });
+  const limits = useQuery({
+    queryKey: ["org-quotas", orgId],
+    queryFn: () =>
+      unwrap(api.GET("/api/v1/orgs/{org_id}/usage", { params: { path: { org_id: orgId } } })),
     enabled: organization?.role === "admin",
   });
   if (isPending) return <Spinner label={t("common.loading")} />;
@@ -67,6 +74,14 @@ export function UsagePage() {
           </div>
         }
       />
+      <div className="mb-6">
+        <Card title={t("quotas.title")}>
+          {limits.isPending && <Spinner label={t("common.loading")} />}
+          {limits.isError && <Alert>{errorMessage(limits.error, t)}</Alert>}
+          {limits.data && <QuotaMeters status={limits.data} />}
+          <p className="mt-4 text-sm text-neutral-500">{t("quotas.periodHint")}</p>
+        </Card>
+      </div>
       {usage.isPending && <Spinner label={t("common.loading")} />}
       {usage.isError && <Alert>{errorMessage(usage.error, t)}</Alert>}
       {usage.data && (
