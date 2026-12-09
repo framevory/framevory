@@ -29,6 +29,7 @@ PART = b"part"
 OCTETS = "application/octet-stream"
 IDEMPOTENT = {("DELETE", "/api/v1/orgs/{org_id}/favorites/{asset_id}"): 204}
 PUBLIC = {
+    ("GET", "/api/v1/about"): 200,
     ("GET", "/api/v1/health"): 200,
     ("GET", "/api/v1/setup/status"): 200,
     ("POST", "/api/v1/setup/complete"): 422,

@@ -40,6 +40,7 @@ class InstanceConfig(StrictModel):
 
     name: str = Field(default="Framevory", min_length=1, max_length=100)
     public_url: AnyHttpUrl
+    source_url: AnyHttpUrl | None = None
     telemetry: bool = False
     registration: Registration = Registration.INVITATION
 

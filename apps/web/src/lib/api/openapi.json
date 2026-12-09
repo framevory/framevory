@@ -1,6 +1,43 @@
 {
   "components": {
     "schemas": {
+      "About": {
+        "additionalProperties": false,
+        "description": "Public instance facts, including where to get the source code.",
+        "properties": {
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "license",
+          "source_url"
+        ],
+        "title": "About",
+        "type": "object"
+      },
       "AdminOrganizationOut": {
         "additionalProperties": false,
         "description": "An organization as seen by an instance admin.",
@@ -5154,6 +5191,28 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/about": {
+      "get": {
+        "description": "Report the instance name, version, license and source code address.",
+        "operationId": "about_api_v1_about_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/About"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "About",
+        "tags": [
+          "about"
+        ]
+      }
+    },
     "/api/v1/admin/audit": {
       "get": {
         "description": "List instance-level audit events, newest first.",
