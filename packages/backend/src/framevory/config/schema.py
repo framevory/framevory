@@ -297,6 +297,9 @@ class BackupConfig(StrictModel):
     enabled: bool = False
     schedule: CronExpression = "0 3 * * *"
     destination_ref: SecretRef | None = None
+    password_ref: SecretRef = "backup_password"
+    s3_access_key_ref: SecretRef | None = None
+    s3_secret_key_ref: SecretRef | None = None
     retention_days: int = Field(default=14, ge=1, le=3650)
 
     @model_validator(mode="after")
