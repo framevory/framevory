@@ -1,0 +1,304 @@
+import copy
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+import yaml
+
+from framevory.ai.registry import PROVIDERS, AiMode, AiTask, ProviderName
+from framevory.config.loader import ConfigError, parse_config
+from framevory.config.schema import FramevoryConfig
+from framevory.install.answers import MODEL_TASKS, AiAnswers, InstallAnswers, slug_of
+from framevory.install.files import (
+    GENERATED_SECRETS,
+    InstallDir,
+    format_env,
+    random_secret,
+    write_atomic,
+)
+
+BUNDLED_ENDPOINT = "http://rustfs:9000"
+AI_SECRET = "ai_default"
+BACKUP_TARGET = "backup_target"
+BACKUP_PASSWORD = "backup_password"
+BACKUP_S3_ACCESS = "backup_s3_access_key"
+BACKUP_S3_SECRET = "backup_s3_secret_key"
+REPOSITORY_MOUNT = "/repository"
+DEFAULT_BACKUP_DIR = "./backup/repository"
+KEPT_ON_SAME_MODEL = (
+    "timeout_seconds",
+    "max_retries",
+    "requests_per_minute",
+    "max_input_bytes",
+    "max_output_tokens",
+    "pricing",
+    "fallback",
+)
+MEDIA_SERVICES = ("api", "worker")
+
+
+class InstallError(ValueError):
+    """Raised when answers cannot become a valid installation."""
+
+
+@dataclass(frozen=True)
+class Rendered:
+    """Files and secrets that one set of answers produces."""
+
+    config: FramevoryConfig
+    config_text: str
+    env: dict[str, str]
+    media_compose: str | None
+    secrets: dict[str, str] = field(repr=False)
+    generated: dict[str, str] = field(repr=False)
+    notes: tuple[str, ...] = ()
+
+
+def embedding_profile(provider: ProviderName, model: str, dimensions: int) -> str:
+    """Name the vector profile after what makes vectors comparable."""
+    return slug_of(f"{provider}-{model}-{dimensions}")
+
+
+def _mode(provider: ProviderName, current: str | None) -> str:
+    """Keep the current AI mode when it allows the provider, else pick the matching one."""
+    self_hosted = PROVIDERS[provider].self_hosted
+    allowed = {AiMode.HYBRID, AiMode.LOCAL} if self_hosted else {AiMode.HYBRID, AiMode.EXTERNAL}
+    if current in allowed:
+        return str(current)
+    return AiMode.LOCAL if self_hosted else AiMode.EXTERNAL
+
+
+def _task(
+    ai: AiAnswers, provider: ProviderName, task: AiTask, model: str, previous: dict[str, Any]
+) -> dict[str, Any]:
+    """Build one AI task and keep its limits when provider and model stay the same."""
+    same = previous.get("provider") == provider and previous.get("model") == model
+    entry = {key: previous[key] for key in KEPT_ON_SAME_MODEL if same and key in previous}
+    entry.update(provider=str(provider), model=model)
+    if ai.base_url is not None:
+        entry["base_url"] = str(ai.base_url).rstrip("/")
+    if PROVIDERS[provider].requires_key:
+        entry["secret_ref"] = AI_SECRET
+    dimensions = ai.models.embedding_dimensions
+    if task is AiTask.EMBEDDING and dimensions is not None:
+        entry["dimensions"] = dimensions
+        entry["profile"] = ai.models.embedding_profile or embedding_profile(
+            provider, model, dimensions
+        )
+    return entry
+
+
+def _ai(answers: InstallAnswers, current: dict[str, Any], notes: list[str]) -> dict[str, Any]:
+    """Build the AI section; a new embedding model next to stored vectors becomes a candidate."""
+    if answers.ai.keep:
+        if not current:
+            raise InstallError("there are no current AI settings to keep")
+        return current
+    kept = {key: value for key, value in current.items() if key not in ("tasks", "embedding_next")}
+    provider = answers.ai.provider
+    if provider is None:
+        return {**kept, "mode": str(current.get("mode", AiMode.EXTERNAL)), "tasks": {}}
+    previous_tasks: dict[str, Any] = current.get("tasks") or {}
+    tasks = {}
+    for task in MODEL_TASKS:
+        model = answers.ai.models.of(task)
+        if model:
+            previous = previous_tasks.get(task.value) or {}
+            tasks[task.value] = _task(answers.ai, provider, task, model, previous)
+    section = {**kept, "mode": _mode(provider, current.get("mode")), "tasks": tasks}
+    old, new = previous_tasks.get("embedding"), tasks.get("embedding")
+    if old and new and old.get("profile") != new["profile"]:
+        tasks["embedding"] = old
+        section["embedding_next"] = new
+        notes.append(
+            "The new embedding model is a candidate profile. Fill it with "
+            "'framevory-admin search backfill' and switch with 'framevory-admin search activate'."
+        )
+    elif current.get("embedding_next") and new:
+        section["embedding_next"] = current["embedding_next"]
+    return section
+
+
+def _storage(answers: InstallAnswers, current: dict[str, Any]) -> dict[str, Any]:
+    """Build managed storage and the read-only local folders."""
+    storage = answers.storage
+    managed = dict(current.get("managed") or {})
+    managed.update(
+        type="s3",
+        bucket=storage.bucket,
+        access_key_ref="storage_access_key",
+        secret_key_ref="storage_secret_key",
+    )
+    if storage.type == "bundled" or storage.endpoint is None:
+        managed.update(endpoint=BUNDLED_ENDPOINT, region="us-east-1", path_style=True)
+    else:
+        managed.update(
+            endpoint=str(storage.endpoint).rstrip("/"),
+            region=storage.region,
+            path_style=storage.path_style,
+        )
+    roots = [
+        {
+            "id": folder.id,
+            "display_name": folder.name,
+            "path": f"/media/{folder.id}",
+            "organizations": list(folder.organizations),
+        }
+        for folder in answers.local_folders
+    ]
+    return {**current, "managed": managed, "local_roots": roots}
+
+
+def _backup(answers: InstallAnswers, current: dict[str, Any]) -> dict[str, Any]:
+    """Build the backup section; repository and password stay in secrets."""
+    backup = answers.backup
+    section = {
+        **current,
+        "enabled": backup.enabled,
+        "schedule": backup.schedule,
+        "retention_days": backup.retention_days,
+    }
+    if backup.enabled or backup.repository is not None:
+        section["destination_ref"] = BACKUP_TARGET
+        section["password_ref"] = BACKUP_PASSWORD
+    if backup.repository is None:
+        return section
+    if backup.repository.startswith("s3:"):
+        section.update(s3_access_key_ref=BACKUP_S3_ACCESS, s3_secret_key_ref=BACKUP_S3_SECRET)
+    else:
+        section.pop("s3_access_key_ref", None)
+        section.pop("s3_secret_key_ref", None)
+    return section
+
+
+def render_config(
+    answers: InstallAnswers, current: dict[str, Any] | None
+) -> tuple[FramevoryConfig, dict[str, Any], tuple[str, ...]]:
+    """Merge answers into the current configuration and validate the result."""
+    raw = copy.deepcopy(current) if current else {}
+    notes: list[str] = []
+    raw["schema_version"] = 1
+    instance = dict(raw.get("instance") or {})
+    instance.update(name=answers.instance_name, public_url=str(answers.public_url).rstrip("/"))
+    raw["instance"] = instance
+    raw["storage"] = _storage(answers, dict(raw.get("storage") or {}))
+    raw["ai"] = _ai(answers, dict(raw.get("ai") or {}), notes)
+    raw["backup"] = _backup(answers, dict(raw.get("backup") or {}))
+    raw = json.loads(json.dumps(raw))
+    try:
+        config = parse_config(raw)
+    except ConfigError as exc:
+        raise InstallError(str(exc)) from exc
+    return config, raw, tuple(notes)
+
+
+def render_env(answers: InstallAnswers, current: dict[str, str]) -> dict[str, str]:
+    """Build the Compose settings and keep settings that the installer does not manage."""
+    backup = answers.backup
+    backup_dir = backup.repository if backup.is_folder and backup.repository else None
+    return {
+        **current,
+        "COMPOSE_PROFILES": "bundled-storage" if answers.storage.type == "bundled" else "",
+        "FRAMEVORY_CONFIG_FILE": "./framevory.yaml",
+        "FRAMEVORY_SECRETS_DIR": "./secrets",
+        "FRAMEVORY_SITE_ADDRESS": answers.site_address,
+        "FRAMEVORY_HTTP_BIND": answers.network.http_bind,
+        "FRAMEVORY_HTTPS_BIND": answers.network.https_bind,
+        "FRAMEVORY_WORKER_CONCURRENCY": str(answers.worker_concurrency),
+        "FRAMEVORY_BACKUP_DIR": backup_dir
+        or current.get("FRAMEVORY_BACKUP_DIR", DEFAULT_BACKUP_DIR),
+    }
+
+
+def render_media_compose(answers: InstallAnswers) -> str | None:
+    """Mount each local folder read-only into the API and the worker."""
+    if not answers.local_folders:
+        return None
+    volumes = [
+        {
+            "type": "bind",
+            "source": folder.host_path,
+            "target": f"/media/{folder.id}",
+            "read_only": True,
+        }
+        for folder in answers.local_folders
+    ]
+    services = {name: {"volumes": volumes} for name in MEDIA_SERVICES}
+    header = "# Written by the Framevory installer; run the installer again to change it.\n"
+    return header + yaml.safe_dump({"services": services}, sort_keys=False)
+
+
+def _required(name: str, value: str | None, folder: InstallDir, reason: str) -> dict[str, str]:
+    """Return a new secret value, or nothing when one is stored; refuse when both are missing."""
+    if value:
+        return {name: value}
+    if folder.has_secret(name):
+        return {}
+    raise InstallError(f"{reason} is required")
+
+
+def render_secrets(
+    answers: InstallAnswers, folder: InstallDir
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Return secrets from the answers and secrets to generate when missing."""
+    given: dict[str, str] = {}
+    generated = {name: random_secret() for name in GENERATED_SECRETS}
+    storage = answers.storage
+    if storage.type == "bundled":
+        generated["storage_access_key"] = f"framevory{random_secret(8)}"
+        generated["storage_secret_key"] = random_secret()
+    else:
+        access = storage.access_key.get_secret_value() if storage.access_key else None
+        secret = storage.secret_key.get_secret_value() if storage.secret_key else None
+        given |= _required("storage_access_key", access, folder, "storage.access_key")
+        given |= _required("storage_secret_key", secret, folder, "storage.secret_key")
+    ai = answers.ai
+    if ai.provider is not None and PROVIDERS[ai.provider].requires_key:
+        key = ai.api_key.get_secret_value() if ai.api_key else None
+        given |= _required(AI_SECRET, key, folder, "ai.api_key")
+    backup = answers.backup
+    if backup.repository is not None:
+        given[BACKUP_TARGET] = REPOSITORY_MOUNT if backup.is_folder else backup.repository
+    elif backup.enabled and not folder.has_secret(BACKUP_TARGET):
+        raise InstallError("backup.repository is required when backups are enabled")
+    if backup.enabled or backup.repository is not None:
+        generated[BACKUP_PASSWORD] = random_secret()
+    if backup.repository and backup.repository.startswith("s3:"):
+        access = backup.s3_access_key.get_secret_value() if backup.s3_access_key else None
+        secret = backup.s3_secret_key.get_secret_value() if backup.s3_secret_key else None
+        given |= _required(BACKUP_S3_ACCESS, access, folder, "backup.s3_access_key")
+        given |= _required(BACKUP_S3_SECRET, secret, folder, "backup.s3_secret_key")
+    return given, generated
+
+
+def render(answers: InstallAnswers, folder: InstallDir) -> Rendered:
+    """Turn answers and an earlier install into the files to write."""
+    config, raw, notes = render_config(answers, folder.read_config())
+    given, generated = render_secrets(answers, folder)
+    header = "# Framevory configuration. See docs/configuration.md.\n"
+    return Rendered(
+        config=config,
+        config_text=header + yaml.safe_dump(raw, sort_keys=False, allow_unicode=True),
+        env=render_env(answers, folder.read_env()),
+        media_compose=render_media_compose(answers),
+        secrets=given,
+        generated=generated,
+        notes=notes,
+    )
+
+
+def apply(rendered: Rendered, folder: InstallDir) -> list[str]:
+    """Write secrets first, then Compose settings and the configuration; return new secret names."""
+    folder.prepare_secrets()
+    created = [
+        name for name, value in rendered.generated.items() if folder.ensure_secret(name, value)
+    ]
+    for name, value in rendered.secrets.items():
+        folder.write_secret(name, value)
+    write_atomic(folder.env_path, format_env(rendered.env), 0o600)
+    if rendered.media_compose is None:
+        folder.media_compose_path.unlink(missing_ok=True)
+    else:
+        write_atomic(folder.media_compose_path, rendered.media_compose, 0o644)
+    write_atomic(folder.config_path, rendered.config_text, 0o644)
+    return sorted(created)
