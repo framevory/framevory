@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from framevory.assets.access import asset_visible
 from framevory.assets.models import Asset, AssetStatus
 from framevory.audit.models import AuditResult
 from framevory.audit.service import AuditEntry, AuditLog
@@ -11,7 +12,6 @@ from framevory.common.clock import utcnow
 from framevory.common.errors import ConflictError, NotFoundError, PermissionDeniedError
 from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Role
-from framevory.sources.access import visible_source_ids
 from framevory.sources.models import Source, SourceKind
 
 
@@ -36,7 +36,7 @@ class AssetService:
             select(Asset)
             .where(
                 Asset.tenant_id == access.tenant_id,
-                Asset.source_id.in_(visible_source_ids(access)),
+                asset_visible(access),
                 Asset.status != AssetStatus.DELETED,
             )
             .order_by(Asset.id.desc())
@@ -56,7 +56,7 @@ class AssetService:
             select(Asset).where(
                 Asset.id == asset_id,
                 Asset.tenant_id == access.tenant_id,
-                Asset.source_id.in_(visible_source_ids(access)),
+                asset_visible(access),
                 Asset.status != AssetStatus.DELETED,
             )
         )

@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import REGCONFIG
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from framevory.ai.gateway import AiGateway
+from framevory.assets.access import asset_visible
 from framevory.assets.models import Asset, AssetStatus
 from framevory.common.errors import DomainError
 from framevory.config.schema import SearchConfig
@@ -32,7 +33,6 @@ from framevory.search.query import (
     normalize,
     parse_query,
 )
-from framevory.sources.access import visible_source_ids
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +111,7 @@ def conditions(access: OrgAccess, filters: SearchFilters) -> list[ColumnElement[
     """Return the authorization and filter conditions that every search query applies."""
     result: list[ColumnElement[bool]] = [
         Asset.tenant_id == access.tenant_id,
-        Asset.source_id.in_(visible_source_ids(access)),
+        asset_visible(access),
         Asset.status.not_in(HIDDEN_STATUSES),
     ]
     if filters.media is not None:
@@ -389,12 +389,15 @@ def _text_config() -> ColumnElement[str]:
 
 
 async def _summaries(db: AsyncSession, tenant_id: UUID, ids: Sequence[UUID]) -> dict[UUID, str]:
-    """Return the start of the description of each asset that has one."""
+    """Return the start of the human caption, else of the AI description, of each asset."""
     if not ids:
         return {}
     rows = await db.execute(
-        select(Description.asset_id, Description.data["description"].astext).where(
-            Description.tenant_id == tenant_id, Description.asset_id.in_(ids)
+        select(Asset.id, func.coalesce(Asset.caption, Description.data["description"].astext))
+        .outerjoin(
+            Description,
+            (Description.tenant_id == Asset.tenant_id) & (Description.asset_id == Asset.id),
         )
+        .where(Asset.tenant_id == tenant_id, Asset.id.in_(ids))
     )
     return {asset_id: text[:SUMMARY_CHARS] for asset_id, text in rows if text}
