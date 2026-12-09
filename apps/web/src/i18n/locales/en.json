@@ -7,7 +7,13 @@
     "loading": "Loading…",
     "copy": "Copy",
     "copied": "Copied",
-    "loadMore": "Load more"
+    "loadMore": "Load more",
+    "close": "Close",
+    "edit": "Edit",
+    "delete": "Delete",
+    "save": "Save",
+    "cancel": "Cancel",
+    "remove": "Remove"
   },
   "fields": {
     "email": "Email",
@@ -19,7 +25,9 @@
     "organizationName": "Organization name",
     "organizationSlug": "Organization address",
     "role": "Role",
-    "groupName": "Group name"
+    "groupName": "Group name",
+    "name": "Name",
+    "description": "Description"
   },
   "validation": {
     "required": "This field is required.",
@@ -27,7 +35,9 @@
     "passwordHint_one": "Use at least {{count}} character.",
     "passwordHint_other": "Use at least {{count}} characters.",
     "passwordsDiffer": "The passwords do not match.",
-    "slugHint": "Lowercase letters, digits and hyphens, for example my-studio."
+    "slugHint": "Lowercase letters, digits and hyphens, for example my-studio.",
+    "length": "Enter 1 to {{max}} characters.",
+    "lengthOptional": "Use {{max}} characters or fewer."
   },
   "roles": {
     "admin": "Admin",
@@ -62,7 +72,15 @@
     "noOrganization": "You are not a member of an organization. Ask an organization admin for an invitation.",
     "noOrganizationAdmin": "Create an organization in Instance > Organizations to start.",
     "emptyLibraryTitle": "Your library is empty",
-    "emptyLibrary": "Media from your sources will appear here. Your role in this organization: {{role}}."
+    "emptyLibrary": "Media from your sources will appear here. Your role in this organization: {{role}}.",
+    "suggestions_one": "Framevory found {{count}} possible event.",
+    "suggestions_other": "Framevory found {{count}} possible events.",
+    "review": "Review suggestions",
+    "recent": "Recently added",
+    "openLibrary": "Open the library",
+    "allFavorites": "All favorites",
+    "allCollections": "All collections",
+    "allEvents": "All events"
   },
   "nav": {
     "main": "Main navigation",
@@ -81,7 +99,22 @@
     "usage": "AI usage",
     "providers": "AI providers",
     "duplicates": "Duplicates",
-    "search": "Search"
+    "search": "Search",
+    "skip": "Skip to content",
+    "menu": "Menu",
+    "home": "Home",
+    "collections": "Collections",
+    "events": "Events",
+    "favorites": "Favorites",
+    "people": "People",
+    "uploads": "Uploads",
+    "shared": "Shared links",
+    "policies": "Policies",
+    "jobs": "Jobs",
+    "you": "You",
+    "settings": "Settings",
+    "health": "Health",
+    "instanceJobs": "Jobs"
   },
   "members": {
     "title": "Members of {{organization}}",
@@ -245,7 +278,26 @@
     "sandbox_unavailable": "The safe picture reader is not available on this server. Tell your instance admin.",
     "index_failed": "Framevory cannot index this file.",
     "embedding_profile_mismatch": "The embedding model changed. An instance admin must rebuild the search index.",
-    "invalid_cursor": "The search changed. Start the search again."
+    "invalid_cursor": "The search changed. Start the search again.",
+    "edit_conflict": "Someone changed this item after you opened it. Load the latest version and try again.",
+    "collection_name_taken": "A collection with this name already exists.",
+    "unknown_group": "One of the groups does not exist.",
+    "groups_need_restriction": "Restrict the collection before you choose groups.",
+    "event_not_suggested": "Only suggested events can be confirmed or dismissed.",
+    "event_not_confirmed": "Confirm the event first.",
+    "people_tags_disabled": "Manual people tags are off in this organization.",
+    "directory_ref_taken": "Another person has this directory reference.",
+    "sharing_disabled": "Sharing is off in this organization.",
+    "share_too_long": "The link lasts longer than the organization allows.",
+    "password_required": "This organization requires a password for links.",
+    "share_unavailable": "The link does not exist, has expired or was revoked.",
+    "share_password_required": "Enter the password of the link.",
+    "share_password_invalid": "The password is not correct.",
+    "share_session_required": "Open the link that you received again.",
+    "share_no_download": "The person who shared this link does not allow downloads.",
+    "downloads_disabled": "Viewers cannot download original files in this organization.",
+    "upload_failed": "The upload failed. Retry it.",
+    "unavailable": "The service is not available."
   },
   "library": {
     "chooseFiles": "Choose files to upload",
@@ -334,7 +386,12 @@
       "upload.verify": "Verify upload",
       "source.sync": "Sync source",
       "uploads.cleanup": "Clean up expired uploads",
-      "assets.purge": "Purge deleted assets"
+      "assets.purge": "Purge deleted assets",
+      "asset.index": "Index asset",
+      "asset.describe": "Describe asset",
+      "asset.embed": "Make search vectors",
+      "derivatives.delete": "Delete previews",
+      "events.suggest": "Suggest events"
     },
     "states": {
       "pending": "Pending",
@@ -343,7 +400,10 @@
       "succeeded": "Succeeded",
       "failed": "Failed",
       "cancelled": "Cancelled"
-    }
+    },
+    "kind": "Job",
+    "state": "State",
+    "created": "Created"
   },
   "ai": {
     "instanceTitle": "AI providers",
@@ -525,5 +585,233 @@
     "answer": "Assistant",
     "noAnswer": "The assistant did not give an answer.",
     "cited": "Cited assets"
+  },
+  "uploads": {
+    "intro": "Uploads continue while you use other pages of Framevory. If an upload stops, retry it to continue from the last part that arrived. Folder uploads keep the file names; the folder structure shows only in this list.",
+    "emptyTitle": "No uploads in this session",
+    "empty": "Choose photos, videos or a whole folder to add them to the managed library.",
+    "chooseFolder": "Choose a folder to upload",
+    "folder": "Upload folder",
+    "cancel": "Cancel",
+    "cancelName": "Cancel upload of {{name}}",
+    "cancelled": "Cancelled",
+    "retry": "Retry",
+    "retryName": "Retry upload of {{name}}",
+    "progressOf": "Progress of {{name}}",
+    "clearFinished": "Clear finished",
+    "skipped_one": "Framevory skipped {{count}} file that is not a photo or a video.",
+    "skipped_other": "Framevory skipped {{count}} files that are not photos or videos."
+  },
+  "collections": {
+    "count_one": "{{count}} item",
+    "count_other": "{{count}} items",
+    "restricted": "Restricted",
+    "create": "New collection",
+    "createSubmit": "Create collection",
+    "edit": "Edit collection",
+    "back": "All collections",
+    "emptyTitle": "No collections yet",
+    "emptyEditor": "Make a collection to keep related photos and videos together.",
+    "emptyViewer": "Editors make collections. Collections that you may see appear here.",
+    "noAssetsTitle": "This collection is empty",
+    "noAssets": "Add items from the page of a photo or a video.",
+    "removeAsset": "Remove {{name}} from the collection",
+    "confirmDelete": "Delete the collection {{name}}? The photos and videos stay in the library.",
+    "access": "Access",
+    "accessFor": "Access to {{name}}",
+    "restrict": "Restrict this collection",
+    "restrictHint": "Only admins and members of the chosen groups see this collection and its items. Items stay hidden from other members everywhere, also when other collections hold them.",
+    "groups": "Groups that may see it",
+    "noGroups": "There are no groups yet. Without groups, only admins see a restricted collection."
+  },
+  "events": {
+    "statuses": {
+      "suggested": "Suggested",
+      "confirmed": "Confirmed",
+      "dismissed": "Dismissed"
+    },
+    "lists": "Event lists",
+    "confirmedTab": "Confirmed",
+    "suggestedTab": "Suggestions",
+    "findSuggestions": "Find events",
+    "suggestQueued": "Framevory looks for events in the background. New suggestions appear in the Suggestions list.",
+    "create": "New event",
+    "createSubmit": "Create event",
+    "edit": "Edit event",
+    "back": "All events",
+    "emptyTitle": "No events yet",
+    "emptyEditor": "Create an event, or let Framevory suggest events from capture times and folders.",
+    "emptyViewer": "Editors confirm events. Confirmed events appear here.",
+    "noSuggestionsTitle": "No suggestions",
+    "noSuggestions": "Framevory suggests events from capture times and folders. Select Find events to look again.",
+    "confirm": "Confirm",
+    "confirmName": "Confirm {{name}}",
+    "confirmTitle": "Confirm the event",
+    "confirmHint": "Members see confirmed events. You can change the name now or later.",
+    "dismiss": "Dismiss",
+    "dismissName": "Dismiss {{name}}",
+    "confirmDelete": "Delete the event {{name}}? The photos and videos stay in the library.",
+    "noAssetsTitle": "This event is empty",
+    "noAssets": "Add items from the page of a photo or a video.",
+    "removeAsset": "Remove {{name}} from the event"
+  },
+  "favorites": {
+    "favorite": "Favorite",
+    "emptyTitle": "No favorites yet",
+    "empty": "Select Favorite on the page of a photo or a video. Only you see your favorites."
+  },
+  "people": {
+    "add": "Add person",
+    "edit": "Edit person",
+    "back": "All people",
+    "privacy": "People tags are manual. Editors tag people by hand. Framevory does not detect or recognize faces or people.",
+    "offTitle": "People tags are off",
+    "off": "An admin of this organization can turn on manual people tags.",
+    "offAdmin": "Turn on manual people tags in Policies.",
+    "emptyTitle": "No people yet",
+    "emptyAdmin": "Add the people that editors may tag.",
+    "empty": "An admin adds the people that editors may tag.",
+    "editName": "Edit {{name}}",
+    "deleteName": "Delete {{name}}",
+    "confirmDelete": "Delete {{name}}? Framevory removes this person from all tags.",
+    "directoryRef": "Directory reference",
+    "directoryRefHint": "Optional. For example an employee number from your own directory.",
+    "noAssetsTitle": "No tagged items",
+    "noAssets": "Editors tag people on the page of a photo or a video."
+  },
+  "sharing": {
+    "share": "Share",
+    "titleFor": "Share {{name}}",
+    "intro": "Anyone with the link can see what you share until the link expires or someone revokes it.",
+    "days": "Days until the link expires",
+    "daysHint": "Enter 1 to {{max}} days.",
+    "password": "Password",
+    "passwordOptional": "Password (optional)",
+    "passwordHint_one": "Use at least {{count}} character. Send the password in a different way than the link.",
+    "passwordHint_other": "Use at least {{count}} characters. Send the password in a different way than the link.",
+    "allowDownload": "Let visitors download the original files",
+    "create": "Create link",
+    "link": "Link",
+    "created": "The link works until {{date}}.",
+    "onlyOnce": "Copy the link now. Framevory does not show it again.",
+    "listAdmin": "Links that members of this organization made. Revoke a link to stop it at once.",
+    "listEditor": "Links that you made. Revoke a link to stop it at once.",
+    "emptyTitle": "No shared links",
+    "empty": "Share a photo, a video, a collection or an event from its page.",
+    "target": "Shared item",
+    "status": "Status",
+    "expires": "Expires",
+    "opens": "Opened",
+    "protection": "Protection",
+    "actions": "Actions",
+    "targets": {
+      "asset": "Photo or video",
+      "collection": "Collection",
+      "event": "Event"
+    },
+    "statuses": {
+      "active": "Active",
+      "expired": "Expired",
+      "revoked": "Revoked"
+    },
+    "opened_one": "{{count}} time, last {{date}}",
+    "opened_other": "{{count}} times, last {{date}}",
+    "neverOpened": "Not yet",
+    "withPassword": "Password",
+    "noPassword": "No password",
+    "downloads": "Downloads",
+    "noDownloads": "No downloads",
+    "revoke": "Revoke",
+    "revokeName": "Revoke the link to {{name}}",
+    "confirmRevoke": "Revoke the link to {{name}}? Visitors lose access at once.",
+    "passwordError_one": "Enter a password with at least {{count}} character.",
+    "passwordError_other": "Enter a password with at least {{count}} characters.",
+    "daysError": "This organization allows links for 1 to {{max}} days."
+  },
+  "settings": {
+    "appearance": "Appearance",
+    "themeHint": "Choose the color theme on this device. System follows the setting of your device.",
+    "themes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    }
+  },
+  "policies": {
+    "sharing": "Sharing",
+    "sharingEnabled": "Let editors share links",
+    "sharingEnabledHint": "Editors and admins make links for people without an account. When you turn this off, all links stop at once.",
+    "passwordRequired": "Require a password for new links",
+    "passwordRequiredHint": "Links that exist keep their current protection.",
+    "maxDays": "Longest link lifetime in days",
+    "maxDaysHint": "Enter 1 to 365 days.",
+    "access": "Access",
+    "viewerDownloads": "Let viewers download original files",
+    "viewerDownloadsHint": "Viewers can always see previews. Editors and admins can always download.",
+    "peopleTags": "Turn on manual people tags",
+    "peopleTagsHint": "Editors tag people by hand. Framevory does not detect or recognize faces or people. Check that your use agrees with your privacy rules.",
+    "saved": "The policies are saved."
+  },
+  "system": {
+    "checkAgain": "Check again",
+    "version": "Framevory version {{version}}",
+    "checks": {
+      "database": "Database",
+      "redis": "Redis",
+      "storage": "Managed storage"
+    },
+    "statuses": {
+      "ok": "Working",
+      "failed": "Not working"
+    },
+    "latency": "{{ms}} ms",
+    "errors": {
+      "unavailable": "Framevory cannot reach this service. Check that it runs and that its settings are correct."
+    },
+    "queue": "Job queue",
+    "count": "Count",
+    "oldestDue": "Oldest due",
+    "failed": "Recent failures",
+    "noFailures": "No failed jobs.",
+    "error": "Error",
+    "attempt": "Attempt",
+    "finished": "Finished",
+    "organization": "Organization"
+  },
+  "publicShare": {
+    "opening": "Opening the link…",
+    "unavailableTitle": "This link is not available",
+    "openAgain": "Open the link that you received again.",
+    "closed": "You closed this link on this device. Open the link again to see the items.",
+    "passwordTitle": "This link has a password",
+    "passwordIntro": "Enter the password that you received from the person who shared the link.",
+    "open": "Open",
+    "view": "View {{name}}",
+    "kinds": {
+      "asset": "Shared photo or video",
+      "collection": "Shared collection",
+      "event": "Shared event"
+    },
+    "expires": "The link works until {{date}}.",
+    "forget": "Close link",
+    "empty": "Nothing to show in this link now.",
+    "footer": "This page shows only what the person who shared the link chose to share."
+  },
+  "caption": {
+    "title": "Caption",
+    "none": "No caption yet.",
+    "changed": "Changed {{date}}",
+    "label": "Caption",
+    "hint": "Search uses the caption before the AI description.",
+    "conflict": "Someone changed this caption after you started. Load the latest version, then save again.",
+    "latest": "The caption is now: {{caption}} Your text is still in the box. Save to replace it.",
+    "loadLatest": "Load latest version"
+  },
+  "organize": {
+    "title": "Organize",
+    "none": "None",
+    "remove": "Remove {{name}} from {{list}}",
+    "pick": "Add to {{list}}",
+    "add": "Add"
   }
 }

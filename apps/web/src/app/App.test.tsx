@@ -78,8 +78,14 @@ describe("sign-in", () => {
       "GET /api/v1/setup/status": () => Response.json({ setup_required: false }),
       "GET /api/v1/me": () => (signedIn ? Response.json(USER) : problem(401, "not_authenticated")),
       "GET /api/v1/orgs": () => Response.json([ORGANIZATION]),
-      [`GET /api/v1/orgs/${ORGANIZATION.id}/assets`]: () =>
-        Response.json({ items: [], next_cursor: null }),
+      [`GET /api/v1/orgs/${ORGANIZATION.id}/home`]: () =>
+        Response.json({
+          recent: [],
+          favorites: [],
+          collections: [],
+          events: [],
+          suggestion_count: 0,
+        }),
     });
     renderAt("/login");
     await type("Email", "ada@example.com");
@@ -103,17 +109,19 @@ describe("sign-in", () => {
       },
       "GET /api/v1/me": () => (signedIn ? Response.json(USER) : problem(401, "not_authenticated")),
       "GET /api/v1/orgs": () => Response.json([ORGANIZATION]),
+      [`GET /api/v1/orgs/${ORGANIZATION.id}/assets`]: () =>
+        Response.json({ items: [], next_cursor: null }),
     });
-    const history = renderAt("/app/studio");
+    const history = renderAt("/app/studio/library");
     expect(
       await screen.findByRole("heading", { name: "Sign in to Framevory" }),
     ).toBeInTheDocument();
-    expect(history.location.search).toBe("?redirect=%2Fapp%2Fstudio");
+    expect(history.location.search).toBe("?redirect=%2Fapp%2Fstudio%2Flibrary");
     await type("Email", "ada@example.com");
     await type("Password", "correct horse battery");
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByRole("heading", { name: "Studio" })).toBeInTheDocument();
-    expect(history.location.pathname).toBe("/app/studio");
+    expect(await screen.findByRole("heading", { name: "Library" })).toBeInTheDocument();
+    expect(history.location.pathname).toBe("/app/studio/library");
   });
 
   it("explains an unlinked external account", async () => {
