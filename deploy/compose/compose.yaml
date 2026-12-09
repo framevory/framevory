@@ -7,7 +7,7 @@ x-logging: &logging
     max-file: "3"
 
 x-backend: &backend
-  image: ${FRAMEVORY_IMAGE_PREFIX:-framevory}/backend:${FRAMEVORY_VERSION:-dev}
+  image: ${FRAMEVORY_BACKEND_IMAGE:-${FRAMEVORY_IMAGE_PREFIX:-framevory}/backend:${FRAMEVORY_VERSION:-dev}}
   restart: unless-stopped
   logging: *logging
   environment:
@@ -21,6 +21,7 @@ x-backend: &backend
     - storage_access_key
     - storage_secret_key
     - instance_secret_key
+    - ai_default
   read_only: true
   tmpfs:
     - /tmp
@@ -31,7 +32,7 @@ x-backend: &backend
 
 services:
   caddy:
-    image: ${FRAMEVORY_IMAGE_PREFIX:-framevory}/web:${FRAMEVORY_VERSION:-dev}
+    image: ${FRAMEVORY_WEB_IMAGE:-${FRAMEVORY_IMAGE_PREFIX:-framevory}/web:${FRAMEVORY_VERSION:-dev}}
     restart: unless-stopped
     logging: *logging
     ports:
@@ -152,7 +153,7 @@ services:
           memory: 256m
 
   postgres:
-    image: pgvector/pgvector:1.0.0-pg18
+    image: ${FRAMEVORY_POSTGRES_IMAGE:-pgvector/pgvector:1.0.0-pg18}
     restart: unless-stopped
     logging: *logging
     environment:
@@ -179,7 +180,7 @@ services:
           memory: ${FRAMEVORY_POSTGRES_MEMORY:-1g}
 
   redis:
-    image: redis:8.12.1-alpine
+    image: ${FRAMEVORY_REDIS_IMAGE:-redis:8.12.1-alpine}
     restart: unless-stopped
     logging: *logging
     command:
@@ -205,7 +206,8 @@ services:
           memory: ${FRAMEVORY_REDIS_MEMORY:-256m}
 
   rustfs:
-    image: rustfs/rustfs:1.0.7
+    image: ${FRAMEVORY_RUSTFS_IMAGE:-rustfs/rustfs:1.0.7}
+    profiles: ["bundled-storage"]
     restart: unless-stopped
     logging: *logging
     environment:
@@ -232,6 +234,47 @@ services:
         limits:
           memory: ${FRAMEVORY_RUSTFS_MEMORY:-1g}
 
+  backup:
+    image: ${FRAMEVORY_RESTIC_IMAGE:-restic/restic:0.20.0}
+    profiles: ["ops"]
+    restart: "no"
+    logging: *logging
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ -s /run/secrets/backup_s3_access_key ]; then
+          AWS_ACCESS_KEY_ID="$$(cat /run/secrets/backup_s3_access_key)"
+          AWS_SECRET_ACCESS_KEY="$$(cat /run/secrets/backup_s3_secret_key)"
+          export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+        fi
+        exec restic "$$@"
+      - restic
+    environment:
+      RESTIC_REPOSITORY_FILE: /run/secrets/backup_target
+      RESTIC_PASSWORD_FILE: /run/secrets/backup_password
+      RESTIC_CACHE_DIR: /cache
+    secrets:
+      - backup_target
+      - backup_password
+      - backup_s3_access_key
+      - backup_s3_secret_key
+    volumes:
+      - ${FRAMEVORY_BACKUP_DIR:-./backup/repository}:/repository
+      - ${FRAMEVORY_BACKUP_STAGING:-./backup/staging}:/staging
+      - ${FRAMEVORY_RESTORE_DIR:-./backup/restore}:/restore
+      - restic_cache:/cache
+    networks:
+      - egress
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+
 secrets:
   db_app_password:
     file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/db_app_password
@@ -245,6 +288,16 @@ secrets:
     file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/storage_secret_key
   instance_secret_key:
     file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/instance_secret_key
+  ai_default:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/ai_default
+  backup_target:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/backup_target
+  backup_password:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/backup_password
+  backup_s3_access_key:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/backup_s3_access_key
+  backup_s3_secret_key:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/backup_s3_secret_key
 
 volumes:
   postgres_data:
@@ -253,6 +306,7 @@ volumes:
   worker_scratch:
   caddy_data:
   caddy_config:
+  restic_cache:
 
 networks:
   edge:
