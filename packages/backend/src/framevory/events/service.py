@@ -4,7 +4,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, delete, func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from framevory.assets.access import asset_visible
@@ -318,15 +318,15 @@ class EventService:
             .where(*where)
             .group_by(EventAsset.event_id)
         )
-        counts: dict[UUID, int] = dict(counted.tuples().all())
+        counts: dict[UUID, int] = dict(counted.all())
         newest = await db.execute(
             select(EventAsset.event_id, Asset)
             .join(Asset, _member_assets(access))
             .where(*where)
             .order_by(EventAsset.event_id, Asset.id.desc())
-            .distinct(EventAsset.event_id)
+            .ext(distinct_on(EventAsset.event_id))
         )
-        covers: dict[UUID, Asset] = dict(newest.tuples().all())
+        covers: dict[UUID, Asset] = dict(newest.all())
         return [
             EventSummary(event, counts.get(event.id, 0), covers.get(event.id)) for event in events
         ]

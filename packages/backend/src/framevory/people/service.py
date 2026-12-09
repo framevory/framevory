@@ -56,7 +56,7 @@ class PeopleService:
             )
             .group_by(AssetPerson.person_id)
         )
-        counts: dict[UUID, int] = dict(counted.tuples().all())
+        counts: dict[UUID, int] = dict(counted.all())
         people = await db.scalars(
             select(Person)
             .where(Person.tenant_id == access.tenant_id)

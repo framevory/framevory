@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy import delete, func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from framevory.assets.access import asset_visible, collection_visible
@@ -301,15 +301,15 @@ class CollectionService:
             .where(*where)
             .group_by(CollectionAsset.collection_id)
         )
-        counts: dict[UUID, int] = dict(counted.tuples().all())
+        counts: dict[UUID, int] = dict(counted.all())
         newest = await db.execute(
             select(CollectionAsset.collection_id, Asset)
             .join(Asset, joined)
             .where(*where)
             .order_by(CollectionAsset.collection_id, Asset.id.desc())
-            .distinct(CollectionAsset.collection_id)
+            .ext(distinct_on(CollectionAsset.collection_id))
         )
-        covers: dict[UUID, Asset] = dict(newest.tuples().all())
+        covers: dict[UUID, Asset] = dict(newest.all())
         return [
             CollectionSummary(collection, counts.get(collection.id, 0), covers.get(collection.id))
             for collection in collections

@@ -331,7 +331,7 @@ class ShareService:
             rows = await db.execute(
                 statement.where(Share.tenant_id == tenant_id, Share.id.in_(ids))
             )
-            names.update(dict(rows.tuples().all()))
+            names.update(dict(rows.all()))
         return names
 
     async def _record(
