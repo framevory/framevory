@@ -30,14 +30,22 @@ response does not show whether a resource exists in another organization.
 | 401 | `invalid_token` | The setup link is not valid or has expired. |
 | 401 | `oidc_failed` | The external sign-in did not complete. |
 | 401 | `oidc_unmapped` | The external account is not linked to an active user. |
+| 401 | `share_password_required` | The link has a password. Send it with the token. |
+| 401 | `share_password_invalid` | The password of the link is not correct. |
+| 401 | `share_session_required` | The browser has no open link. Open the link again. |
 | 403 | `forbidden` | You do not have the necessary role. |
 | 403 | `csrf_failed` | The `X-CSRF-Token` header is missing or wrong. |
 | 403 | `invitation_email_mismatch` | The invitation is for another email address. |
 | 403 | `provider_not_allowed` | The instance policy does not allow this AI provider for the task. |
 | 403 | `endpoint_not_approved` | The address is not in `ai.org_endpoints`. |
+| 403 | `sharing_disabled` | Sharing is off in the organization policies. |
+| 403 | `downloads_disabled` | The organization does not let viewers download original files. |
+| 403 | `share_no_download` | The link does not allow downloads. |
+| 403 | `people_tags_disabled` | People tags are off in the organization policies. |
 | 404 | `not_found` | The resource does not exist or you cannot see it. |
 | 404 | `local_root_not_found` | The server folder does not exist or the organization cannot use it. |
 | 404 | `derivative_not_ready` | The thumbnail or preview does not exist yet. |
+| 404 | `share_unavailable` | The link does not exist, has expired, was revoked or its creator lost access. |
 | 409 | `conflict` | The request conflicts with the current state. |
 | 409 | `email_taken` | An account with this email address exists. |
 | 409 | `slug_taken` | The organization address is in use. |
@@ -60,6 +68,11 @@ response does not show whether a resource exists in another organization.
 | 409 | `parts_missing` | Send all parts before you complete the upload. |
 | 409 | `job_not_failed` | Only failed jobs can be retried. |
 | 409 | `ai_not_configured` | No AI provider is configured for the task, or its secret is missing. |
+| 409 | `edit_conflict` | Someone changed the item after you read it. Read it again and use the new `revision`. |
+| 409 | `collection_name_taken` | A collection with this name exists. |
+| 409 | `directory_ref_taken` | Another person has this directory reference. |
+| 409 | `event_not_suggested` | Only suggested events can be confirmed or dismissed. |
+| 409 | `event_not_confirmed` | Confirm the event before you add or remove files. |
 | 422 | `validation_error` | A field is missing or has the wrong type. `errors` lists the fields. |
 | 422 | `invalid_input` | A value is not accepted. |
 | 422 | `invalid_email` | The email address is not valid. |
@@ -91,6 +104,10 @@ response does not show whether a resource exists in another organization.
 | 422 | `ai_input_unsupported` | The AI provider does not accept this input, for example an image format. |
 | 422 | `ai_input_too_large` | The input is larger than `max_input_bytes` of the task. |
 | 422 | `invalid_cursor` | The cursor belongs to another search. Start the search again. |
+| 422 | `unknown_group` | A group does not exist in the organization. |
+| 422 | `groups_need_restriction` | Only a restricted collection has groups. |
+| 422 | `share_too_long` | The link lasts longer than the organization policy allows. |
+| 422 | `password_required` | The organization policy requires a password for links. |
 | 413 | `payload_too_large` | The request body is too large. |
 | 416 | `range_not_satisfiable` | The `Range` header is outside the file. |
 | 429 | `rate_limited` | Too many attempts. Wait for the time in the `Retry-After` header. |

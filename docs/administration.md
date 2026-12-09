@@ -106,6 +106,87 @@ docker compose exec api framevory-admin media reindex
   `FRAMEVORY_WORKER_MEMORY` larger than the decoder limit multiplied by the concurrency, or
   lower the limit or the concurrency.
 
+## Home and library
+
+**Home** shows a search field, the newest files, your favorites, collections and events.
+**Library** shows all files that you may see, newest first. In the grid, the arrow keys move
+between files, **Home** and **End** go to the start and end of a row, and **Ctrl+Home** and
+**Ctrl+End** go to the first and last file. Enter opens a file. Select **Skip to content**
+with the Tab key to go past the navigation. **Settings** sets the color theme of the device:
+system, light or dark.
+
+On a file page, editors change the **Caption**. Search uses the caption before the AI
+description, and Framevory makes new search vectors for the file. When two people change a
+caption at the same time, the second person sees a conflict, loads the latest version and
+saves again. **Favorite** marks a file for you only.
+
+## Uploads
+
+**Uploads** sends photos, videos or a whole folder to the managed library. Uploads continue
+while you use other pages. **Cancel** stops an upload; **Retry** continues it from the last
+part that the server received. Framevory skips files in a folder that are not photos or
+videos. The managed library keeps file names only, not the folder structure.
+
+## Collections
+
+Editors make collections and add files from the file page. The creator of a collection and
+admins rename or delete it. Deleting a collection does not delete its files.
+
+Admins can restrict a collection with **Access**. Only admins and the members of the chosen
+groups then see the collection and its files. A restricted collection hides its files from
+other members everywhere: in the library, in search, in other collections, in events and in
+shared links. A restriction always wins over other access.
+
+## Events
+
+Framevory suggests events from capture times and folders (see
+[Configuration](configuration.md#events)). Editors review suggestions in **Events >
+Suggestions**: **Confirm** makes the event visible to all members, **Dismiss** removes the
+suggestion and Framevory does not suggest these files again. Editors can also create events
+by hand and add files to confirmed events from the file page. Viewers see confirmed events
+only.
+
+## Shared links
+
+Editors share a file, a collection or a confirmed event with people who have no account.
+**Share** makes a link that expires after a number of days. The link can have a password and
+can allow downloads of original files. Framevory shows the link one time only. **Shared
+links** lists the links that you made; admins see all links of the organization. **Revoke**
+stops a link at once.
+
+A link shows only files that its creator may still see. When the creator loses access,
+leaves the organization or loses the editor role, the link stops working. When an admin
+turns sharing off, all links stop. Opening a link and each revocation are in the audit log.
+
+## People tags
+
+People tags are off by default. When an admin turns them on in **Policies**, admins keep a
+list of people on **People**, and editors tag people by hand on the file page. A person can
+have a directory reference, for example an employee number. Framevory does not detect or
+recognize faces or people, and it does not suggest tags. Check that the use of people tags
+agrees with the privacy rules of your organization before you turn them on. The audit log
+records tag changes with identifiers only.
+
+## Policies
+
+Admins set the rules of the organization on **Policies**:
+
+| Policy | Default | Effect |
+|---|---|---|
+| Let editors share links | on | Off stops all links of the organization at once. |
+| Require a password for new links | on | New links need a password of at least 8 characters. |
+| Longest link lifetime | 30 days | From 1 to 365 days. |
+| Let viewers download original files | on | Off hides downloads from viewers. Previews stay visible. |
+| Turn on manual people tags | off | Shows **People** and the people tags on file pages. |
+
+## Status and jobs
+
+Organization admins see the background jobs of the organization on **Jobs** and retry
+failed jobs. Instance admins see **Instance > Health**, with the state and response time of
+the database, Redis and managed storage, and **Instance > Jobs**, with the number of jobs by
+kind and state and the latest failures. These pages show error codes, not file content or
+secrets.
+
 ## Search
 
 Members search on the **Search** page or with the field above the library. Results contain
