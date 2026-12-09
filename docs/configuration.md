@@ -307,3 +307,32 @@ the provider does not answer, search uses only word matches.
 | `assistant.retention_days` | `30` | Days after the last question before Framevory deletes a conversation. |
 
 Word matches use English word forms. The assistant needs the `assistant` AI task.
+
+## `events`
+
+The worker suggests events from capture times. Editors confirm or dismiss the suggestions.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `gap_hours` | `8` | Hours without photos or videos that end one event and start the next. From 1 to 168. |
+| `min_assets` | `3` | Smallest number of photos and videos in a suggestion. From 2 to 1000. |
+
+Framevory looks for events every 6 hours and when an editor selects **Find events**. Files
+without a capture time are not in suggestions. In server folders and external buckets, a new
+folder also starts a new event, and the folder name becomes the name of the suggestion.
+
+## `sharing`
+
+Organization admins turn sharing on or off and set the rules of links on **Policies**. These
+keys protect all links of the instance.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `session_minutes` | `60` | Minutes that a browser keeps an opened link before the visitor opens it again. From 5 to 1440. A session never lasts longer than the link. |
+| `failures_per_share` | `10` | Wrong passwords for one link in the window. After this, the link refuses passwords until the window ends. |
+| `failures_per_ip` | `50` | Wrong passwords from one address in the window, for all links. |
+| `window_minutes` | `15` | Length of the window for the two limits. |
+
+Links use `instance.public_url`, for example `https://media.example.com/s#TOKEN`. The token
+is in the fragment, so browsers do not send it to servers or in `Referer` headers. Framevory
+keeps only a hash of the token and an Argon2 hash of the password.

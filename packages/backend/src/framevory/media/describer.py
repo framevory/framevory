@@ -49,6 +49,11 @@ def description_text(description: ImageDescription) -> str:
     return "\n".join(parts)
 
 
+def embedding_text(caption: str | None, description: str) -> str:
+    """Return the text that an embedding represents: the human caption, then the AI description."""
+    return f"{caption}\n{description}" if caption else description
+
+
 def normalized(vector: Sequence[float]) -> list[float]:
     """Scale a vector to unit length so that inner product equals cosine similarity."""
     norm = math.sqrt(sum(value * value for value in vector))
@@ -210,11 +215,12 @@ class AssetEmbedder:
         async with self._session_factory() as db, db.begin():
             await set_worker_context(db, target.tenant_id)
             description = await db.get(Description, (target.tenant_id, target.asset_id))
-            if description is None or description.version != target.digest:
+            asset = await db.get(Asset, target.asset_id)
+            if asset is None or description is None or description.version != target.digest:
                 return
             default = settings is self._profiles[0]
             profile_id = (await ensure_profile(db, settings, default=default)).id
-            text = description.text
+            text = embedding_text(asset.caption, description.text)
             text_sha256 = hashlib.sha256(text.encode()).digest()
             current = await db.get(Embedding, (target.tenant_id, target.asset_id, profile_id))
             if not target.force and current is not None and current.text_sha256 == text_sha256:
@@ -233,10 +239,13 @@ class AssetEmbedder:
         async with self._session_factory() as db, db.begin():
             await set_worker_context(db, target.tenant_id)
             description = await db.get(Description, (target.tenant_id, target.asset_id))
+            asset = await db.get(Asset, target.asset_id)
             if (
-                description is None
+                asset is None
+                or description is None
                 or description.version != target.digest
-                or hashlib.sha256(description.text.encode()).digest() != text_sha256
+                or hashlib.sha256(embedding_text(asset.caption, description.text).encode()).digest()
+                != text_sha256
             ):
                 return
             statement = insert(Embedding).values(

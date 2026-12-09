@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from framevory.ai.wiring import AiServices
 from framevory.audit.service import AuditLog
 from framevory.config.schema import FramevoryConfig
+from framevory.events.suggest import SUGGEST_KIND, EventSuggester
 from framevory.jobs.maintenance import AssetPurge, UploadCleanup
 from framevory.jobs.runner import JobHandler
 from framevory.jobs.service import JobQueue, JobRequest
@@ -56,6 +57,7 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
         "assistant.purge": ConversationPurge(
             factory, timedelta(days=config.search.assistant.retention_days)
         ),
+        SUGGEST_KIND: EventSuggester(factory, config.events),
         CLEANUP_KIND: DerivativeCleanup(managed),
         INDEX_KIND: AssetIndexer(
             factory,

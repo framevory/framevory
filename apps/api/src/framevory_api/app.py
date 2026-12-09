@@ -16,17 +16,25 @@ from framevory_api.routes import (
     assistant,
     audit,
     auth,
+    collections,
     duplicates,
+    events,
+    favorites,
     groups,
     health,
+    home,
     invitations,
     jobs,
     me,
     oidc,
     orgs,
+    people,
+    policies,
     search,
     setup,
+    shares,
     sources,
+    system,
     uploads,
 )
 from framevory_api.services import open_services
@@ -78,7 +86,16 @@ def create_app(
         assistant,
         jobs,
         ai,
+        policies,
+        favorites,
+        collections,
+        events,
+        people,
+        shares,
+        home,
+        system,
     )
     for module in routers:
         app.include_router(module.router, prefix=API_PREFIX)
+    app.include_router(shares.public_router, prefix=API_PREFIX)
     return app

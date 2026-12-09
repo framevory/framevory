@@ -65,6 +65,10 @@ class SearchFilters:
     captured_from: date | None = None
     captured_to: date | None = None
     source_ids: tuple[UUID, ...] = ()
+    collection_id: UUID | None = None
+    event_id: UUID | None = None
+    person_id: UUID | None = None
+    favorites: bool = False
 
     def merged(self, explicit: "SearchFilters") -> "SearchFilters":
         """Return these filters with every value that the request sets replaced."""
@@ -75,6 +79,10 @@ class SearchFilters:
             captured_from=explicit.captured_from if dates else self.captured_from,
             captured_to=explicit.captured_to if dates else self.captured_to,
             source_ids=explicit.source_ids or self.source_ids,
+            collection_id=explicit.collection_id or self.collection_id,
+            event_id=explicit.event_id or self.event_id,
+            person_id=explicit.person_id or self.person_id,
+            favorites=explicit.favorites or self.favorites,
         )
 
 

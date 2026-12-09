@@ -20,7 +20,7 @@ export function HomeRedirect() {
   if (!session.data) return <Navigate to="/login" />;
   if (organizations.isPending) return <Spinner label={t("common.loading")} />;
   const first = organizations.data?.[0];
-  if (first) return <Navigate to="/app/$orgSlug" params={{ orgSlug: first.slug }} />;
+  if (first) return <Navigate to="/app/$orgSlug/home" params={{ orgSlug: first.slug }} />;
   return (
     <AppShell>
       <Card title={t("home.noOrganizationTitle")}>

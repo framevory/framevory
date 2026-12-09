@@ -16,7 +16,9 @@ import {
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatDay } from "../../lib/format";
+import { useCanDownload } from "../../lib/policies";
 import { type Organization, useOrganization } from "../../lib/session";
+import { AssetGrid } from "../library/AssetGrid";
 import { AssetTile } from "../library/AssetTile";
 import { AssistantPanel } from "./AssistantPanel";
 import {
@@ -192,6 +194,7 @@ function Results({
               orientation: params.orientation,
               captured_from: params.from,
               captured_to: params.to,
+              favorites: false,
             },
             parse_query: true,
             limit: PAGE_SIZE,
@@ -226,11 +229,13 @@ function Results({
       {hits.length === 0 ? (
         <NoResults result={first} />
       ) : (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {hits.map((hit) => (
-            <HitTile key={hit.asset_id} hit={hit} organization={organization} />
-          ))}
-        </ul>
+        <AssetGrid
+          items={hits.map((hit) => ({ ...hit, id: hit.asset_id }))}
+          label={t("search.results")}
+          renderItem={(hit, focusable) => (
+            <HitTile hit={hit} organization={organization} focusable={focusable} />
+          )}
+        />
       )}
       {results.hasNextPage && (
         <div className="flex justify-center">
@@ -324,11 +329,25 @@ function NoResults({ result }: { result: SearchOut }) {
 }
 
 /** One result with the evidence for why it matched. */
-function HitTile({ hit, organization }: { hit: SearchHit; organization: Organization }) {
+function HitTile({
+  hit,
+  organization,
+  focusable,
+}: {
+  hit: SearchHit;
+  organization: Organization;
+  focusable: boolean;
+}) {
   const { t } = useTranslation();
+  const canDownload = useCanDownload(organization);
   const fields = hit.matched_fields.map((field) => t(`search.fields.${field}`));
   return (
-    <AssetTile asset={hit.asset} organization={organization}>
+    <AssetTile
+      asset={hit.asset}
+      organization={organization}
+      focusable={focusable}
+      download={canDownload}
+    >
       {fields.length > 0 && (
         <p className="truncate px-1 text-xs text-neutral-500">
           {t("search.matched", { fields: fields.join(", ") })}

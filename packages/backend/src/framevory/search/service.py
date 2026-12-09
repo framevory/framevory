@@ -12,16 +12,20 @@ from uuid import UUID
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import ColumnElement, cast, func, literal, select
+from sqlalchemy import ColumnElement, cast, exists, func, literal, select
 from sqlalchemy.dialects.postgresql import REGCONFIG
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from framevory.ai.gateway import AiGateway
-from framevory.assets.models import Asset, AssetStatus
+from framevory.assets.access import asset_visible
+from framevory.assets.models import Asset, AssetStatus, Favorite
+from framevory.collections.models import CollectionAsset
 from framevory.common.errors import DomainError
 from framevory.config.schema import SearchConfig
+from framevory.events.models import EventAsset
 from framevory.media.models import Description, Embedding, EmbeddingProfile
 from framevory.orgs.access import OrgAccess
+from framevory.people.models import AssetPerson
 from framevory.search.models import SearchDocument
 from framevory.search.profiles import active_profile, named_profile
 from framevory.search.query import (
@@ -32,7 +36,6 @@ from framevory.search.query import (
     normalize,
     parse_query,
 )
-from framevory.sources.access import visible_source_ids
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +114,7 @@ def conditions(access: OrgAccess, filters: SearchFilters) -> list[ColumnElement[
     """Return the authorization and filter conditions that every search query applies."""
     result: list[ColumnElement[bool]] = [
         Asset.tenant_id == access.tenant_id,
-        Asset.source_id.in_(visible_source_ids(access)),
+        asset_visible(access),
         Asset.status.not_in(HIDDEN_STATUSES),
     ]
     if filters.media is not None:
@@ -131,6 +134,38 @@ def conditions(access: OrgAccess, filters: SearchFilters) -> list[ColumnElement[
         result.append(asset_date() < _start_of(filters.captured_to + timedelta(days=1)))
     if filters.source_ids:
         result.append(Asset.source_id.in_(filters.source_ids))
+    if filters.collection_id is not None:
+        result.append(
+            exists().where(
+                CollectionAsset.tenant_id == Asset.tenant_id,
+                CollectionAsset.asset_id == Asset.id,
+                CollectionAsset.collection_id == filters.collection_id,
+            )
+        )
+    if filters.event_id is not None:
+        result.append(
+            exists().where(
+                EventAsset.tenant_id == Asset.tenant_id,
+                EventAsset.asset_id == Asset.id,
+                EventAsset.event_id == filters.event_id,
+            )
+        )
+    if filters.person_id is not None:
+        result.append(
+            exists().where(
+                AssetPerson.tenant_id == Asset.tenant_id,
+                AssetPerson.asset_id == Asset.id,
+                AssetPerson.person_id == filters.person_id,
+            )
+        )
+    if filters.favorites:
+        result.append(
+            exists().where(
+                Favorite.tenant_id == Asset.tenant_id,
+                Favorite.asset_id == Asset.id,
+                Favorite.user_id == access.user_id,
+            )
+        )
     return result
 
 
@@ -389,12 +424,15 @@ def _text_config() -> ColumnElement[str]:
 
 
 async def _summaries(db: AsyncSession, tenant_id: UUID, ids: Sequence[UUID]) -> dict[UUID, str]:
-    """Return the start of the description of each asset that has one."""
+    """Return the start of the human caption, else of the AI description, of each asset."""
     if not ids:
         return {}
     rows = await db.execute(
-        select(Description.asset_id, Description.data["description"].astext).where(
-            Description.tenant_id == tenant_id, Description.asset_id.in_(ids)
+        select(Asset.id, func.coalesce(Asset.caption, Description.data["description"].astext))
+        .outerjoin(
+            Description,
+            (Description.tenant_id == Asset.tenant_id) & (Description.asset_id == Asset.id),
         )
+        .where(Asset.tenant_id == tenant_id, Asset.id.in_(ids))
     )
     return {asset_id: text[:SUMMARY_CHARS] for asset_id, text in rows if text}

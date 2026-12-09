@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from sqlalchemy import ColumnElement, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from framevory.assets.models import Asset
 from framevory.common.errors import ConflictError, NotFoundError
 from framevory.config.schema import EmbeddingTaskConfig
 from framevory.db.context import set_request_context, set_worker_context
@@ -87,8 +88,14 @@ async def _tenants(sessions: Sessions) -> list[UUID]:
 
 
 def _current() -> ColumnElement[bool]:
-    """Select whether an embedding was made from the current text of its description."""
-    return Embedding.text_sha256 == func.sha256(func.convert_to(Description.text, "UTF8"))
+    """Select whether an embedding was made from the current caption and description text."""
+    text = func.concat_ws("\n", Asset.caption, Description.text)
+    return Embedding.text_sha256 == func.sha256(func.convert_to(text, "UTF8"))
+
+
+def _with_asset() -> ColumnElement[bool]:
+    """Join a description to its asset."""
+    return (Asset.tenant_id == Description.tenant_id) & (Asset.id == Description.asset_id)
 
 
 async def profile_coverage(
@@ -118,6 +125,7 @@ async def profile_coverage(
                     (Description.tenant_id == Embedding.tenant_id)
                     & (Description.asset_id == Embedding.asset_id),
                 )
+                .join(Asset, _with_asset())
                 .where(Embedding.tenant_id == tenant_id, _current())
                 .group_by(Embedding.profile_id)
             )
@@ -155,6 +163,7 @@ async def backfill(
                 await set_worker_context(db, tenant_id)
                 statement = (
                     select(Description.asset_id, Description.version)
+                    .join(Asset, _with_asset())
                     .where(
                         Description.tenant_id == tenant_id,
                         ~exists().where(

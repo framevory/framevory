@@ -19,7 +19,7 @@ function renderLibrary(
     [`GET ${ASSETS}`]: () => Response.json({ items: assets, next_cursor: null }),
     ...handlers,
   });
-  render(<App history={createMemoryHistory({ initialEntries: ["/app/studio"] })} />);
+  render(<App history={createMemoryHistory({ initialEntries: ["/app/studio/library"] })} />);
   return calls;
 }
 

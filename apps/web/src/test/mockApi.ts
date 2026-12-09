@@ -60,3 +60,45 @@ export function assetOut(id: string, name: string, status: string) {
     updated_at: "2026-12-08T10:00:00Z",
   };
 }
+
+export const POLICIES = {
+  sharing_enabled: true,
+  share_password_required: true,
+  share_max_days: 30,
+  viewer_downloads: true,
+  people_tags_enabled: false,
+};
+
+/** Return a collection as the API lists it. */
+export function collectionOut(id: string, name: string, change: Record<string, unknown> = {}) {
+  return {
+    id,
+    name,
+    description: "",
+    restricted: false,
+    asset_count: 0,
+    cover_url: null as string | null,
+    can_manage: true,
+    created_at: "2026-12-08T10:00:00Z",
+    updated_at: "2026-12-08T10:00:00Z",
+    ...change,
+  };
+}
+
+/** Return an event as the API lists it. */
+export function eventOut(id: string, name: string, change: Record<string, unknown> = {}) {
+  return {
+    id,
+    name,
+    description: "",
+    status: "confirmed",
+    origin: "manual",
+    starts_at: "2026-07-01T10:00:00Z" as string | null,
+    ends_at: "2026-07-03T18:00:00Z" as string | null,
+    asset_count: 3,
+    cover_url: null as string | null,
+    can_delete: true,
+    created_at: "2026-12-08T10:00:00Z",
+    ...change,
+  };
+}

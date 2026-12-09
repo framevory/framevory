@@ -24,6 +24,7 @@ RECURRING = (
     ("uploads.cleanup", 15 * 60),
     ("assets.purge", 6 * 3600),
     ("assistant.purge", 6 * 3600),
+    ("events.suggest", 6 * 3600),
 )
 
 Publish = Callable[[DueJob], None]

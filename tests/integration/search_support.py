@@ -52,6 +52,25 @@ async def alpha_members(
     return root, viewer, alpha
 
 
+async def alpha_team(
+    clients: ClientFactory, make_user: MakeUser
+) -> tuple[AsyncClient, AsyncClient, AsyncClient, str]:
+    """Return alpha's admin, an editor, a viewer and alpha's id."""
+    root, viewer, alpha = await alpha_members(clients, make_user)
+    await make_user("editor@example.com")
+    editor = clients()
+    await sign_in(editor, "editor@example.com")
+    await invite_and_join(root, editor, alpha, "editor@example.com", "editor")
+    return root, editor, viewer, alpha
+
+
+async def asset_ids(client: AsyncClient, org_id: str) -> dict[str, str]:
+    """Return the id of each visible asset by name."""
+    response = await client.get(f"orgs/{org_id}/assets")
+    assert response.status_code == 200, response.text
+    return {item["name"]: item["id"] for item in response.json()["items"]}
+
+
 async def add_library(app: FastAPI, client: AsyncClient, org_id: str) -> None:
     """Upload the three scene pictures and index them."""
     for index, (name, color, size, taken) in enumerate(LIBRARY):

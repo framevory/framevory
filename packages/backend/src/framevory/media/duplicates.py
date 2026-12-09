@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from framevory.assets.access import asset_visible
 from framevory.assets.models import Asset, AssetStatus
 from framevory.audit.models import AuditResult
 from framevory.audit.service import AuditEntry, AuditLog
@@ -14,7 +15,6 @@ from framevory.common.errors import NotFoundError
 from framevory.media.models import DuplicateCandidate, DuplicateKind, DuplicateStatus
 from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Role
-from framevory.sources.access import visible_source_ids
 
 MAX_MATCHES = 50
 HASH_BITS = 64
@@ -117,7 +117,6 @@ class DuplicateService:
     ) -> Sequence[DuplicatePair]:
         """Return open candidates whose two assets the member may see, newest first."""
         first, second = aliased(Asset), aliased(Asset)
-        visible = visible_source_ids(access)
         statement = (
             select(DuplicateCandidate, first, second)
             .join(
@@ -133,8 +132,8 @@ class DuplicateService:
             .where(
                 DuplicateCandidate.tenant_id == access.tenant_id,
                 DuplicateCandidate.status == DuplicateStatus.OPEN,
-                first.source_id.in_(visible),
-                second.source_id.in_(visible),
+                asset_visible(access, first),
+                asset_visible(access, second),
                 first.status.not_in(HIDDEN_STATUSES),
                 second.status.not_in(HIDDEN_STATUSES),
             )
@@ -182,7 +181,7 @@ class DuplicateService:
             .where(
                 Asset.tenant_id == access.tenant_id,
                 Asset.id.in_((candidate.first_id, candidate.second_id)),
-                Asset.source_id.in_(visible_source_ids(access)),
+                asset_visible(access),
                 Asset.status.not_in(HIDDEN_STATUSES),
             )
         )

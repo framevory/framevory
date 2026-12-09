@@ -21,6 +21,10 @@ class SearchFiltersBody(ApiModel):
     captured_from: date | None = None
     captured_to: date | None = None
     source_ids: list[UUID] = Field(default_factory=list, max_length=100)
+    collection_id: UUID | None = None
+    event_id: UUID | None = None
+    person_id: UUID | None = None
+    favorites: bool = False
 
     @model_validator(mode="after")
     def _check_dates(self) -> Self:
@@ -37,6 +41,10 @@ class SearchFiltersBody(ApiModel):
             captured_from=self.captured_from,
             captured_to=self.captured_to,
             source_ids=tuple(self.source_ids),
+            collection_id=self.collection_id,
+            event_id=self.event_id,
+            person_id=self.person_id,
+            favorites=self.favorites,
         )
 
     @classmethod
@@ -48,6 +56,10 @@ class SearchFiltersBody(ApiModel):
             captured_from=filters.captured_from,
             captured_to=filters.captured_to,
             source_ids=list(filters.source_ids),
+            collection_id=filters.collection_id,
+            event_id=filters.event_id,
+            person_id=filters.person_id,
+            favorites=filters.favorites,
         )
 
 

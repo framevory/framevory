@@ -15,6 +15,7 @@ const APPLIED: AppliedFilters = {
   captured_from: "2024-01-01",
   captured_to: "2024-12-31",
   source_ids: [],
+  favorites: false,
 };
 
 /** Return a search answer like the API does. */

@@ -1,17 +1,18 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from framevory.assets.models import Asset, AssetStatus
 from framevory.assets.service import AssetService
 from framevory.audit.models import AuditResult
 from framevory.audit.service import AuditEntry, AuditLog
+from framevory.common.clock import utcnow
 from framevory.common.errors import ConflictError, NotFoundError
 from framevory.jobs.service import JobQueue
 from framevory.media.formats import VIDEO_MEDIA_TYPES
-from framevory.media.jobs import index_job, version_digest
+from framevory.media.jobs import embed_job, index_job, version_digest
 from framevory.media.models import Derivative, DerivativeKind, Description
 from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Role
@@ -20,10 +21,13 @@ from framevory.orgs.models import Role
 class MediaService:
     """Derivatives, descriptions and reindexing of the assets a member may see."""
 
-    def __init__(self, assets: AssetService, jobs: JobQueue, audit: AuditLog) -> None:
+    def __init__(
+        self, assets: AssetService, jobs: JobQueue, audit: AuditLog, profiles: Sequence[str] = ()
+    ) -> None:
         self._assets = assets
         self._jobs = jobs
         self._audit = audit
+        self._profiles = tuple(profiles)
 
     @staticmethod
     async def current_derivatives(
@@ -88,4 +92,52 @@ class MediaService:
         )
         await db.flush()
         await db.refresh(asset)
+        return asset
+
+    async def edit_caption(
+        self, db: AsyncSession, access: OrgAccess, asset_id: UUID, revision: int, caption: str
+    ) -> Asset:
+        """Replace the human caption if nobody changed the asset since that revision; editors+."""
+        access.require(Role.EDITOR)
+        asset = await self._assets.get(db, access, asset_id)
+        updated = await db.scalar(
+            update(Asset)
+            .where(
+                Asset.tenant_id == access.tenant_id,
+                Asset.id == asset.id,
+                Asset.revision == revision,
+            )
+            .values(
+                caption=caption.strip() or None,
+                caption_by=access.user_id,
+                caption_at=utcnow(),
+                revision=Asset.revision + 1,
+            )
+            .returning(Asset.id)
+        )
+        if updated is None:
+            raise ConflictError(
+                "Someone changed this asset since you opened it", code="edit_conflict"
+            )
+        await db.refresh(asset)
+        description = await self.description(db, asset)
+        if description is not None:
+            for profile in self._profiles:
+                await self._jobs.enqueue(
+                    db,
+                    embed_job(
+                        access.tenant_id, asset.id, description.version, profile, force=False
+                    ),
+                )
+        await self._audit.record(
+            db,
+            AuditEntry(
+                "asset.caption",
+                AuditResult.SUCCESS,
+                tenant_id=access.tenant_id,
+                actor_user_id=access.user_id,
+                target_type="asset",
+                target_id=str(asset.id),
+            ),
+        )
         return asset

@@ -1,5 +1,5 @@
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import AsyncExitStack
 from typing import Annotated
 from urllib.parse import quote
@@ -12,9 +12,13 @@ from starlette.exceptions import HTTPException
 from framevory.assets.models import Asset, AssetStatus
 from framevory.media.models import DerivativeKind, Description
 from framevory.media.service import MediaService
+from framevory.orgs.access import OrgAccess
+from framevory.orgs.models import Role
 from framevory.storage.ports import ByteRange
 from framevory_api.deps import Db, Member, ServicesDep
+from framevory_api.library_schemas import CaptionBody, NamedRef
 from framevory_api.media_schemas import AssetDetailOut, DescriptionOut
+from framevory_api.services import Services
 from framevory_api.storage_schemas import AssetOut, AssetPage
 
 router = APIRouter(prefix="/orgs/{org_id}/assets", tags=["assets"])
@@ -70,6 +74,27 @@ def asset_out(asset: Asset, versions: dict[tuple[UUID, str], str]) -> AssetOut:
     return AssetOut.model_validate(_fields(asset, versions))
 
 
+def thumbnail_url(asset: Asset | None, versions: dict[tuple[UUID, str], str]) -> str | None:
+    """Return the thumbnail address of an optional cover asset."""
+    return None if asset is None else _derivative_url(asset, DerivativeKind.THUMBNAIL, versions)
+
+
+async def asset_page(db: Db, tenant_id: UUID, assets: Sequence[Asset], limit: int) -> AssetPage:
+    """Describe one page of assets that was read with one extra row to find the next cursor."""
+    page = assets[:limit]
+    versions = await MediaService.current_derivatives(db, tenant_id, page)
+    return AssetPage(
+        items=[asset_out(asset, versions) for asset in page],
+        next_cursor=page[-1].id if len(assets) > limit else None,
+    )
+
+
+async def asset_outs(db: Db, tenant_id: UUID, assets: Sequence[Asset]) -> list[AssetOut]:
+    """Describe a short list of assets."""
+    versions = await MediaService.current_derivatives(db, tenant_id, assets)
+    return [asset_out(asset, versions) for asset in assets]
+
+
 def description_out(description: Description) -> DescriptionOut:
     """Describe what the vision provider saw."""
     data = description.data
@@ -91,10 +116,17 @@ def description_out(description: Description) -> DescriptionOut:
     )
 
 
-async def asset_detail(db: Db, asset: Asset) -> AssetDetailOut:
-    """Describe an asset with its metadata and current description."""
+async def asset_detail(
+    db: Db, services: Services, access: OrgAccess, asset: Asset
+) -> AssetDetailOut:
+    """Describe an asset with its metadata, description and what members organized around it."""
     versions = await MediaService.current_derivatives(db, asset.tenant_id, [asset])
     description = await MediaService.description(db, asset)
+    policies = await services.policies.get(db, access.tenant_id)
+    favorites = await services.favorites.marked(db, access, [asset.id])
+    collections = await services.collections.of_asset(db, access, asset.id)
+    events = await services.events.of_asset(db, access, asset.id)
+    people = await services.people.of_asset(db, access, asset.id)
     return AssetDetailOut.model_validate(
         {
             **_fields(asset, versions),
@@ -103,6 +135,14 @@ async def asset_detail(db: Db, asset: Asset) -> AssetDetailOut:
             "longitude": float(asset.longitude) if asset.longitude is not None else None,
             "indexed_at": asset.indexed_at,
             "description": description_out(description) if description else None,
+            "caption": asset.caption,
+            "caption_at": asset.caption_at,
+            "revision": asset.revision,
+            "favorite": asset.id in favorites,
+            "download_allowed": policies.viewer_downloads or access.role != Role.VIEWER,
+            "collections": [NamedRef(id=item.id, name=item.name) for item in collections],
+            "events": [NamedRef(id=item.id, name=item.name) for item in events],
+            "people": [NamedRef(id=item.id, name=item.name) for item in people],
         }
     )
 
@@ -154,12 +194,7 @@ async def list_assets(
         source_id=source_id,
         status=status_filter,
     )
-    page = assets[:limit]
-    versions = await MediaService.current_derivatives(db, access.tenant_id, page)
-    return AssetPage(
-        items=[asset_out(asset, versions) for asset in page],
-        next_cursor=page[-1].id if len(assets) > limit else None,
-    )
+    return await asset_page(db, access.tenant_id, assets, limit)
 
 
 @router.get("/{asset_id}")
@@ -167,7 +202,16 @@ async def get_asset(
     asset_id: UUID, access: Member, services: ServicesDep, db: Db
 ) -> AssetDetailOut:
     """Return one asset with its metadata and description."""
-    return await asset_detail(db, await services.assets.get(db, access, asset_id))
+    return await asset_detail(db, services, access, await services.assets.get(db, access, asset_id))
+
+
+@router.patch("/{asset_id}")
+async def edit_asset(
+    asset_id: UUID, body: CaptionBody, access: Member, services: ServicesDep, db: Db
+) -> AssetDetailOut:
+    """Replace the human caption; refused when someone changed the asset since that revision."""
+    asset = await services.media.edit_caption(db, access, asset_id, body.revision, body.caption)
+    return await asset_detail(db, services, access, asset)
 
 
 @router.post("/{asset_id}/reindex", status_code=status.HTTP_202_ACCEPTED)
@@ -175,25 +219,29 @@ async def reindex_asset(
     asset_id: UUID, access: Member, services: ServicesDep, db: Db
 ) -> AssetDetailOut:
     """Decode and describe an asset again."""
-    return await asset_detail(db, await services.media.reindex(db, access, asset_id))
+    asset = await services.media.reindex(db, access, asset_id)
+    return await asset_detail(db, services, access, asset)
 
 
-async def _derivative(
+async def send_derivative(
     asset_id: UUID,
     kind: DerivativeKind,
-    access: Member,
-    services: ServicesDep,
+    access: OrgAccess,
+    services: Services,
     db: Db,
     version: str | None,
     if_none_match: str | None,
+    *,
+    cacheable: bool = True,
 ) -> Response:
     """Send a generated image after checking access; unchanged images are not sent again."""
     derivative = await services.media.derivative(db, access, asset_id, kind)
     etag = f'"{derivative.version}"'
+    immutable = cacheable and version == derivative.version
     headers = {
         **DERIVATIVE_HEADERS,
         "ETag": etag,
-        "Cache-Control": IMMUTABLE if version == derivative.version else REVALIDATE,
+        "Cache-Control": IMMUTABLE if immutable else REVALIDATE,
     }
     if if_none_match == etag:
         return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
@@ -217,7 +265,7 @@ async def asset_thumbnail(
     if_none_match: Annotated[str | None, Header()] = None,
 ) -> Response:
     """Return the small JPEG of an asset."""
-    return await _derivative(
+    return await send_derivative(
         asset_id, DerivativeKind.THUMBNAIL, access, services, db, v, if_none_match
     )
 
@@ -232,7 +280,7 @@ async def asset_preview(
     if_none_match: Annotated[str | None, Header()] = None,
 ) -> Response:
     """Return the large JPEG of an asset."""
-    return await _derivative(
+    return await send_derivative(
         asset_id, DerivativeKind.PREVIEW, access, services, db, v, if_none_match
     )
 
@@ -250,6 +298,19 @@ async def download_asset(
     range_header: Annotated[str | None, Header(alias="Range")] = None,
 ) -> StreamingResponse:
     """Stream the original file from its source after checking access again."""
+    policies = await services.policies.get(db, access.tenant_id)
+    policies.require_download(access)
+    return await stream_original(asset_id, access, services, db, range_header)
+
+
+async def stream_original(
+    asset_id: UUID,
+    access: OrgAccess,
+    services: Services,
+    db: Db,
+    range_header: str | None,
+) -> StreamingResponse:
+    """Stream the original file of a visible asset from its source."""
     asset, source = await services.assets.get_with_source(db, access, asset_id)
     slug = await services.sources.org_slug(db, access.tenant_id)
     stack = AsyncExitStack()
