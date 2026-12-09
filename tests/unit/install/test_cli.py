@@ -1,5 +1,4 @@
 import argparse
-import json
 from pathlib import Path
 from typing import Any
 
@@ -105,20 +104,18 @@ def test_admin_details_are_kept_for_the_next_step(tmp_path: Path) -> None:
 
     assert cli.main(arguments) == 0
 
-    state = InstallDir(target).state_dir
-    assert json.loads((state / cli.ADMIN_FILE).read_text(encoding="utf-8")) == {
-        "email": "admin@example.com",
-        "name": "Ada",
-        "organization": "Demo Studio",
-        "slug": "demo-studio",
-    }
-    password_file = state / cli.ADMIN_PASSWORD_FILE
-    assert password_file.read_text(encoding="utf-8") == "/root/admin-password\n"
+    admin_env = InstallDir(target).state_dir / cli.ADMIN_FILE
+    assert admin_env.read_text(encoding="utf-8") == (
+        "ADMIN_EMAIL=admin@example.com\n"
+        "ADMIN_NAME=Ada\n"
+        "ADMIN_ORGANIZATION='Demo Studio'\n"
+        "ADMIN_SLUG=demo-studio\n"
+        "ADMIN_PASSWORD_FILE=/root/admin-password\n"
+    )
 
     assert cli.main([*arguments, "--setup-done"]) == 0
 
-    assert not (state / cli.ADMIN_FILE).exists()
-    assert not password_file.exists()
+    assert not admin_env.exists()
 
 
 def terminal_args(target: Path) -> argparse.Namespace:

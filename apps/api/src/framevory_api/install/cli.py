@@ -1,6 +1,6 @@
 import argparse
 import asyncio
-import json
+import shlex
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -18,30 +18,26 @@ from framevory.install.render import InstallError, Rendered, apply, render
 EXIT_INVALID = 2
 EXIT_CHECKS_FAILED = 3
 EXIT_CANCELLED = 4
-ADMIN_FILE = "admin.json"
-ADMIN_PASSWORD_FILE = "admin-password-file"
+ADMIN_FILE = "admin.env"
 
 
 def write_admin_state(answers: InstallAnswers, folder: InstallDir) -> None:
-    """Keep the first admin details for the step after the start; never the password."""
+    """Keep the first admin details as shell assignments for install.sh; never the password."""
     folder.state_dir.mkdir(parents=True, exist_ok=True)
-    details, password = folder.state_dir / ADMIN_FILE, folder.state_dir / ADMIN_PASSWORD_FILE
+    path = folder.state_dir / ADMIN_FILE
     admin = answers.admin
     if admin is None:
-        details.unlink(missing_ok=True)
-        password.unlink(missing_ok=True)
+        path.unlink(missing_ok=True)
         return
-    data = {
-        "email": admin.email,
-        "name": admin.name,
-        "organization": admin.organization,
-        "slug": admin.slug,
+    values = {
+        "ADMIN_EMAIL": admin.email,
+        "ADMIN_NAME": admin.name,
+        "ADMIN_ORGANIZATION": admin.organization,
+        "ADMIN_SLUG": admin.slug,
+        "ADMIN_PASSWORD_FILE": admin.password_file or "",
     }
-    write_atomic(details, json.dumps(data), 0o600)
-    if admin.password_file:
-        write_atomic(password, admin.password_file + "\n", 0o600)
-    else:
-        password.unlink(missing_ok=True)
+    lines = "".join(f"{key}={shlex.quote(value)}\n" for key, value in values.items())
+    write_atomic(path, lines, 0o600)
 
 
 def commit(
