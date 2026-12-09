@@ -24,7 +24,14 @@ from framevory.orgs.models import (
 from framevory.people.models import AssetPerson, Person
 from framevory.search.models import AssistantConversation, AssistantMessage, SearchDocument
 from framevory.shares.models import Share
-from framevory.sources.models import Source, SourceGrant, SyncRun
+from framevory.sources.models import (
+    AssetPrincipal,
+    GroupPrincipal,
+    Source,
+    SourceFolder,
+    SourceGrant,
+    SyncRun,
+)
 from framevory.system.models import SetupToken
 from framevory.uploads.models import Upload, UploadPart
 
@@ -32,6 +39,7 @@ __all__ = [
     "AiOverride",
     "Asset",
     "AssetPerson",
+    "AssetPrincipal",
     "AssistantConversation",
     "AssistantMessage",
     "AuditEvent",
@@ -49,6 +57,7 @@ __all__ = [
     "Favorite",
     "Group",
     "GroupMembership",
+    "GroupPrincipal",
     "Invitation",
     "Job",
     "Membership",
@@ -61,6 +70,7 @@ __all__ = [
     "SetupToken",
     "Share",
     "Source",
+    "SourceFolder",
     "SourceGrant",
     "SyncRun",
     "Upload",

@@ -7,9 +7,12 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     LargeBinary,
     String,
+    Text,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -24,6 +27,12 @@ class SourceKind(StrEnum):
     MANAGED = "managed"
     LOCAL = "local"
     S3 = "s3"
+    GOOGLE_DRIVE = "google_drive"
+    MICROSOFT = "microsoft"
+
+
+CLOUD_KINDS = frozenset({SourceKind.GOOGLE_DRIVE, SourceKind.MICROSOFT})
+MAX_PRINCIPAL_LENGTH = 320
 
 
 class SourceAccess(StrEnum):
@@ -48,7 +57,9 @@ class Source(Base):
     __table_args__ = (
         UniqueConstraint("tenant_id", "name"),
         UniqueConstraint("tenant_id", "id"),
-        CheckConstraint("kind IN ('managed', 'local', 's3')", name="kind"),
+        CheckConstraint(
+            "kind IN ('managed', 'local', 's3', 'google_drive', 'microsoft')", name="kind"
+        ),
         CheckConstraint("access IN ('organization', 'restricted')", name="access"),
         CheckConstraint("status IN ('active', 'paused', 'error')", name="status"),
     )
@@ -63,6 +74,9 @@ class Source(Base):
     status: Mapped[str] = mapped_column(String(16), default=SourceStatus.ACTIVE)
     last_error_code: Mapped[str | None] = mapped_column(String(64))
     last_sync_at: Mapped[datetime | None]
+    sync_cursor: Mapped[str | None] = mapped_column(Text)
+    full_scan_at: Mapped[datetime | None]
+    upstream_acl: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
@@ -109,3 +123,58 @@ class SyncRun(Base):
     error_code: Mapped[str | None] = mapped_column(String(64))
     started_at: Mapped[datetime] = mapped_column(server_default=func.now())
     finished_at: Mapped[datetime | None]
+
+
+class SourceFolder(Base):
+    """A folder of the synced tree of a cloud source; changes elsewhere are ignored."""
+
+    __tablename__ = "source_folders"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "source_id"], ["sources.tenant_id", "sources.id"], ondelete="CASCADE"
+        ),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True
+    )
+    source_id: Mapped[UUID] = mapped_column(primary_key=True)
+    folder_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    parent_id: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AssetPrincipal(Base):
+    """Someone who may read a file in its cloud source, such as email:ana@example.com."""
+
+    __tablename__ = "asset_principals"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "asset_id"], ["assets.tenant_id", "assets.id"], ondelete="CASCADE"
+        ),
+        Index("ix_asset_principals_tenant_id_principal", "tenant_id", "principal"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True
+    )
+    asset_id: Mapped[UUID] = mapped_column(primary_key=True)
+    principal: Mapped[str] = mapped_column(String(MAX_PRINCIPAL_LENGTH), primary_key=True)
+
+
+class GroupPrincipal(Base):
+    """An upstream group that an admin mapped to a Framevory group."""
+
+    __tablename__ = "group_principals"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "group_id"], ["groups.tenant_id", "groups.id"], ondelete="CASCADE"
+        ),
+        Index("ix_group_principals_tenant_id_principal", "tenant_id", "principal"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True
+    )
+    group_id: Mapped[UUID] = mapped_column(primary_key=True)
+    principal: Mapped[str] = mapped_column(String(MAX_PRINCIPAL_LENGTH), primary_key=True)
