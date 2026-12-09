@@ -104,6 +104,7 @@ main() {
   framevory backup drill | tee /tmp/drill.log
   grep -q "The restore drill passed" /tmp/drill.log || fail "the drill did not pass"
   grep -Eq "^assets [1-9]" /tmp/drill.log || fail "the drill database does not hold the asset"
+  grep -Eq "^Row-level security: [1-9]" /tmp/drill.log || fail "the drill lost row-level security"
   pass "the drill restored the database"
 
   step "restore removes later changes"
@@ -113,6 +114,7 @@ main() {
   expect_healthy
   client check "$asset_one" "$sha_one"
   client missing "$asset_two"
+  client isolated "$asset_one"
 
   step "signed update to 1.1.0"
   framevory update "$E2E/framevory-1.1.0.tar.gz"

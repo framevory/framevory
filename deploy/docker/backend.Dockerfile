@@ -10,6 +10,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
     PATH=/opt/venv/bin:$PATH
 COPY --from=uv /uv /usr/local/bin/uv
+RUN apt-get update \
+    && apt-get upgrade --yes --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 framevory \
     && useradd --system --uid 10001 --gid framevory --home-dir /app --shell /usr/sbin/nologin framevory
 WORKDIR /app
@@ -31,7 +34,8 @@ COPY packages packages
 COPY apps/api apps/api
 COPY apps/worker apps/worker
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-editable \
-    && rm -rf packages apps     && install -d -o framevory -g framevory -m 0700 /var/tmp/framevory
+    && rm -rf packages apps \
+    && install -d -o framevory -g framevory -m 0700 /var/tmp/framevory
 USER framevory
 EXPOSE 8000
 CMD ["uvicorn", "framevory_api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]

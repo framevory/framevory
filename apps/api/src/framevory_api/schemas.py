@@ -228,6 +228,15 @@ class AuditPage(ApiModel):
     next_cursor: UUID | None
 
 
+class About(ApiModel):
+    """Public instance facts, including where to get the source code."""
+
+    name: str
+    version: str
+    license: str
+    source_url: str | None
+
+
 class SetupStatus(ApiModel):
     """Whether first-run setup still has to happen."""
 

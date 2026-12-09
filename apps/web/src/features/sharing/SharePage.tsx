@@ -3,6 +3,7 @@ import { Download, ImageIcon, Link2Off, LockKeyhole } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { AboutLine } from "../../components/AboutLine";
 import { Dialog } from "../../components/Dialog";
 import { Alert, Button, Card, Field, Input, Spinner } from "../../components/ui";
 import { api, ApiProblem, type Schemas, unwrap } from "../../lib/api/client";
@@ -36,6 +37,9 @@ function PublicLayout({ children }: { children: ReactNode }) {
         <p className="text-lg font-semibold tracking-tight">{t("app.name")}</p>
       </header>
       <main className="mx-auto max-w-7xl p-4 sm:p-6">{children}</main>
+      <footer className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
+        <AboutLine />
+      </footer>
     </div>
   );
 }

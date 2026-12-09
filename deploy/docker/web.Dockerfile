@@ -7,5 +7,6 @@ COPY apps/web ./
 RUN npm run build
 
 FROM caddy:2.11.9-alpine
+RUN apk upgrade --no-cache
 COPY deploy/caddy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /web/dist /srv

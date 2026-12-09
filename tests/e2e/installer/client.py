@@ -16,6 +16,7 @@ from PIL import Image, ImageDraw
 
 API = "http://127.0.0.1:8000/api/v1/"
 UPLOAD_SECONDS = 180
+SECOND = "second"
 
 
 class Session:
@@ -26,7 +27,7 @@ class Session:
         self.csrf = ""
         started = self.call("POST", "auth/login", {"email": email, "password": password})
         self.csrf = started["csrf_token"]
-        self.org = self.call("GET", "orgs")[0]["id"]
+        self.org = next(org["id"] for org in self.call("GET", "orgs") if org["slug"] != SECOND)
 
     def request(
         self, method: str, path: str, data: bytes | None, headers: dict[str, str]
@@ -126,8 +127,20 @@ def missing(session: Session, asset_id: str) -> None:
     print(f"asset {asset_id} does not exist")
 
 
+def isolated(session: Session, asset_id: str) -> None:
+    """Confirm that a second organization does not find an asset of the first one."""
+    slugs = {org["slug"]: org["id"] for org in session.call("GET", "orgs")}
+    second = (
+        slugs.get(SECOND) or session.call("POST", "orgs", {"name": "Second", "slug": SECOND})["id"]
+    )
+    status, _ = session.request("GET", f"orgs/{second}/assets/{asset_id}", None, {})
+    if status != 404:
+        raise SystemExit(f"asset {asset_id} answered {status} in the second organization")
+    print(f"asset {asset_id} stays in its organization")
+
+
 def main() -> None:
-    """Run one command: seed, check ASSET SHA256 or missing ASSET."""
+    """Run one command: seed, check ASSET SHA256, missing ASSET or isolated ASSET."""
     session = Session(os.environ["E2E_EMAIL"], os.environ["E2E_PASSWORD"])
     command, *arguments = sys.argv[1:]
     if command == "seed":
@@ -136,6 +149,8 @@ def main() -> None:
         check(session, *arguments)
     elif command == "missing":
         missing(session, *arguments)
+    elif command == "isolated":
+        isolated(session, *arguments)
     else:
         raise SystemExit(f"unknown command {command}")
 

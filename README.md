@@ -59,7 +59,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and code style.
 - [Configuration](docs/configuration.md)
 - [Administration](docs/administration.md)
 - [API errors](docs/api-errors.md)
+- [Security](docs/security.md)
 
 ## License
 
-Framevory is free software under the [GNU Affero General Public License v3.0](LICENSE).
+Framevory is free software under the [GNU Affero General Public License v3.0](LICENSE). The licenses of the packages that it uses are in
+[third-party licenses](docs/third-party-licenses.md).
+
+Every page shows the Framevory version and the license. If you run changed code for other people, publish your changes
+and set `instance.source_url` in the [configuration](docs/configuration.md). Every page then links to your source code.

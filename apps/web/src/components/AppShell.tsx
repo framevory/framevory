@@ -31,6 +31,7 @@ import { useTranslation } from "react-i18next";
 
 import { usePolicies } from "../lib/policies";
 import { useOrganizations, useSession, useSignOut } from "../lib/session";
+import { AboutLine } from "./AboutLine";
 import { Dialog } from "./Dialog";
 import { Alert, Button, Select, Spinner } from "./ui";
 
@@ -317,6 +318,7 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
           <LogOut aria-hidden className={ICON} />
           {t("nav.signOut")}
         </Button>
+        <AboutLine className="px-3" />
       </div>
     </div>
   );

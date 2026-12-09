@@ -22,7 +22,8 @@ The configuration never contains secret values. Keys that end in `_ref` name a s
 |---|---|---|
 | `name` | `Framevory` | Name shown in the interface. |
 | `public_url` | required | Address that people use, for example `https://media.example.com`. Links and OIDC callbacks use it. |
-| `telemetry` | `false` | Telemetry is off unless you turn it on. |
+| `source_url` | none | Address of the source code that this instance runs. The interface shows a link to it. If you change the code, publish your changes and put their address here. The AGPL requires this. |
+| `telemetry` | `false` | Reserved. Framevory sends no usage data, and this value changes nothing. |
 | `registration` | `invitation` | `invitation`: accounts are created only from invitations or by an instance admin. |
 
 ## `security`

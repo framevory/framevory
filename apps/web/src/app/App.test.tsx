@@ -44,6 +44,25 @@ describe("entry routing", () => {
 });
 
 describe("sign-in", () => {
+  it("shows the version, the license and the source code link", async () => {
+    mockApi({
+      "GET /api/v1/auth/oidc/providers": () => Response.json([]),
+      "GET /api/v1/about": () =>
+        Response.json({
+          name: "Framevory",
+          version: "1.2.3",
+          license: "AGPL-3.0-only",
+          source_url: "https://code.example.com/framevory",
+        }),
+    });
+    renderAt("/login");
+    expect(await screen.findByText(/Framevory 1\.2\.3 · AGPL-3\.0-only/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Source code" })).toHaveAttribute(
+      "href",
+      "https://code.example.com/framevory",
+    );
+  });
+
   it("shows a clear message for wrong credentials", async () => {
     mockApi({
       "GET /api/v1/auth/oidc/providers": () =>
