@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import os
 from datetime import timedelta
@@ -27,6 +28,7 @@ from integration.support import (
 )
 
 MIB = 1024 * 1024
+PARALLEL_UPLOADS = 4
 JPEG = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00"
 
 
@@ -112,6 +114,38 @@ async def test_interrupted_upload_resumes(
     state = (await alice.get(f"orgs/{alpha}/uploads/{upload['id']}")).json()
     assert state["status"] == "completed"
     assert state["received_parts"] == [1, 2]
+
+
+async def test_parallel_first_uploads_share_one_upload_source(
+    storage_app: FastAPI, storage_client: ClientFactory, make_user: MakeUser
+) -> None:
+    """The first uploads of a new organization may arrive together; all of them succeed."""
+    alice, alpha, _ = await _alpha(storage_client, make_user)
+    files = [photo(1000 + index) for index in range(PARALLEL_UPLOADS)]
+    uploads = await asyncio.gather(
+        *(
+            start_upload(alice, alpha, f"photo-{index}.jpg", data, key=f"parallel-key-{index}")
+            for index, data in enumerate(files)
+        )
+    )
+    assert len({upload["id"] for upload in uploads}) == PARALLEL_UPLOADS
+    sources = (await alice.get(f"orgs/{alpha}/sources")).json()
+    assert [source["kind"] for source in sources] == ["managed"]
+
+
+async def test_upload_source_takes_a_free_name(
+    storage_app: FastAPI, storage_client: ClientFactory, make_user: MakeUser
+) -> None:
+    """A folder source called Uploads does not block the first upload."""
+    alice, alpha, _ = await _alpha(storage_client, make_user)
+    folder = {"kind": "local", "name": "Uploads", "root_id": "media"}
+    assert (await alice.post(f"orgs/{alpha}/sources", json=folder)).status_code == 201
+    await start_upload(alice, alpha, "photo.jpg", photo(1000))
+    sources = (await alice.get(f"orgs/{alpha}/sources")).json()
+    assert {source["name"]: source["kind"] for source in sources} == {
+        "Uploads": "local",
+        "Uploads 2": "managed",
+    }
 
 
 async def test_checksums_are_enforced(
