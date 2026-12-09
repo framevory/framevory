@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, Select, exists, select, true
+from sqlalchemy.orm import aliased
 from sqlalchemy.orm.util import AliasedClass
 
 from framevory.assets.models import Asset
@@ -23,6 +24,7 @@ def granted_collection_ids(access: OrgAccess) -> Select[UUID]:
             CollectionGrant.tenant_id == access.tenant_id,
             GroupMembership.user_id == access.user_id,
         )
+        .correlate(None)
     )
 
 
@@ -43,12 +45,15 @@ def asset_visible(
     visible = asset.source_id.in_(visible_source_ids(access))
     if access.role == Role.ADMIN:
         return visible
+    # Aliases keep the subquery apart from collection tables in the outer query.
+    link = aliased(CollectionAsset)
+    restricted = aliased(Collection)
     hidden = exists().where(
-        CollectionAsset.tenant_id == asset.tenant_id,
-        CollectionAsset.asset_id == asset.id,
-        Collection.tenant_id == CollectionAsset.tenant_id,
-        Collection.id == CollectionAsset.collection_id,
-        Collection.restricted,
-        Collection.id.not_in(granted_collection_ids(access)),
+        link.tenant_id == asset.tenant_id,
+        link.asset_id == asset.id,
+        restricted.tenant_id == link.tenant_id,
+        restricted.id == link.collection_id,
+        restricted.restricted,
+        restricted.id.not_in(granted_collection_ids(access)),
     )
     return visible & ~hidden
