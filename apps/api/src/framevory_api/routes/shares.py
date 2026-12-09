@@ -26,6 +26,7 @@ from framevory_api.routes.assets import (
     DERIVATIVE_RESPONSES,
     send_derivative,
     stream_original,
+    stream_proxy,
 )
 
 router = APIRouter(prefix="/orgs/{org_id}/shares", tags=["shares"])
@@ -119,9 +120,11 @@ def _public_asset(
         media_type=asset.media_type,
         width=asset.width,
         height=asset.height,
+        duration_ms=asset.duration_ms,
         captured_at=asset.captured_at,
         thumbnail_url=url(DerivativeKind.THUMBNAIL),
         preview_url=url(DerivativeKind.PREVIEW),
+        proxy_url=url(DerivativeKind.PROXY),
         download_url=f"{PUBLIC_ASSETS}/{asset.id}/download" if opened.downloads else None,
     )
 
@@ -265,4 +268,24 @@ async def shared_download(
     await services.shares.asset(db, opened, asset_id)
     response = await stream_original(asset_id, opened.access, services, db, range_header)
     response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@public_router.get(
+    "/current/assets/{asset_id}/proxy",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"video/mp4": {}}}, 206: {}, 416: {}},
+)
+async def shared_proxy(
+    asset_id: UUID,
+    opened: CurrentShare,
+    services: ServicesDep,
+    db: Db,
+    range_header: Annotated[str | None, Header(alias="Range")] = None,
+) -> StreamingResponse:
+    """Stream the preview video of a shared video."""
+    await services.shares.asset(db, opened, asset_id)
+    response = await stream_proxy(asset_id, opened.access, services, db, range_header)
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "private, no-store"
     return response

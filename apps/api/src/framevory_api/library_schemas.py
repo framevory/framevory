@@ -212,9 +212,11 @@ class PublicAssetOut(ApiModel):
     media_type: str | None
     width: int | None
     height: int | None
+    duration_ms: int | None
     captured_at: datetime | None
     thumbnail_url: str | None
     preview_url: str | None
+    proxy_url: str | None
     download_url: str | None
 
 

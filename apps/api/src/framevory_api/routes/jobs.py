@@ -52,3 +52,14 @@ async def retry_job(job_id: UUID, access: Member, services: ServicesDep, db: Db)
     await db.flush()
     await db.refresh(job)
     return _job_out(job)
+
+
+@router.post("/{job_id}/cancel")
+async def cancel_job(job_id: UUID, access: Member, services: ServicesDep, db: Db) -> JobOut:
+    """Stop a waiting or running job; admins only."""
+    access.require(Role.ADMIN)
+    job = await services.jobs.cancel(db, access.tenant_id, job_id)
+    await services.media.job_cancelled(db, job)
+    await db.flush()
+    await db.refresh(job)
+    return _job_out(job)
