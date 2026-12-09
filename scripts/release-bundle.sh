@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build, push and sign a Framevory release bundle with every image pinned by digest.
+# Build, push and sign a release bundle with pinned images, SBOMs and a source archive.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,11 +10,13 @@ readonly third_party=(POSTGRES REDIS RUSTFS RESTIC)
 usage() {
   cat <<'EOF'
 Usage: scripts/release-bundle.sh --version VERSION --registry PREFIX --key KEY [--out DIR]
+                                  [--allow-dirty]
 
   --version VERSION   Release version, for example 1.0.0
   --registry PREFIX   Image name prefix, for example ghcr.io/example/framevory
   --key KEY           Ed25519 private key (PEM) that signs SHA256SUMS
   --out DIR           Output folder (default: dist/release)
+  --allow-dirty       Accept uncommitted changes (tests only)
   --new-key KEY       Create an Ed25519 private key at KEY and stop
 EOF
 }
@@ -50,13 +52,14 @@ build_and_push() {
 }
 
 main() {
-  local version="" registry="" key="" out="$repo_root/dist/release"
+  local version="" registry="" key="" out="$repo_root/dist/release" dirty=false
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --version) version="${2:?}"; shift ;;
       --registry) registry="${2:?}"; shift ;;
       --key) key="${2:?}"; shift ;;
       --out) out="${2:?}"; shift ;;
+      --allow-dirty) dirty=true ;;
       --new-key)
         [[ ! -e "${2:?}" ]] || die "$2 exists already"
         (umask 077 && openssl genpkey -algorithm ed25519 -out "$2")
@@ -71,6 +74,8 @@ main() {
   [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || die "--version must look like 1.2.3" 2
   [[ -n "$registry" ]] || die "--registry is required" 2
   [[ -f "$key" ]] || die "--key must name the private signing key" 2
+  [[ "$dirty" == true || -z "$(git -C "$repo_root" status --porcelain)" ]] ||
+    die "commit or remove every change first: the source archive and images use HEAD"
 
   local bundle="$out/framevory-$version" backend web name
   rm -rf -- "${bundle:?}" "$bundle.tar.gz"
@@ -88,14 +93,21 @@ main() {
 
   install -m 0755 "$repo_root/deploy/install/install.sh" "$repo_root/deploy/install/framevory" "$bundle/"
   install -m 0644 "$compose_file" "$bundle/compose.yaml"
+  install -m 0644 "$repo_root/LICENSE" "$bundle/LICENSE"
+  install -m 0644 "$repo_root/docs/third-party-licenses.md" "$bundle/THIRD-PARTY-LICENSES.md"
+  "$repo_root/scripts/generate-sbom.sh" "$bundle" >&2
   openssl pkey -in "$key" -pubout -out "$bundle/release-key.pub"
   (
     cd "$bundle"
-    sha256sum install.sh framevory compose.yaml release.env release-key.pub >SHA256SUMS
+    sha256sum install.sh framevory compose.yaml release.env release-key.pub LICENSE \
+      THIRD-PARTY-LICENSES.md sbom-python.cdx.json sbom-web.cdx.json >SHA256SUMS
     openssl pkeyutl -sign -inkey "$key" -rawin -in SHA256SUMS -out SHA256SUMS.sig
   )
   tar -C "$out" --owner=0 --group=0 --numeric-owner -czf "$bundle.tar.gz" "framevory-$version"
+  git -C "$repo_root" archive --format=tar.gz --prefix="framevory-$version-source/" \
+    --output="$out/framevory-$version-source.tar.gz" HEAD
   echo "Bundle: $bundle.tar.gz"
+  echo "Source: $out/framevory-$version-source.tar.gz"
   cat "$bundle/release.env"
 }
 

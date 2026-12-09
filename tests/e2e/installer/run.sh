@@ -57,11 +57,12 @@ start_registry() {
 }
 
 sign_bundle() {
-  local folder="$1" key="$2"
+  local folder="$1" key="$2" files
   openssl pkey -in "$key" -pubout -out "$folder/release-key.pub"
   (
     cd "$folder"
-    sha256sum install.sh framevory compose.yaml release.env release-key.pub >SHA256SUMS
+    mapfile -t files < <(awk '{sub(/^\*/, "", $2); print $2}' SHA256SUMS)
+    sha256sum "${files[@]}" >SHA256SUMS
     openssl pkeyutl -sign -inkey "$key" -rawin -in SHA256SUMS -out SHA256SUMS.sig
   )
   tar -C "$BUNDLES" --owner=0 --group=0 --numeric-owner -czf "$folder.tar.gz" "$(basename "$folder")"
@@ -86,7 +87,7 @@ build_bundles() {
     [[ -f "$WORK/keys/$name.pem" ]] || openssl genpkey -algorithm ed25519 -out "$WORK/keys/$name.pem"
   done
   bash "$repo_root/scripts/release-bundle.sh" --version 1.0.0 --registry "$REGISTRY" \
-    --key "$WORK/keys/release.pem" --out "$BUNDLES"
+    --key "$WORK/keys/release.pem" --out "$BUNDLES" --allow-dirty
   derive_bundle 1.1.0 "$WORK/keys/release.pem"
   derive_bundle 1.2.0 "$WORK/keys/release.pem" unhealthy
   derive_bundle 1.3.0 "$WORK/keys/other.pem"

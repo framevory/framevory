@@ -37,13 +37,27 @@ It takes about 25 minutes on an 8-core machine. The work files stay in `dist/e2e
 ## Releases
 
 `scripts/release-bundle.sh` builds the images, pushes them, pins every image by digest and
-signs the bundle with an Ed25519 key:
+signs the bundle with an Ed25519 key. The bundle also holds the license, the third-party
+license inventory and CycloneDX SBOMs (`scripts/generate-sbom.sh`). The script also writes a
+source archive of the release commit next to the bundle:
 
 ```bash
 scripts/release-bundle.sh --new-key /secure/release.pem   # once; keep the key offline
 scripts/release-bundle.sh --version 1.0.0 --registry ghcr.io/example/framevory \
   --key /secure/release.pem
 ```
+
+Before a release:
+
+1. Start from a clean checkout of `main` that contains the release.
+2. Run the checks: `scripts/check-backend.sh`, `scripts/check-web.sh`, `scripts/check-shell.sh`,
+   `scripts/check-dependencies.sh` and `scripts/check-licenses.sh`.
+3. Run the installer test: `bash tests/e2e/installer/run.sh`.
+4. Set the version in `packages/backend/src/framevory/__init__.py`, in the `pyproject.toml`
+   files and in `apps/web/package.json`.
+5. Move the `Unreleased` entries of `CHANGELOG.md` under the new version and its date.
+6. Tag the commit `vVERSION`, build the bundle, and publish the bundle, the source archive and
+   the public key.
 
 ## Code style
 
