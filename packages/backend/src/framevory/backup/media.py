@@ -6,7 +6,7 @@ import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 
-from framevory.storage.s3 import S3Bucket, UploadedPart
+from framevory.storage.s3 import S3Bucket
 
 MANIFEST = "media-manifest.json"
 OBJECTS = "objects"
@@ -164,23 +164,11 @@ def verify_mirror(root: Path) -> dict[str, MediaEntry]:
 
 async def _upload(bucket: S3Bucket, key: str, path: Path) -> None:
     """Store one file, in parts when it is large."""
-    size = await asyncio.to_thread(os.path.getsize, path)
-    if size <= PART_BYTES:
-        await bucket.put(key, await asyncio.to_thread(path.read_bytes), CONTENT_TYPE)
-        return
-    upload_id = await bucket.create_multipart(key, CONTENT_TYPE)
-    parts: list[UploadedPart] = []
+    stream = await asyncio.to_thread(path.open, "rb")
     try:
-        with path.open("rb") as stream:
-            while chunk := stream.read(PART_BYTES):
-                number = len(parts) + 1
-                parts.append(
-                    UploadedPart(number, await bucket.upload_part(key, upload_id, number, chunk))
-                )
-        await bucket.complete_multipart(key, upload_id, parts)
-    except BaseException:
-        await bucket.abort_multipart(key, upload_id)
-        raise
+        await bucket.upload_file(key, stream, CONTENT_TYPE, PART_BYTES)
+    finally:
+        await asyncio.to_thread(stream.close)
 
 
 async def import_media(bucket: S3Bucket, root: Path, *, delete_extra: bool) -> MirrorResult:
