@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { mockApi, ORGANIZATION, POLICIES, USER } from "../test/mockApi";
+import { expectAccessible } from "../test/axe";
 import { App } from "./App";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
@@ -29,6 +30,7 @@ describe("app shell", () => {
     const skip = await screen.findByRole("link", { name: "Skip to content" });
     fireEvent.click(skip);
     expect(screen.getByRole("main")).toHaveFocus();
+    await expectAccessible();
   });
 
   it("shows links for the role and the policies", async () => {

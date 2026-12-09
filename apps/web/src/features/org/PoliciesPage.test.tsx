@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
 import { mockApi, ORGANIZATION, POLICIES, USER } from "../../test/mockApi";
+import { expectAccessible } from "../../test/axe";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
 
@@ -39,6 +40,7 @@ describe("policies", () => {
       viewer_downloads: false,
       people_tags_enabled: true,
     });
+    await expectAccessible();
   });
 
   it("refuses the page to editors", async () => {

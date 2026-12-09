@@ -14,11 +14,14 @@ All checks run in containers, so you only need Docker and Bash:
 
 ```bash
 scripts/check-backend.sh   # ruff, mypy, pytest
-scripts/check-web.sh       # eslint, prettier, vitest, build
+scripts/check-web.sh       # eslint, prettier, vitest with axe checks, build
 scripts/check-shell.sh     # shellcheck
 ```
 
 The continuous integration pipeline runs the same scripts, a Compose smoke test and a secret scan.
+
+Page tests call `expectAccessible()`, which runs axe-core on the rendered page. Add this check
+to the test of every new page and dialog.
 
 Changes to the installer or the `framevory` command also need the end-to-end test. It builds
 signed bundles, pushes the images to a local registry on `127.0.0.1:5000` and installs

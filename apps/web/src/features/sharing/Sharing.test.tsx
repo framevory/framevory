@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { App } from "../../app/App";
 import { mockApi, ORGANIZATION, POLICIES, problem, USER } from "../../test/mockApi";
+import { expectAccessible } from "../../test/axe";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
 const PUBLIC = "/api/v1/public/shares";
@@ -73,6 +74,7 @@ describe("share links", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Revoke the link to Launch" }));
     expect(await within(row).findByText("Revoked")).toBeInTheDocument();
     expect(calls.some((request) => request.method === "DELETE")).toBe(true);
+    await expectAccessible();
   });
 
   it("asks visitors for the password and hides the token", async () => {
@@ -91,6 +93,7 @@ describe("share links", () => {
     });
     const password = await screen.findByLabelText("Password");
     expect(globalThis.location.hash).toBe("");
+    await expectAccessible();
     fireEvent.change(password, { target: { value: "wrong one" } });
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
     expect(await screen.findByText("The password is not correct.")).toBeInTheDocument();
@@ -105,6 +108,7 @@ describe("share links", () => {
     const dialog = screen.getByRole("dialog", { name: "beach.jpg" });
     expect(within(dialog).getByRole("img", { name: "Preview of beach.jpg" })).toBeInTheDocument();
     expect(within(dialog).queryByRole("link", { name: "Download" })).not.toBeInTheDocument();
+    await expectAccessible();
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });

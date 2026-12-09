@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
 import { mockApi, USER } from "../../test/mockApi";
+import { expectAccessible } from "../../test/axe";
 
 /** Render an instance admin page. */
 function renderAdmin(path: string, handlers: Parameters<typeof mockApi>[0], admin = true) {
@@ -52,6 +53,7 @@ describe("instance status", () => {
     expect(screen.getByText("OpenAI · vision-model · with fallback")).toBeInTheDocument();
     expect(screen.getByText("Ready")).toBeInTheDocument();
     expect(screen.getByText("No provider")).toBeInTheDocument();
+    await expectAccessible();
   });
 
   it("shows job counts and failures without content", async () => {

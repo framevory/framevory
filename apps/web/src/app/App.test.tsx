@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { mockApi, ORGANIZATION, problem, USER } from "../test/mockApi";
+import { expectAccessible } from "../test/axe";
 import { App } from "./App";
 
 /** Render the app at a path and return its history. */
@@ -28,6 +29,7 @@ describe("entry routing", () => {
     mockApi({ "GET /api/v1/setup/status": () => Response.json({ setup_required: true }) });
     renderAt("/");
     expect(await screen.findByText(/framevory-admin setup-token/)).toBeInTheDocument();
+    await expectAccessible();
   });
 
   it("sends anonymous visitors to sign-in", async () => {
@@ -40,6 +42,7 @@ describe("entry routing", () => {
     expect(
       await screen.findByRole("heading", { name: "Sign in to Framevory" }),
     ).toBeInTheDocument();
+    await expectAccessible();
   });
 });
 
@@ -200,6 +203,7 @@ describe("one-time links", () => {
         "You are invited to Studio as Editor with the address new@example.com.",
       ),
     ).toBeInTheDocument();
+    await expectAccessible();
     await type("Name", "New Person");
     await type("Password", "a long enough passphrase");
     fireEvent.click(screen.getByRole("button", { name: "Create account and join" }));

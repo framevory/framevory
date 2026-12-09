@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
 import { mockApi, ORGANIZATION, POLICIES, problem, USER } from "../../test/mockApi";
+import { expectAccessible } from "../../test/axe";
 
 const UPLOADS = `/api/v1/orgs/${ORGANIZATION.id}/uploads`;
 const UPLOAD = {
@@ -79,6 +80,7 @@ describe("uploads", () => {
     expect(await screen.findByText("Uploaded")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear finished" }));
     expect(await screen.findByText("No uploads in this session")).toBeInTheDocument();
+    await expectAccessible();
   });
 
   it("shows why an upload failed and keeps folder paths", async () => {

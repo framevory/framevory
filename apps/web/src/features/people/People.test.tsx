@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
 import { mockApi, ORGANIZATION, POLICIES, problem, USER } from "../../test/mockApi";
+import { expectAccessible } from "../../test/axe";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
 const PERSON = {
@@ -36,6 +37,7 @@ describe("people", () => {
     expect(await screen.findByText("People tags are off")).toBeInTheDocument();
     expect(screen.getByText("Turn on manual people tags in Policies.")).toBeInTheDocument();
     expect(calls.some((request) => request.url.endsWith("/people"))).toBe(false);
+    await expectAccessible();
   });
 
   it("lists people as manual tags and lets admins add one", async () => {

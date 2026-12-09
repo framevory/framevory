@@ -12,6 +12,7 @@ import {
   POLICIES,
   USER,
 } from "../../test/mockApi";
+import { expectAccessible } from "../../test/axe";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
 const HOME = {
@@ -43,6 +44,7 @@ describe("home", () => {
     expect(screen.getByRole("link", { name: "Summer party" })).toBeInTheDocument();
     expect(screen.getByRole("searchbox")).toBeInTheDocument();
     expect(screen.queryByText(/possible events/)).not.toBeInTheDocument();
+    await expectAccessible();
   });
 
   it("asks editors to review suggested events", async () => {

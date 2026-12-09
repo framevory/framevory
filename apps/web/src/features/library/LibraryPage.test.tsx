@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
 import { assetOut, mockApi, ORGANIZATION, USER } from "../../test/mockApi";
+import { expectAccessible } from "../../test/axe";
 
 const ASSETS = `/api/v1/orgs/${ORGANIZATION.id}/assets`;
 
@@ -37,6 +38,7 @@ describe("library", () => {
     expect(screen.queryByRole("link", { name: "Download gone.jpg" })).not.toBeInTheDocument();
     expect(screen.getByText("Missing")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
+    await expectAccessible();
   });
 
   it("shows thumbnails that open the asset page", async () => {

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
 import { mockApi, ORGANIZATION, USER } from "../../test/mockApi";
+import { expectAccessible } from "../../test/axe";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
 const RUNNING = "0190a000-0000-7000-8000-000000000601";
@@ -53,5 +54,6 @@ describe("jobs", () => {
     expect(await screen.findByText("An admin cancelled the job.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Cancel the job/ })).not.toBeInTheDocument();
     expect(calls.some((request) => request.url.endsWith("/cancel"))).toBe(true);
+    await expectAccessible();
   });
 });

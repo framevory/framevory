@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { App } from "../../app/App";
 import { assetOut, collectionOut, mockApi, ORGANIZATION, POLICIES, USER } from "../../test/mockApi";
+import { expectAccessible } from "../../test/axe";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
 const ID = "0190a000-0000-7000-8000-0000000000c1";
@@ -54,6 +55,7 @@ describe("collections", () => {
     expect(await screen.findByText("This collection is empty")).toBeInTheDocument();
     const post = calls.find((request) => request.method === "POST");
     expect(await post?.json()).toEqual({ name: "Launch", description: "Spring" });
+    await expectAccessible();
   });
 
   it("shows viewers the collections without changes", async () => {
