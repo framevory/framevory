@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Framevory setup</title>
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Framevory setup</h1>
+      <p id="status" role="status" aria-live="polite">Loading…</p>
+
+      <form id="setup" hidden novalidate>
+        <section aria-labelledby="instance-title">
+          <h2 id="instance-title">Instance</h2>
+          <label>Name <input name="instance_name" required maxlength="100" /></label>
+          <label
+            >Public address
+            <input name="public_url" type="url" required placeholder="https://photos.example.com" />
+          </label>
+          <p class="hint">
+            With https, Caddy gets a certificate automatically. Ports 80 and 443 must be reachable.
+          </p>
+          <details>
+            <summary>Network</summary>
+            <label
+              >Site address for Caddy (empty: from the public address)
+              <input name="site_address" maxlength="255" />
+            </label>
+            <label>HTTP port or address:port <input name="http_bind" /></label>
+            <label>HTTPS port or address:port <input name="https_bind" /></label>
+          </details>
+        </section>
+
+        <section aria-labelledby="storage-title">
+          <h2 id="storage-title">Storage</h2>
+          <fieldset>
+            <legend>Where do uploads and previews go?</legend>
+            <label class="inline"
+              ><input type="radio" name="storage_type" value="bundled" /> Bundled storage on this
+              server (RustFS)</label
+            >
+            <label class="inline"
+              ><input type="radio" name="storage_type" value="s3" /> An S3 bucket</label
+            >
+          </fieldset>
+          <div id="s3-fields">
+            <label>Endpoint URL <input name="s3_endpoint" type="url" /></label>
+            <label>Region <input name="s3_region" /></label>
+            <label>Bucket <input name="s3_bucket" /></label>
+            <label class="inline"><input type="checkbox" name="s3_path_style" /> Path-style addresses</label>
+            <label>Access key <input name="s3_access_key" type="password" autocomplete="off" /></label>
+            <label>Secret key <input name="s3_secret_key" type="password" autocomplete="off" /></label>
+          </div>
+        </section>
+
+        <section aria-labelledby="folders-title">
+          <h2 id="folders-title">Server folders</h2>
+          <p class="hint">
+            Framevory indexes these folders read-only. Their files are not part of Framevory
+            backups.
+          </p>
+          <div id="folders"></div>
+          <button type="button" id="add-folder">Add a folder</button>
+        </section>
+
+        <section aria-labelledby="ai-title">
+          <h2 id="ai-title">AI</h2>
+          <p class="hint">
+            Images and text go to the provider that you choose. You can add AI later.
+          </p>
+          <label>Provider <select name="ai_provider"></select></label>
+          <div id="ai-fields">
+            <label>Base URL <input name="ai_base_url" type="url" /></label>
+            <label id="ai-key-label"
+              >API key <input name="ai_api_key" type="password" autocomplete="off"
+            /></label>
+            <p class="hint">Enter the exact model name for each task. Leave a task empty to skip it.</p>
+            <div id="ai-models"></div>
+            <label id="ai-dimensions-label"
+              >Vector size of the embedding model
+              <input name="ai_embedding_dimensions" type="number" min="8" max="8192" />
+            </label>
+          </div>
+        </section>
+
+        <section aria-labelledby="work-title">
+          <h2 id="work-title">Processing</h2>
+          <label
+            >Files that one worker processes at the same time
+            <input name="worker_concurrency" type="number" min="1" max="32" />
+          </label>
+        </section>
+
+        <section aria-labelledby="backup-title">
+          <h2 id="backup-title">Backups</h2>
+          <p class="hint">
+            Backups hold the database, configuration, keys and uploaded media, encrypted. Use a
+            folder on another disk or an S3 bucket.
+          </p>
+          <label class="inline"><input type="checkbox" name="backup_enabled" /> Scheduled backups</label>
+          <div id="backup-fields">
+            <label
+              >Backup folder on this server, or an s3: address
+              <input name="backup_repository" />
+            </label>
+            <label
+              >Schedule (cron: minute hour day month weekday)
+              <input name="backup_schedule" />
+            </label>
+            <label>Keep backups for days <input name="backup_retention_days" type="number" min="1" /></label>
+            <div id="backup-s3-fields">
+              <label
+                >S3 access key for backups
+                <input name="backup_s3_access_key" type="password" autocomplete="off" />
+              </label>
+              <label
+                >S3 secret key for backups
+                <input name="backup_s3_secret_key" type="password" autocomplete="off" />
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="result-title">
+          <h2 id="result-title">Check and apply</h2>
+          <p class="hint">
+            The check validates the answers and sends one small request to each AI task. Apply
+            writes the configuration once; the installer then continues in the terminal.
+          </p>
+          <div class="actions">
+            <button type="button" id="check">Check</button>
+            <button type="button" id="apply" disabled>Apply</button>
+          </div>
+          <div id="result"></div>
+        </section>
+      </form>
+    </main>
+
+    <template id="folder-row">
+      <fieldset class="folder">
+        <legend>Server folder</legend>
+        <label>Folder path on this server <input data-field="host_path" /></label>
+        <label>Name shown in Framevory <input data-field="name" /></label>
+        <label>Short id (letters, digits, dashes) <input data-field="id" /></label>
+        <label
+          >Organizations that may use it (slugs, comma separated)
+          <input data-field="organizations" />
+        </label>
+        <button type="button" data-remove>Remove this folder</button>
+      </fieldset>
+    </template>
+  </body>
+</html>

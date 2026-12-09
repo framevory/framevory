@@ -10,6 +10,9 @@ dependencies = [
     "uvicorn[standard]>=0.34",
 ]
 
+[project.scripts]
+framevory-install = "framevory_api.install.cli:main"
+
 [tool.uv.sources]
 framevory = { workspace = true }
 
