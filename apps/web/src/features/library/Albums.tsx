@@ -43,7 +43,7 @@ export function AlbumCard({
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-4">
-        <h3 className="truncate font-semibold">{link}</h3>
+        <h2 className="truncate font-semibold">{link}</h2>
         <p className="text-sm text-neutral-600 dark:text-neutral-300">{facts}</p>
         {badges && <div className="flex flex-wrap gap-1">{badges}</div>}
         {actions && <div className="relative z-10 mt-2 flex flex-wrap gap-2">{actions}</div>}
