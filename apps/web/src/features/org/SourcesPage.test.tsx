@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { App } from "../../app/App";
 import { mockApi, ORGANIZATION, problem, USER } from "../../test/mockApi";
+import { expectAccessible } from "../../test/axe";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
 const GROUP = { id: "0190a000-0000-7000-8000-000000000201", name: "Photographers" };
@@ -59,6 +60,7 @@ describe("sources", () => {
       screen.getByText("The folder does not exist or Framevory cannot read it."),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sources" })).toBeInTheDocument();
+    await expectAccessible();
   });
 
   it("adds a restricted server folder for selected groups", async () => {

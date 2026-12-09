@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
 import { assetOut, mockApi, ORGANIZATION, USER } from "../../test/mockApi";
+import { expectAccessible } from "../../test/axe";
 import { type AppliedFilters, answerParts, searchParams, withoutFilter } from "./search";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
@@ -129,6 +130,7 @@ describe("search page", () => {
       expect((bodies.at(-1)?.filters as Record<string, unknown>).orientation).toBeUndefined();
     });
     expect((await searchBodies(calls))[0]).toMatchObject({ query: "vertical photos from 2024" });
+    await expectAccessible();
   });
 
   it("explains keyword mode and an empty result", async () => {

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
 import { mockApi, ORGANIZATION, problem, USER } from "../../test/mockApi";
+import { expectAccessible } from "../../test/axe";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
 const LOCAL = "http://ollama:11434";
@@ -125,6 +126,7 @@ describe("AI providers", () => {
     expect(await card.findByText(/answered in 420 ms/)).toBeInTheDocument();
     expect(card.getByText(/The AI provider is not available/)).toBeInTheDocument();
     expect(card.getByText("Provider message: connection refused")).toBeInTheDocument();
+    await expectAccessible();
   });
 
   it("saves an organization provider without sending an empty key", async () => {

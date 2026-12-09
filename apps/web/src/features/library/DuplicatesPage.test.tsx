@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
 import { assetOut, mockApi, ORGANIZATION, USER } from "../../test/mockApi";
+import { expectAccessible } from "../../test/axe";
 
 const DUPLICATES = `/api/v1/orgs/${ORGANIZATION.id}/duplicates`;
 const PAIR = {
@@ -50,6 +51,7 @@ describe("duplicates", () => {
     await waitFor(() => {
       expect(calls.some((request) => request.method === "POST")).toBe(true);
     });
+    await expectAccessible();
   });
 
   it("does not let viewers dismiss pairs", async () => {

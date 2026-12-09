@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
 import { eventOut, mockApi, ORGANIZATION, POLICIES, USER } from "../../test/mockApi";
+import { expectAccessible } from "../../test/axe";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
 const TRIP = eventOut("0190a000-0000-7000-8000-0000000000e1", "Harbour", {
@@ -40,6 +41,7 @@ describe("events", () => {
     expect(within(list).getByText(/3 items/)).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Event lists" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Find events" })).not.toBeInTheDocument();
+    await expectAccessible();
   });
 
   it("lets editors confirm a suggestion with a new name and dismiss one", async () => {
