@@ -24,11 +24,10 @@ function searchOut(overrides: Record<string, unknown> = {}) {
     hits: [
       {
         asset_id: WALK.id,
-        segment_id: null,
-        start_ms: null,
         score: 0,
         matched_fields: [],
         summary: null,
+        segments: [],
         asset: WALK,
       },
     ],
@@ -156,6 +155,50 @@ describe("search page", () => {
       screen.getByText("Applied filters: Videos. Remove a filter or use other words."),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Type")).toHaveValue("video");
+  });
+
+  it("links the matching moments of a video to its times", async () => {
+    const talk = { ...assetOut(WALK.id, "talk.mp4", "ready"), media_type: "video/mp4" };
+    renderAt("/app/studio/search?q=lighthouse", () =>
+      Response.json(
+        searchOut({
+          hits: [
+            {
+              asset_id: talk.id,
+              score: 0.03,
+              matched_fields: ["speech", "semantic"],
+              summary: null,
+              segments: [
+                {
+                  id: "0190a000-0000-7000-8000-000000000501",
+                  kind: "speech",
+                  start_ms: 83_400,
+                  end_ms: 90_000,
+                  text: "Hello from the lighthouse.",
+                  keyframe_url: null,
+                },
+              ],
+              asset: { ...talk, duration_ms: 125_000 },
+            },
+          ],
+          mode: "hybrid",
+          query: "lighthouse",
+          filters: {
+            ...APPLIED,
+            orientation: null,
+            captured_from: null,
+            captured_to: null,
+            media: null,
+          },
+          parsed: [],
+        }),
+      ),
+    );
+    const moment = await screen.findByRole("link", { name: "Open talk.mp4 at 1:23, speech" });
+    expect(moment).toHaveAttribute("href", `/app/studio/assets/${talk.id}?t=83`);
+    expect(moment).toHaveAttribute("title", "Hello from the lighthouse.");
+    expect(screen.getByText("Matches: speech, meaning")).toBeInTheDocument();
+    expect(screen.getByText("2:05")).toBeInTheDocument();
   });
 
   it("starts a search from the library", async () => {

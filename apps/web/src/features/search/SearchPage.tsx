@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { SearchX, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -15,9 +15,10 @@ import {
 } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
-import { formatDay } from "../../lib/format";
+import { formatDay, formatDuration } from "../../lib/format";
 import { useCanDownload } from "../../lib/policies";
 import { type Organization, useOrganization } from "../../lib/session";
+import { momentSearch } from "../library/assets";
 import { AssetGrid } from "../library/AssetGrid";
 import { AssetTile } from "../library/AssetTile";
 import { AssistantPanel } from "./AssistantPanel";
@@ -328,6 +329,44 @@ function NoResults({ result }: { result: SearchOut }) {
   );
 }
 
+/** Links to the moments of a video that matched, such as "1:23 speech". */
+function Moments({
+  hit,
+  organization,
+  focusable,
+}: {
+  hit: SearchHit;
+  organization: Organization;
+  focusable: boolean;
+}) {
+  const { t } = useTranslation();
+  if (hit.segments.length === 0) return null;
+  return (
+    <ul className="mt-1 flex flex-wrap gap-1 px-1" aria-label={t("search.moments")}>
+      {hit.segments.map((segment) => {
+        const time = formatDuration(segment.start_ms);
+        const kind = t(`search.segmentKinds.${segment.kind}`);
+        return (
+          <li key={segment.id}>
+            <Link
+              to="/app/$orgSlug/assets/$assetId"
+              params={{ orgSlug: organization.slug, assetId: hit.asset_id }}
+              search={momentSearch(segment.start_ms)}
+              tabIndex={focusable ? 0 : -1}
+              title={segment.text}
+              aria-label={t("search.openMoment", { time, kind, name: hit.asset.name })}
+              className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:bg-indigo-950 dark:text-indigo-300 dark:hover:bg-indigo-900"
+            >
+              <span className="font-medium tabular-nums">{time}</span>
+              {kind}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** One result with the evidence for why it matched. */
 function HitTile({
   hit,
@@ -353,6 +392,7 @@ function HitTile({
           {t("search.matched", { fields: fields.join(", ") })}
         </p>
       )}
+      <Moments hit={hit} organization={organization} focusable={focusable} />
     </AssetTile>
   );
 }
