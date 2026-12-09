@@ -176,7 +176,7 @@ preflight_docker() {
   fi
   local server compose_version root
   if ! server="$(docker version --format '{{.Server.Version}}' 2>/dev/null)"; then
-    run_docker_service
+    run_docker_service || die "Docker is installed but does not start; see its service log"
     server="$(docker version --format '{{.Server.Version}}' 2>/dev/null)" ||
       die "Docker is installed but does not answer"
   fi
@@ -258,7 +258,7 @@ install_dependencies() {
   fi
   DEBIAN_FRONTEND=noninteractive bash -euo pipefail -c "$commands"
   if [[ "$NEEDS_DOCKER" -eq 1 ]]; then
-    run_docker_service
+    run_docker_service || die "Docker was installed but does not start; see its service log"
   fi
   preflight_docker
   [[ "$NEEDS_DOCKER" -eq 0 ]] || die "Docker does not answer after the installation"
