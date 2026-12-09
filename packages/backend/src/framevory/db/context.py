@@ -10,6 +10,7 @@ _SET_CONTEXT = text(
 )
 _SET_INVITATION = text("SELECT set_config('app.invitation_token_hash', :token_hash, true)")
 _SET_WORKER = text("SELECT set_config('app.worker', 'on', true)")
+_SET_SHARE = text("SELECT set_config('app.share_token_hash', :token_hash, true)")
 
 
 async def set_request_context(
@@ -39,3 +40,8 @@ async def set_worker_context(session: AsyncSession, tenant_id: UUID | None = Non
     """Let a background worker claim jobs and act for one organization in this transaction."""
     await set_request_context(session, tenant_id=tenant_id)
     await session.execute(_SET_WORKER)
+
+
+async def allow_share_lookup(session: AsyncSession, token_hash: bytes) -> None:
+    """Let the current transaction read the share that matches a token hash."""
+    await session.execute(_SET_SHARE, {"token_hash": token_hash.hex()})

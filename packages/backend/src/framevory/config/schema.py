@@ -275,6 +275,22 @@ class SearchConfig(StrictModel):
     assistant: AssistantConfig = Field(default_factory=AssistantConfig)
 
 
+class EventsConfig(StrictModel):
+    """How assets are grouped into event suggestions."""
+
+    gap_hours: int = Field(default=8, ge=1, le=168)
+    min_assets: int = Field(default=3, ge=2, le=1000)
+
+
+class SharingConfig(StrictModel):
+    """Lifetime of opened share links and protection of share passwords."""
+
+    session_minutes: int = Field(default=60, ge=5, le=1440)
+    failures_per_share: int = Field(default=10, ge=1, le=1000)
+    failures_per_ip: int = Field(default=50, ge=1, le=10000)
+    window_minutes: int = Field(default=15, ge=1, le=1440)
+
+
 class BackupConfig(StrictModel):
     """Scheduled backup settings."""
 
@@ -358,6 +374,8 @@ class FramevoryConfig(StrictModel):
     media: MediaConfig = Field(default_factory=MediaConfig)
     ai: AiConfig = Field(default_factory=AiConfig)
     search: SearchConfig = Field(default_factory=SearchConfig)
+    events: EventsConfig = Field(default_factory=EventsConfig)
+    sharing: SharingConfig = Field(default_factory=SharingConfig)
     backup: BackupConfig = Field(default_factory=BackupConfig)
     security: SecurityConfig = Field(default_factory=SecurityConfig)
     auth: AuthConfig = Field(default_factory=AuthConfig)

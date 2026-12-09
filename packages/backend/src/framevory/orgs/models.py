@@ -7,9 +7,12 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     LargeBinary,
+    SmallInteger,
     String,
     UniqueConstraint,
+    false,
     func,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -106,3 +109,21 @@ class GroupMembership(Base):
     tenant_id: Mapped[UUID]
     group_id: Mapped[UUID] = mapped_column(primary_key=True)
     user_id: Mapped[UUID] = mapped_column(primary_key=True, index=True)
+
+
+class OrgPolicy(Base):
+    """Rules an organization admin sets for sharing, downloads and people tags."""
+
+    __tablename__ = "org_policies"
+    __table_args__ = (CheckConstraint("share_max_days BETWEEN 1 AND 365", name="share_max_days"),)
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True
+    )
+    sharing_enabled: Mapped[bool] = mapped_column(default=True, server_default=true())
+    share_password_required: Mapped[bool] = mapped_column(default=True, server_default=true())
+    share_max_days: Mapped[int] = mapped_column(SmallInteger, default=30, server_default="30")
+    viewer_downloads: Mapped[bool] = mapped_column(default=True, server_default=true())
+    people_tags_enabled: Mapped[bool] = mapped_column(default=False, server_default=false())
+    updated_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())

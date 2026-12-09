@@ -1,8 +1,10 @@
 from framevory.ai.models import AiOverride, UsageEvent
-from framevory.assets.models import Asset
+from framevory.assets.models import Asset, Favorite
 from framevory.audit.models import AuditEvent
 from framevory.auth.models import OidcIdentity, PasswordReset, User, UserSession
+from framevory.collections.models import Collection, CollectionAsset, CollectionGrant
 from framevory.db.base import Base
+from framevory.events.models import Event, EventAsset
 from framevory.jobs.models import Job
 from framevory.media.models import (
     Derivative,
@@ -11,8 +13,17 @@ from framevory.media.models import (
     Embedding,
     EmbeddingProfile,
 )
-from framevory.orgs.models import Group, GroupMembership, Invitation, Membership, Organization
+from framevory.orgs.models import (
+    Group,
+    GroupMembership,
+    Invitation,
+    Membership,
+    Organization,
+    OrgPolicy,
+)
+from framevory.people.models import AssetPerson, Person
 from framevory.search.models import AssistantConversation, AssistantMessage, SearchDocument
+from framevory.shares.models import Share
 from framevory.sources.models import Source, SourceGrant, SyncRun
 from framevory.system.models import SetupToken
 from framevory.uploads.models import Upload, UploadPart
@@ -20,25 +31,35 @@ from framevory.uploads.models import Upload, UploadPart
 __all__ = [
     "AiOverride",
     "Asset",
+    "AssetPerson",
     "AssistantConversation",
     "AssistantMessage",
     "AuditEvent",
     "Base",
+    "Collection",
+    "CollectionAsset",
+    "CollectionGrant",
     "Derivative",
     "Description",
     "DuplicateCandidate",
     "Embedding",
     "EmbeddingProfile",
+    "Event",
+    "EventAsset",
+    "Favorite",
     "Group",
     "GroupMembership",
     "Invitation",
     "Job",
     "Membership",
     "OidcIdentity",
+    "OrgPolicy",
     "Organization",
     "PasswordReset",
+    "Person",
     "SearchDocument",
     "SetupToken",
+    "Share",
     "Source",
     "SourceGrant",
     "SyncRun",
