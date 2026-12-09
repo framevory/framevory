@@ -5,11 +5,13 @@ from typing import Annotated
 from urllib.parse import quote
 from uuid import UUID
 
+import anyio
 from fastapi import APIRouter, Header, Query, Response, status
 from fastapi.responses import StreamingResponse
 from starlette.exceptions import HTTPException
 
 from framevory.assets.models import Asset, AssetStatus
+from framevory.common.ids import uuid7
 from framevory.media.models import DerivativeKind, Description, SegmentKind, Video, VideoSegment
 from framevory.media.service import MediaService
 from framevory.orgs.access import OrgAccess
@@ -426,7 +428,7 @@ async def stream_original(
     db: Db,
     range_header: str | None,
 ) -> StreamingResponse:
-    """Stream the original file of a visible asset from its source."""
+    """Stream the original file of a visible asset from its source and meter the bytes sent."""
     asset, source = await services.assets.get_with_source(db, access, asset_id)
     slug = await services.sources.org_slug(db, access.tenant_id)
     stack = AsyncExitStack()
@@ -441,13 +443,20 @@ async def stream_original(
         raise
 
     async def body() -> AsyncIterator[bytes]:
+        sent = 0
         try:
             if first:
+                sent += len(first)
                 yield first
             async for chunk in chunks:
+                sent += len(chunk)
                 yield chunk
         finally:
-            await stack.aclose()
+            with anyio.CancelScope(shield=True):
+                await stack.aclose()
+                await services.quotas.record_egress(
+                    services.session_factory, access.tenant_id, sent, str(uuid7())
+                )
 
     headers = dict(DOWNLOAD_HEADERS)
     headers["Content-Disposition"] = content_disposition(asset.name)

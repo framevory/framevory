@@ -177,6 +177,24 @@ describe("AI providers", () => {
 
   it("lists usage with costs and reloads for another period", async () => {
     const calls = renderPage("/org-admin/studio/usage", {
+      [`GET ${ORG}/usage`]: () =>
+        Response.json({
+          quotas: {
+            storage_bytes: null,
+            images_per_month: null,
+            video_minutes_per_month: null,
+            ai_cost_per_month: null,
+            ai_currency: null,
+            warn_percent: 80,
+          },
+          period_start: "2026-12-01T00:00:00Z",
+          stored_bytes: 0,
+          reserved_bytes: 0,
+          images: 0,
+          video_seconds: 0,
+          ai_cost: {},
+          meters: [],
+        }),
       [`GET ${ORG}/ai-usage`]: () =>
         Response.json({
           since: "2026-11-08T00:00:00Z",
@@ -207,6 +225,7 @@ describe("AI providers", () => {
         }),
     });
     expect(await screen.findByText("€2.16")).toBeInTheDocument();
+    expect(screen.getByText("No limits are set for this organization.")).toBeInTheDocument();
     expect(screen.getAllByText("480,000")).toHaveLength(2);
     expect(screen.getByText("Dec 7, 2026")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Period"), { target: { value: "7" } });

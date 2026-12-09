@@ -21,8 +21,10 @@ import { api, unwrap, type Schemas } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { slugify } from "../../lib/fragment";
 import { organizationsKey, useSession } from "../../lib/session";
+import { QuotaDialog } from "../quotas/QuotaDialog";
 
 type AdminUser = Schemas["AdminUserOut"];
+type AdminOrganization = Schemas["AdminOrganizationOut"];
 
 const userSchema = z.object({ email: z.email(), display_name: z.string().trim().min(1).max(200) });
 const orgSchema = z.object({
@@ -240,6 +242,7 @@ export function AdminOrganizationsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [limited, setLimited] = useState<AdminOrganization>();
   const organizations = useQuery({
     queryKey: ["admin-organizations"],
     queryFn: () => unwrap(api.GET("/api/v1/admin/organizations")),
@@ -312,11 +315,28 @@ export function AdminOrganizationsPage() {
               <li key={item.id} className="flex items-center gap-3 py-2 text-sm">
                 <span className="flex-1 font-medium">{item.name}</span>
                 <span className="font-mono text-xs text-neutral-500">{item.slug}</span>
+                <Button
+                  variant="ghost"
+                  aria-label={t("quotas.editFor", { organization: item.name })}
+                  onClick={() => {
+                    setLimited(item);
+                  }}
+                >
+                  {t("quotas.edit")}
+                </Button>
               </li>
             ))}
           </ul>
         </Card>
       </div>
+      {limited && (
+        <QuotaDialog
+          organization={limited}
+          onClose={() => {
+            setLimited(undefined);
+          }}
+        />
+      )}
     </>
   );
 }

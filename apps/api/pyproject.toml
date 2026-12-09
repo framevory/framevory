@@ -5,6 +5,7 @@ description = "Framevory HTTP API."
 license = "AGPL-3.0-only"
 requires-python = ">=3.12"
 dependencies = [
+    "anyio>=4.16",
     "fastapi>=0.115",
     "framevory",
     "uvicorn[standard]>=0.34",

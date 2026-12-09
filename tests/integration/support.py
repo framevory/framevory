@@ -121,6 +121,7 @@ async def run_jobs(app: FastAPI) -> int:
             services.audit,
             services.ai,
             services.connectors,
+            services.quotas,
         )
     )
     runner = JobRunner(services.session_factory, services.jobs, handlers)

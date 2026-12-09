@@ -59,7 +59,7 @@ async def test_search_revision_rolls_back_and_applies_again(
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0008"
+    assert version == "0009"
 
 
 async def test_dashboard_revision_rolls_back_and_applies_again(
@@ -93,7 +93,7 @@ async def test_dashboard_revision_rolls_back_and_applies_again(
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0008"
+    assert version == "0009"
 
 
 async def test_video_revision_rolls_back_and_applies_again(
@@ -144,6 +144,32 @@ async def test_cloud_source_revision_rolls_back_and_applies_again(
         assert await connection.run_sync(_schema_differences) == []
 
 
+async def test_quota_revision_rolls_back_and_applies_again(
+    config: FramevoryConfig, secrets: SecretResolver, owner_engine: AsyncEngine
+) -> None:
+    """Revision 0009 removes its tables and functions, then applies again cleanly."""
+    async with owner_engine.begin() as connection:
+        await connection.run_sync(lambda sync: command.downgrade(alembic_config(sync), "0008"))
+        tables = set(
+            await connection.scalars(
+                text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+            )
+        )
+        functions = set(
+            await connection.scalars(
+                text(
+                    "SELECT proname FROM pg_proc WHERE proname IN ('managed_bytes',"
+                    " 'organization_usage', 'organization_ai_cost', 'record_storage_snapshots')"
+                )
+            )
+        )
+    assert not tables & {"organization_quotas", "usage_records"}
+    assert functions == set()
+    await upgrade_database(config.database, secrets)
+    async with owner_engine.connect() as connection:
+        assert await connection.run_sync(_schema_differences) == []
+
+
 async def test_every_tenant_table_has_row_level_security(owner_engine: AsyncEngine) -> None:
     """Each table with an organization column filters its rows by organization."""
     async with owner_engine.connect() as connection:
@@ -180,6 +206,8 @@ async def test_application_role_cannot_bypass_security(app_engine: AsyncEngine) 
         "UPDATE audit_events SET action = 'x'",
         "DELETE FROM usage_events",
         "UPDATE usage_events SET input_tokens = 0",
+        "DELETE FROM usage_records",
+        "UPDATE usage_records SET quantity = 0",
     ],
 )
 async def test_audit_events_are_append_only(app_engine: AsyncEngine, statement: str) -> None:

@@ -96,7 +96,7 @@
     "library": "Library",
     "sources": "Sources",
     "ai": "AI providers",
-    "usage": "AI usage",
+    "usage": "Usage and limits",
     "providers": "AI providers",
     "duplicates": "Duplicates",
     "search": "Search",
@@ -307,7 +307,9 @@
     "connect_failed": "The connection did not complete. Try again.",
     "credentials_revoked": "The service no longer accepts the access of this source. Select Reconnect.",
     "provider_refused": "The cloud service refused the request.",
-    "not_cloud_source": "Only cloud sources can be reconnected."
+    "not_cloud_source": "Only cloud sources can be reconnected.",
+    "quota_exceeded": "The organization reached a limit that an instance admin set. Ask an instance admin to raise it.",
+    "ai_quota_exceeded": "The organization used its AI allowance for this month. Search uses keywords only until the next month or until an instance admin raises the limit."
   },
   "library": {
     "chooseFiles": "Choose files to upload",
@@ -516,11 +518,11 @@
     "viewUsage": "View AI usage"
   },
   "usage": {
-    "title": "AI usage of {{organization}}",
+    "title": "Usage of {{organization}}",
     "period": "Period",
     "days_one": "Last {{count}} day",
     "days_other": "Last {{count}} days",
-    "totals": "Totals",
+    "totals": "AI usage",
     "daily": "Per day (UTC)",
     "empty": "No AI requests in this period.",
     "task": "Task",
@@ -892,5 +894,35 @@
   "about": {
     "line": "Framevory {{version}} · {{license}}",
     "source": "Source code"
+  },
+  "quotas": {
+    "title": "Limits",
+    "none": "No limits are set for this organization.",
+    "periodHint": "Monthly limits start again on the first day of each month (UTC). Limits never block viewing, downloads or export.",
+    "meters": {
+      "storage": "Storage of uploads",
+      "images": "Images indexed this month",
+      "video_minutes": "Video minutes indexed this month",
+      "ai_cost": "AI cost this month"
+    },
+    "of": "{{used}} of {{limit}}",
+    "states": {
+      "warning": "Near the limit.",
+      "exceeded": "Limit reached. New work of this type stops until the limit changes."
+    },
+    "edit": "Limits",
+    "editFor": "Limits of {{organization}}",
+    "editTitle": "Limits of {{organization}}",
+    "emptyMeansUnlimited": "Leave a field empty for no limit.",
+    "storageGb": "Storage (GB)",
+    "imagesPerMonth": "Images per month",
+    "videoMinutesPerMonth": "Video minutes per month",
+    "aiCostPerMonth": "AI cost per month",
+    "aiCurrency": "Currency of the AI cost",
+    "warnPercent": "Warning at (%)",
+    "numberHint": "Enter a number, or leave the field empty.",
+    "currencyHint": "Enter a three-letter currency code, for example EUR, together with an AI cost.",
+    "saved": "The limits are saved.",
+    "percentHint": "Enter a whole number from 1 to 100."
   }
 }

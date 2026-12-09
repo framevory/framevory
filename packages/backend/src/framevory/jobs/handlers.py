@@ -20,6 +20,7 @@ from framevory.media.jobs import DESCRIBE_KIND, EMBED_KIND, INDEX_KIND, TRANSCRI
 from framevory.media.transcriber import AssetTranscriber
 from framevory.media.video import VideoProcessor
 from framevory.media.video_indexing import VideoIndexer
+from framevory.quotas.service import QuotaService, StorageSnapshots
 from framevory.search.assistant import ConversationPurge
 from framevory.sources.cloud_sync import CloudSyncer
 from framevory.sources.schedule import SourceScheduler
@@ -29,6 +30,7 @@ from framevory.storage.managed import ManagedStore
 from framevory.uploads.verify import UploadVerifier
 
 MAINTENANCE_QUEUE = "maintenance"
+SNAPSHOT_KIND = "usage.snapshot"
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,7 @@ class HandlerContext:
     audit: AuditLog
     ai: AiServices
     connectors: Connectors
+    quotas: QuotaService
 
 
 def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
@@ -63,6 +66,7 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
         jobs,
         context.ai.settings,
         config.media,
+        context.quotas,
     )
     return {
         "upload.verify": UploadVerifier(factory, managed, jobs, context.audit),
@@ -86,6 +90,7 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
             factory, timedelta(days=config.search.assistant.retention_days)
         ),
         SUGGEST_KIND: EventSuggester(factory, config.events),
+        SNAPSHOT_KIND: StorageSnapshots(factory),
         CLEANUP_KIND: DerivativeCleanup(managed),
         INDEX_KIND: AssetIndexer(
             factory,
@@ -97,6 +102,7 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
             context.ai.settings,
             config.media,
             video,
+            context.quotas,
         ),
         DESCRIBE_KIND: AssetDescriber(
             factory,

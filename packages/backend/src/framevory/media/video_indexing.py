@@ -32,6 +32,8 @@ from framevory.media.protocol import DerivativeFile, MediaError
 from framevory.media.sandbox import SandboxError
 from framevory.media.video import VideoProcessor
 from framevory.media.video_protocol import ProxyResult, VideoAnalysis, VideoProbe
+from framevory.quotas.models import UsageKind
+from framevory.quotas.service import QuotaService
 from framevory.storage.managed import ManagedStore
 
 IMAGE_TYPE = "image/jpeg"
@@ -79,6 +81,7 @@ class VideoIndexer:
         jobs: JobQueue,
         planner: TaskPlanner,
         config: MediaConfig,
+        quotas: QuotaService,
     ) -> None:
         self._session_factory = session_factory
         self._managed = managed
@@ -87,11 +90,18 @@ class VideoIndexer:
         self._jobs = jobs
         self._planner = planner
         self._config = config
+        self._quotas = quotas
 
     async def index(
-        self, target: AssetTarget, original: Path, output: Path, sha256: bytes, media_type: str
+        self,
+        target: AssetTarget,
+        original: Path,
+        output: Path,
+        sha256: bytes,
+        media_type: str,
+        usage_key: str,
     ) -> None:
-        """Process one video version and commit it; failures of the preview are recorded."""
+        """Process one video version, commit it and meter its length under the usage key."""
         try:
             probe = await self._processor.probe(original)
             transcribe = probe.audio_codec is not None and await self._configured(
@@ -103,7 +113,7 @@ class VideoIndexer:
         proxy, proxy_error = await self._proxy(original, probe, output)
         stored = await self._store(target, output, probe, analysis, proxy, proxy_error, transcribe)
         describe = await self._configured(target, AiTask.VISION)
-        if await self._commit(target, sha256, media_type, stored, describe=describe):
+        if await self._commit(target, sha256, media_type, stored, usage_key, describe=describe):
             await self._managed.delete_derivatives(
                 target.tenant_id, target.asset_id, keep=stored.keys(self._managed, target)
             )
@@ -196,6 +206,7 @@ class VideoIndexer:
         sha256: bytes,
         media_type: str,
         stored: StoredVideo,
+        usage_key: str,
         *,
         describe: bool,
     ) -> bool:
@@ -224,6 +235,10 @@ class VideoIndexer:
             asset.indexed_at = utcnow()
             await self._record_derivatives(db, target, stored)
             await self._record_video(db, target, stored)
+            seconds = -(-analysis.duration_ms // 1000)  # whole seconds, rounded up
+            await self._quotas.record(
+                db, target.tenant_id, UsageKind.VIDEO_SECONDS_INDEXED, seconds, usage_key
+            )
             await db.flush()
             await self._duplicates.refresh(db, asset)
             if describe:

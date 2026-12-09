@@ -33,6 +33,7 @@ from framevory.ai.registry import AiMode, AiTask, ProviderName
 from framevory.ai.settings import Route, TaskLimits, TaskPlan
 from framevory.ai.usage import UsageRecord
 from framevory.config.schema import AiPricing
+from framevory.quotas.errors import AiQuotaExceededError
 
 TENANT = uuid4()
 GOOD_DESCRIPTION = json.dumps(
@@ -154,10 +155,25 @@ class Harness:
     sleeps: list[float]
 
 
+class FakeBudget:
+    """Refuses every organization in the refused set."""
+
+    def __init__(self, *refused: UUID) -> None:
+        self.refused = set(refused)
+        self.checked: list[UUID] = []
+
+    async def check(self, tenant_id: UUID) -> None:
+        """Record the check and refuse listed organizations."""
+        self.checked.append(tenant_id)
+        if tenant_id in self.refused:
+            raise AiQuotaExceededError
+
+
 def harness(
     *routes: Route,
     mode: AiMode = AiMode.HYBRID,
     limits: TaskLimits | None = None,
+    budget: FakeBudget | None = None,
 ) -> Harness:
     """Build a gateway with one fake adapter per provider."""
     adapters = {provider: FakeAdapter() for provider in ProviderName}
@@ -170,7 +186,9 @@ def harness(
         sleeps.append(seconds)
 
     planner = FakePlanner(TaskPlan(AiTask.VISION, limits or TaskLimits(), tuple(routes)), mode)
-    gateway = AiGateway(planner, adapters, limiter, usage, sleep=sleep, jitter=lambda: 1.0)
+    gateway = AiGateway(
+        planner, adapters, limiter, usage, budget=budget, sleep=sleep, jitter=lambda: 1.0
+    )
     return Harness(gateway, adapters, limiter, usage, sleeps)
 
 
@@ -199,6 +217,26 @@ async def test_description_is_validated_and_accounted() -> None:
     assert record.idempotency_key == "job-1:vision"
     assert record.estimated_cost == Decimal("0.0036")
     assert record.pricing is pricing
+
+
+async def test_spent_ai_budget_stops_requests_before_any_provider_call() -> None:
+    """An organization over its AI cost quota gets ai_quota_exceeded and no request is sent."""
+    budget = FakeBudget(TENANT)
+    h = harness(route(), budget=budget)
+    with pytest.raises(AiQuotaExceededError) as caught:
+        await describe(h)
+    assert caught.value.code == "ai_quota_exceeded"
+    assert budget.checked == [TENANT]
+    assert (h.adapters[ProviderName.OPENAI].calls, h.usage.records) == ([], [])
+
+
+async def test_budget_lets_other_organizations_through() -> None:
+    """The budget is checked per organization."""
+    budget = FakeBudget(uuid4())
+    h = harness(route(), budget=budget)
+    h.adapters[ProviderName.OPENAI].outcomes = [GOOD_DESCRIPTION]
+    await describe(h)
+    assert budget.checked == [TENANT]
 
 
 async def test_invalid_json_is_a_permanent_failure() -> None:

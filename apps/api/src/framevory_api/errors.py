@@ -20,6 +20,7 @@ from framevory.common.errors import (
     RateLimitedError,
     ServiceUnavailableError,
 )
+from framevory.quotas.errors import QuotaExceededError
 from framevory_api.request_id import REQUEST_ID_HEADER
 
 PROBLEM_MEDIA_TYPE = "application/problem+json"
@@ -31,6 +32,7 @@ STATUS_BY_ERROR: dict[type[DomainError], int] = {
     ConflictError: 409,
     InvalidInputError: 422,
     RateLimitedError: 429,
+    QuotaExceededError: 429,
     BadGatewayError: 502,
     ServiceUnavailableError: 503,
 }

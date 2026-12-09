@@ -18,6 +18,7 @@ from framevory.db.engine import create_engine, database_url, session_factory
 from framevory.jobs.handlers import HandlerContext, build_handlers
 from framevory.jobs.runner import JobRunner
 from framevory.jobs.service import JobQueue
+from framevory.quotas.service import QuotaService
 from framevory.sources.service import SourceService
 from framevory.storage.managed import open_managed_store
 
@@ -48,8 +49,11 @@ class WorkerRuntime:
         )
         connectors = Connectors(config.connectors, secrets, box, http, factory)
         sources = SourceService(config.storage, box, managed, jobs, audit, connectors)
-        ai = build_ai_services(config.ai, secrets, box, factory, audit, redis, http)
-        context = HandlerContext(factory, config, managed, sources, jobs, audit, ai, connectors)
+        quotas = QuotaService(audit)
+        ai = build_ai_services(config.ai, secrets, box, factory, audit, redis, http, quotas)
+        context = HandlerContext(
+            factory, config, managed, sources, jobs, audit, ai, connectors, quotas
+        )
         return JobRunner(factory, jobs, build_handlers(context))
 
     def run_job(self, job_id: UUID) -> None:

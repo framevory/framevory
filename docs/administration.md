@@ -34,6 +34,7 @@ standard input.
 | Reset a password | **Instance > Users > Password link**, or the command below. |
 | Disable an account or end all its sessions | **Instance > Users**. |
 | Create an organization | **Instance > Organizations**. |
+| Set the limits of an organization | **Instance > Organizations > Limits**. |
 
 Instance admins manage accounts and organizations. They do not see the content of an
 organization unless they are members of it.
@@ -43,6 +44,34 @@ If no instance admin can sign in, create a reset link on the server:
 ```bash
 docker compose exec api framevory-admin user reset-password --email admin@example.com
 ```
+
+## Limits
+
+Organizations have no limits by default. An instance admin can set these limits on
+**Instance > Organizations > Limits**. An empty field means no limit.
+
+| Limit | What counts |
+|---|---|
+| Storage (GB) | The uploaded originals of the organization, including deleted files until they are purged. Uploads that are in progress count too. |
+| Images per month | Images that the organization indexes in a calendar month (UTC). An image that fails to index does not count. |
+| Video minutes per month | The length of the videos that the organization indexes in a calendar month (UTC). |
+| AI cost per month | The estimated AI cost in one currency, from the prices of the instance configuration. Requests without a price, for example with an organization key, do not count. |
+
+When a limit is reached:
+
+- A new upload is refused with the code `quota_exceeded`.
+- A new image or video fails with the code `quota_exceeded`. A video that started under the
+  limit finishes. After the limit changes, open the asset and select **Index again**.
+- AI requests stop with the code `ai_quota_exceeded`. Search uses keywords only, and new
+  files get no AI description until the next month or until the limit changes.
+
+Limits never block viewing, downloads or export. The **Warning at** value (80% by default)
+marks a meter as near the limit. Organization admins see their limits and their use on
+**Usage and limits**. Each change of a limit is recorded in the instance audit log.
+
+Framevory also keeps a usage record for each organization: the images and video seconds
+that it indexes, the bytes of original files that it sends, and a daily snapshot of its
+stored bytes. Framevory does not send these records anywhere.
 
 ## Audit log
 
@@ -308,7 +337,7 @@ allows it, they can choose their own provider, model, approved address and API k
 descriptions, the assistant and transcription. **Use the instance default** removes the
 organization provider.
 
-**AI usage** shows the requests, failures, tokens, audio minutes and estimated costs of the
+**Usage and limits** shows the limits of the organization and the AI requests, failures, tokens, audio minutes and estimated costs of the
 organization for the last 7, 30 or 90 days. Requests that the rate limit refuses count as
 failures. Estimated costs use the prices of the instance configuration; organization keys
 have no price. The audit log records each provider test and each change of an organization

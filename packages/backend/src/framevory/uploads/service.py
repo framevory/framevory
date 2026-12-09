@@ -23,6 +23,7 @@ from framevory.config.schema import StorageConfig
 from framevory.jobs.service import JobQueue, JobRequest
 from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Role
+from framevory.quotas.service import QuotaService
 from framevory.sources.service import SourceService
 from framevory.storage.managed import ManagedStore
 from framevory.storage.media_types import MEDIA_TYPES, media_type_for
@@ -70,12 +71,14 @@ class UploadService:
         managed: ManagedStore,
         sources: SourceService,
         jobs: JobQueue,
+        quotas: QuotaService,
         audit: AuditLog,
     ) -> None:
         self._config = config
         self._managed = managed
         self._sources = sources
         self._jobs = jobs
+        self._quotas = quotas
         self._audit = audit
 
     async def create(self, db: AsyncSession, access: OrgAccess, request: UploadRequest) -> Upload:
@@ -107,6 +110,7 @@ class UploadService:
             raise InvalidInputError(
                 "Only image and video files are accepted", code="unsupported_media_type"
             )
+        await self._quotas.reserve_upload(db, access.tenant_id, request.size)
         source = await self._sources.ensure_managed(db, access)
         upload_id = uuid7()
         part_size, part_count = plan_parts(request.size)

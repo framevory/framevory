@@ -371,6 +371,7 @@ async def test_cancelled_index_job_stops_its_decoder(
             services.audit,
             services.ai,
             services.connectors,
+            services.quotas,
         )
     )
     runner = JobRunner(services.session_factory, services.jobs, handlers, watch_seconds=0.2)

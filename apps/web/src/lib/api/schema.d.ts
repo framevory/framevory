@@ -104,6 +104,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/organizations/{organization_id}/quotas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Quotas
+         * @description Return the limits and the use of an organization.
+         */
+        get: operations["get_quotas_api_v1_admin_organizations__organization_id__quotas_get"];
+        /**
+         * Set Quotas
+         * @description Replace the limits of an organization; null values remove a limit.
+         */
+        put: operations["set_quotas_api_v1_admin_organizations__organization_id__quotas_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/providers": {
         parameters: {
             query?: never;
@@ -2092,6 +2116,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Org Usage
+         * @description Return the organization's limits and use; admins only.
+         */
+        get: operations["org_usage_api_v1_orgs__org_id__usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/shares/current": {
         parameters: {
             query?: never;
@@ -3413,6 +3457,24 @@ export interface components {
              */
             user_id: string;
         };
+        /** @enum {string} */
+        MeterName: "storage" | "images" | "video_minutes" | "ai_cost";
+        /**
+         * MeterOut
+         * @description One limit with its use in the current month, or now for storage.
+         */
+        MeterOut: {
+            /** Limit */
+            limit: number;
+            name: components["schemas"]["MeterName"];
+            /** Percent */
+            percent: number;
+            state: components["schemas"]["MeterState"];
+            /** Used */
+            used: number;
+        };
+        /** @enum {string} */
+        MeterState: "ok" | "warning" | "exceeded";
         /**
          * NamedRef
          * @description The id and name of a related item.
@@ -3678,6 +3740,71 @@ export interface components {
             /** Name */
             name: string;
             target_type: components["schemas"]["ShareTarget"];
+        };
+        /**
+         * QuotaStatusOut
+         * @description Limits, use since the start of the UTC month and meters of an organization.
+         */
+        QuotaStatusOut: {
+            /** Ai Cost */
+            ai_cost: {
+                [key: string]: string;
+            };
+            /** Images */
+            images: number;
+            /** Meters */
+            meters: components["schemas"]["MeterOut"][];
+            /**
+             * Period Start
+             * Format: date-time
+             */
+            period_start: string;
+            quotas: components["schemas"]["QuotasOut"];
+            /** Reserved Bytes */
+            reserved_bytes: number;
+            /** Stored Bytes */
+            stored_bytes: number;
+            /** Video Seconds */
+            video_seconds: number;
+        };
+        /**
+         * QuotasIn
+         * @description Limits of an organization; leave a value out or null for no limit.
+         */
+        QuotasIn: {
+            /** Ai Cost Per Month */
+            ai_cost_per_month?: number | string | null;
+            /** Ai Currency */
+            ai_currency?: string | null;
+            /** Images Per Month */
+            images_per_month?: number | null;
+            /** Storage Bytes */
+            storage_bytes?: number | null;
+            /** Video Minutes Per Month */
+            video_minutes_per_month?: number | null;
+            /**
+             * Warn Percent
+             * @default 80
+             */
+            warn_percent: number;
+        };
+        /**
+         * QuotasOut
+         * @description The limits of an organization; null means no limit.
+         */
+        QuotasOut: {
+            /** Ai Cost Per Month */
+            ai_cost_per_month: string | null;
+            /** Ai Currency */
+            ai_currency: string | null;
+            /** Images Per Month */
+            images_per_month: number | null;
+            /** Storage Bytes */
+            storage_bytes: number | null;
+            /** Video Minutes Per Month */
+            video_minutes_per_month: number | null;
+            /** Warn Percent */
+            warn_percent: number;
         };
         /**
          * Role
@@ -4476,6 +4603,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminOrganizationOut"][];
+                };
+            };
+        };
+    };
+    get_quotas_api_v1_admin_organizations__organization_id__quotas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotaStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_quotas_api_v1_admin_organizations__organization_id__quotas_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotasIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotaStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8471,6 +8664,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadPartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    org_usage_api_v1_orgs__org_id__usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotaStatusOut"];
                 };
             };
             /** @description Validation Error */

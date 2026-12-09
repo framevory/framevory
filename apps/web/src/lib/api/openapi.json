@@ -2845,6 +2845,56 @@
         "title": "MemberOut",
         "type": "object"
       },
+      "MeterName": {
+        "enum": [
+          "storage",
+          "images",
+          "video_minutes",
+          "ai_cost"
+        ],
+        "type": "string"
+      },
+      "MeterOut": {
+        "additionalProperties": false,
+        "description": "One limit with its use in the current month, or now for storage.",
+        "properties": {
+          "limit": {
+            "title": "Limit",
+            "type": "number"
+          },
+          "name": {
+            "$ref": "#/components/schemas/MeterName"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MeterState"
+          },
+          "used": {
+            "title": "Used",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "used",
+          "limit",
+          "percent",
+          "state"
+        ],
+        "title": "MeterOut",
+        "type": "object"
+      },
+      "MeterState": {
+        "enum": [
+          "ok",
+          "warning",
+          "exceeded"
+        ],
+        "type": "string"
+      },
       "NamedRef": {
         "additionalProperties": false,
         "description": "The id and name of a related item.",
@@ -3520,6 +3570,218 @@
           "allow_download"
         ],
         "title": "PublicShareOut",
+        "type": "object"
+      },
+      "QuotaStatusOut": {
+        "additionalProperties": false,
+        "description": "Limits, use since the start of the UTC month and meters of an organization.",
+        "properties": {
+          "ai_cost": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Ai Cost",
+            "type": "object"
+          },
+          "images": {
+            "title": "Images",
+            "type": "integer"
+          },
+          "meters": {
+            "items": {
+              "$ref": "#/components/schemas/MeterOut"
+            },
+            "title": "Meters",
+            "type": "array"
+          },
+          "period_start": {
+            "format": "date-time",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "quotas": {
+            "$ref": "#/components/schemas/QuotasOut"
+          },
+          "reserved_bytes": {
+            "title": "Reserved Bytes",
+            "type": "integer"
+          },
+          "stored_bytes": {
+            "title": "Stored Bytes",
+            "type": "integer"
+          },
+          "video_seconds": {
+            "title": "Video Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quotas",
+          "period_start",
+          "stored_bytes",
+          "reserved_bytes",
+          "images",
+          "video_seconds",
+          "ai_cost",
+          "meters"
+        ],
+        "title": "QuotaStatusOut",
+        "type": "object"
+      },
+      "QuotasIn": {
+        "additionalProperties": false,
+        "description": "Limits of an organization; leave a value out or null for no limit.",
+        "properties": {
+          "ai_cost_per_month": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Cost Per Month"
+          },
+          "ai_currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Currency"
+          },
+          "images_per_month": {
+            "anyOf": [
+              {
+                "maximum": 2000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Images Per Month"
+          },
+          "storage_bytes": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Bytes"
+          },
+          "video_minutes_per_month": {
+            "anyOf": [
+              {
+                "maximum": 2000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Minutes Per Month"
+          },
+          "warn_percent": {
+            "default": 80,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Warn Percent",
+            "type": "integer"
+          }
+        },
+        "title": "QuotasIn",
+        "type": "object"
+      },
+      "QuotasOut": {
+        "additionalProperties": false,
+        "description": "The limits of an organization; null means no limit.",
+        "properties": {
+          "ai_cost_per_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Cost Per Month"
+          },
+          "ai_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Currency"
+          },
+          "images_per_month": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Images Per Month"
+          },
+          "storage_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Bytes"
+          },
+          "video_minutes_per_month": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Minutes Per Month"
+          },
+          "warn_percent": {
+            "title": "Warn Percent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "storage_bytes",
+          "images_per_month",
+          "video_minutes_per_month",
+          "ai_cost_per_month",
+          "ai_currency",
+          "warn_percent"
+        ],
+        "title": "QuotasOut",
         "type": "object"
       },
       "Role": {
@@ -5343,6 +5605,102 @@
         "summary": "List Organizations",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/organizations/{organization_id}/quotas": {
+      "get": {
+        "description": "Return the limits and the use of an organization.",
+        "operationId": "get_quotas_api_v1_admin_organizations__organization_id__quotas_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotaStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Quotas",
+        "tags": [
+          "quotas"
+        ]
+      },
+      "put": {
+        "description": "Replace the limits of an organization; null values remove a limit.",
+        "operationId": "set_quotas_api_v1_admin_organizations__organization_id__quotas_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotasIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotaStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Quotas",
+        "tags": [
+          "quotas"
         ]
       }
     },
@@ -11954,6 +12312,50 @@
         "summary": "Put Part",
         "tags": [
           "uploads"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/usage": {
+      "get": {
+        "description": "Return the organization's limits and use; admins only.",
+        "operationId": "org_usage_api_v1_orgs__org_id__usage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotaStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Org Usage",
+        "tags": [
+          "quotas"
         ]
       }
     },

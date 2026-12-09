@@ -27,6 +27,8 @@ from framevory.media.protocol import DecodeResult, DerivativeFile, MediaError
 from framevory.media.sandbox import SandboxError
 from framevory.media.scratch import WORK_PREFIX
 from framevory.media.video_indexing import VideoIndexer
+from framevory.quotas.errors import QuotaExceededError
+from framevory.quotas.service import QuotaService
 from framevory.sources.models import Source, SourceStatus
 from framevory.sources.service import SourceService
 from framevory.storage.managed import ManagedStore
@@ -64,6 +66,7 @@ class AssetIndexer:
         planner: TaskPlanner,
         config: MediaConfig,
         video: VideoIndexer,
+        quotas: QuotaService,
     ) -> None:
         self._session_factory = session_factory
         self._sources = sources
@@ -74,6 +77,7 @@ class AssetIndexer:
         self._planner = planner
         self._config = config
         self._video = video
+        self._quotas = quotas
 
     async def __call__(self, job: Job) -> None:
         """Index the asset version of a job; the last failed attempt marks the asset failed."""
@@ -83,12 +87,13 @@ class AssetIndexer:
         try:
             await self._index(job, target)
         except PermanentJobError as exc:
-            await self._set_status(target, AssetStatus.FAILED, exc.code)
+            await self._fail(job, target, exc.code)
             raise
         except Exception as exc:
             if job.attempt >= job.max_attempts:
-                code = exc.code if isinstance(exc, DomainError) else "index_failed"
-                await self._set_status(target, AssetStatus.FAILED, code)
+                await self._fail(
+                    job, target, exc.code if isinstance(exc, DomainError) else "index_failed"
+                )
             raise
 
     async def _index(self, job: Job, target: AssetTarget) -> None:
@@ -115,10 +120,12 @@ class AssetIndexer:
                 return
             media_type = decoding_type(sniff_media_type(head), declared)
             if media_type in VIDEO_MEDIA_TYPES:
-                await self._video.index(target, original, output, sha256, media_type)
+                await self._reserve(job, target, video=True)
+                await self._video.index(target, original, output, sha256, media_type, str(job.id))
                 return
             if media_type is None or media_type not in DECODED_TYPES:
                 raise PermanentJobError("unsupported_media_type")
+            await self._reserve(job, target, video=False)
             try:
                 result = await self._decoder.decode(original, media_type, output)
             except (MediaError, SandboxError) as exc:
@@ -129,6 +136,25 @@ class AssetIndexer:
                 await self._managed.bucket.put(key, data, DERIVATIVE_TYPE)
         describe = await self._vision_configured(target)
         await self._commit(target, sha256, media_type, result, describe=describe)
+
+    async def _reserve(self, job: Job, target: AssetTarget, *, video: bool) -> None:
+        """Check the monthly video limit or count the image; over the limit the job fails."""
+        async with self._session_factory() as db, db.begin():
+            await set_worker_context(db, target.tenant_id)
+            try:
+                if video:
+                    await self._quotas.check_video(db, target.tenant_id)
+                else:
+                    await self._quotas.reserve_image(db, target.tenant_id, str(job.id))
+            except QuotaExceededError as exc:
+                raise PermanentJobError(exc.code) from exc
+
+    async def _fail(self, job: Job, target: AssetTarget, code: str) -> None:
+        """Give back the image the job counted and mark the asset failed."""
+        async with self._session_factory() as db, db.begin():
+            await set_worker_context(db, target.tenant_id)
+            await self._quotas.release_image(db, target.tenant_id, str(job.id))
+        await self._set_status(target, AssetStatus.FAILED, code)
 
     async def _download(
         self, reader: SourceReader, external_id: str, path: Path, lease: LeaseKeeper

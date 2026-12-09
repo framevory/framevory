@@ -31,6 +31,7 @@ from framevory.orgs.invitations import InvitationService
 from framevory.orgs.policies import PolicyService
 from framevory.orgs.service import OrganizationService
 from framevory.people.service import PeopleService
+from framevory.quotas.service import QuotaService
 from framevory.search.assistant import AssistantService
 from framevory.search.service import QueryEmbedder, SearchService
 from framevory.shares.service import ShareService
@@ -80,6 +81,7 @@ class Services:
     people: PeopleService
     shares: ShareService
     share_sessions: ShareSessionCodec
+    quotas: QuotaService
     stack: AsyncExitStack
 
     @property
@@ -120,7 +122,8 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
     connectors = Connectors(config.connectors, secrets, box, http, factory)
     sources = SourceService(config.storage, box, managed, jobs, audit, connectors)
     assets = AssetService(audit)
-    ai = build_ai_services(config.ai, secrets, box, factory, audit, redis, http)
+    quotas = QuotaService(audit)
+    ai = build_ai_services(config.ai, secrets, box, factory, audit, redis, http, quotas)
     profiles = [settings.profile for settings in config.ai.embedding_profiles()]
     embedder = QueryEmbedder(ai.gateway, redis, config.search, profiles) if profiles else None
     search = SearchService(config.search, embedder)
@@ -149,7 +152,7 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         sources=sources,
         connectors=connectors,
         cloud_connect=CloudConnectService(connectors, sources, redis),
-        uploads=UploadService(config.storage, managed, sources, jobs, audit),
+        uploads=UploadService(config.storage, managed, sources, jobs, quotas, audit),
         assets=assets,
         media=MediaService(assets, jobs, audit, profiles),
         duplicates=DuplicateService(audit),
@@ -165,5 +168,6 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
             config.sharing, assets, collections, events, policies, share_limiter, audit
         ),
         share_sessions=ShareSessionCodec(master_key),
+        quotas=quotas,
         stack=stack,
     )
