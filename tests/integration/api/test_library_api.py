@@ -198,6 +198,16 @@ async def test_instance_admins_see_health_and_jobs(
         ("redis", "ok"),
         ("storage", "ok"),
     ]
+    assert [
+        (item["task"], item["status"], item["provider"], item["model"])
+        for item in health.json()["ai"]
+    ] == [
+        ("vision", "ready", "openai", "vision-model"),
+        ("embedding", "ready", "openai", "embed-model"),
+        ("assistant", "ready", "openai", "chat-model"),
+        ("transcription", "not_configured", None, None),
+    ]
+    assert "instance-key" not in health.text
     assert (await editor.get("admin/health")).status_code == 403
     jobs = (await root.get("admin/jobs")).json()
     counts = {(item["kind"], item["state"]): item["count"] for item in jobs["counts"]}

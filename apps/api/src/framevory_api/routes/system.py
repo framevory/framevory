@@ -6,9 +6,13 @@ from fastapi import APIRouter
 from sqlalchemy import text
 
 from framevory import __version__
+from framevory.ai.registry import AiTask
+from framevory.ai.settings import InstanceTaskView
 from framevory.common.errors import DomainError
 from framevory_api.deps import Db, InstanceAdmin, ServicesDep
+from framevory_api.services import Services
 from framevory_api.system_schemas import (
+    AiRouteOut,
     FailedJobOut,
     HealthCheckOut,
     InstanceHealthOut,
@@ -45,15 +49,33 @@ async def _check(
     )
 
 
+async def _ai_route(services: Services, task: AiTask, view: InstanceTaskView | None) -> AiRouteOut:
+    """Summarize the instance default of one task without a provider call."""
+    if view is None:
+        return AiRouteOut(
+            task=task, status="not_configured", provider=None, model=None, has_fallback=False
+        )
+    ready = await services.ai.gateway.available(None, task)
+    return AiRouteOut(
+        task=task,
+        status="ready" if ready else "blocked",
+        provider=view.endpoint.provider,
+        model=view.endpoint.model,
+        has_fallback=view.fallback is not None,
+    )
+
+
 @router.get("/health")
 async def instance_health(admin: InstanceAdmin, services: ServicesDep, db: Db) -> InstanceHealthOut:
-    """Check the database, Redis and managed storage; instance admins only."""
+    """Check the services and summarize the AI routes; instance admins only."""
     checks = [
         await _check("database", lambda: db.execute(text("SELECT 1"))),
         await _check("redis", services.redis.ping),
         await _check("storage", services.managed.bucket.check),
     ]
-    return InstanceHealthOut(version=__version__, checks=checks)
+    views = {view.task: view for view in services.ai.settings.instance_tasks()}
+    ai = [await _ai_route(services, task, views.get(task)) for task in AiTask]
+    return InstanceHealthOut(version=__version__, checks=checks, ai=ai)
 
 
 @router.get("/jobs")

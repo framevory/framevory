@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * Instance Health
-         * @description Check the database, Redis and managed storage; instance admins only.
+         * @description Check the services and summarize the AI routes; instance admins only.
          */
         get: operations["instance_health_api_v1_admin_health_get"];
         put?: never;
@@ -2126,6 +2126,23 @@ export interface components {
          */
         AiMode: "external" | "hybrid" | "local";
         /**
+         * AiRouteOut
+         * @description Whether the instance default of one AI task can run; read from the configuration only.
+         */
+        AiRouteOut: {
+            /** Has Fallback */
+            has_fallback: boolean;
+            /** Model */
+            model: string | null;
+            provider: components["schemas"]["ProviderName"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "blocked" | "not_configured";
+            task: components["schemas"]["AiTask"];
+        };
+        /**
          * AiTask
          * @description Work that Framevory asks an AI provider to do.
          * @enum {string}
@@ -2820,6 +2837,8 @@ export interface components {
          * @description The state of the services that the instance needs.
          */
         InstanceHealthOut: {
+            /** Ai */
+            ai: components["schemas"]["AiRouteOut"][];
             /** Checks */
             checks: components["schemas"]["HealthCheckOut"][];
             /** Version */

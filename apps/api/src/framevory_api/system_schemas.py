@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
+from framevory.ai.registry import AiTask, ProviderName
 from framevory_api.schemas import ApiModel
 
 
@@ -14,11 +15,22 @@ class HealthCheckOut(ApiModel):
     error_code: str | None
 
 
+class AiRouteOut(ApiModel):
+    """Whether the instance default of one AI task can run; read from the configuration only."""
+
+    task: AiTask
+    status: Literal["ready", "blocked", "not_configured"]
+    provider: ProviderName | None
+    model: str | None
+    has_fallback: bool
+
+
 class InstanceHealthOut(ApiModel):
     """The state of the services that the instance needs."""
 
     version: str
     checks: list[HealthCheckOut]
+    ai: list[AiRouteOut]
 
 
 class JobCountOut(ApiModel):

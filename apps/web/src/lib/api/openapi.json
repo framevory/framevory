@@ -200,6 +200,58 @@
         "title": "AiMode",
         "type": "string"
       },
+      "AiRouteOut": {
+        "additionalProperties": false,
+        "description": "Whether the instance default of one AI task can run; read from the configuration only.",
+        "properties": {
+          "has_fallback": {
+            "title": "Has Fallback",
+            "type": "boolean"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "blocked",
+              "not_configured"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task": {
+            "$ref": "#/components/schemas/AiTask"
+          }
+        },
+        "required": [
+          "task",
+          "status",
+          "provider",
+          "model",
+          "has_fallback"
+        ],
+        "title": "AiRouteOut",
+        "type": "object"
+      },
       "AiTask": {
         "description": "Work that Framevory asks an AI provider to do.",
         "enum": [
@@ -1969,6 +2021,13 @@
         "additionalProperties": false,
         "description": "The state of the services that the instance needs.",
         "properties": {
+          "ai": {
+            "items": {
+              "$ref": "#/components/schemas/AiRouteOut"
+            },
+            "title": "Ai",
+            "type": "array"
+          },
           "checks": {
             "items": {
               "$ref": "#/components/schemas/HealthCheckOut"
@@ -1983,7 +2042,8 @@
         },
         "required": [
           "version",
-          "checks"
+          "checks",
+          "ai"
         ],
         "title": "InstanceHealthOut",
         "type": "object"
@@ -4711,7 +4771,7 @@
     },
     "/api/v1/admin/health": {
       "get": {
-        "description": "Check the database, Redis and managed storage; instance admins only.",
+        "description": "Check the services and summarize the AI routes; instance admins only.",
         "operationId": "instance_health_api_v1_admin_health_get",
         "responses": {
           "200": {
