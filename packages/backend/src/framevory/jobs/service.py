@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from framevory.common.clock import utcnow
 from framevory.common.errors import ConflictError, NotFoundError
 from framevory.common.ids import uuid7
-from framevory.jobs.models import Job, JobState
+from framevory.jobs.models import ACTIVE_STATES, Job, JobState
 
 FINISHED_STATES = (JobState.SUCCEEDED, JobState.FAILED, JobState.CANCELLED)
 DISPATCH_LEASE = timedelta(seconds=60)
@@ -130,13 +130,15 @@ class JobQueue:
             )
         ).one_or_none()
 
-    async def heartbeat(self, db: AsyncSession, job_id: UUID, lease: timedelta) -> None:
-        """Extend the lease of a running job."""
-        await db.execute(
+    async def heartbeat(self, db: AsyncSession, job_id: UUID, lease: timedelta) -> bool:
+        """Extend the lease of a running job; False when it was cancelled or taken back."""
+        rows = await db.execute(
             update(Job)
             .where(Job.id == job_id, Job.state == JobState.RUNNING)
             .values(lease_until=func.now() + lease)
+            .returning(Job.id)
         )
+        return rows.first() is not None
 
     async def succeed(self, db: AsyncSession, job_id: UUID) -> None:
         """Mark a running job as done."""
@@ -192,4 +194,21 @@ class JobQueue:
         job.finished_at = None
         job.lease_until = None
         job.run_after = utcnow()
+        return job
+
+    async def cancel(self, db: AsyncSession, tenant_id: UUID, job_id: UUID) -> Job:
+        """Stop a waiting or running job of an organization; a running one stops soon after."""
+        job = await db.scalar(
+            select(Job).where(Job.id == job_id, Job.tenant_id == tenant_id).with_for_update()
+        )
+        if job is None:
+            raise NotFoundError("Job not found")
+        if job.state not in ACTIVE_STATES:
+            raise ConflictError(
+                "Only waiting or running jobs can be cancelled", code="job_not_active"
+            )
+        job.state = JobState.CANCELLED
+        job.error_code = "cancelled"
+        job.lease_until = None
+        job.finished_at = utcnow()
         return job
