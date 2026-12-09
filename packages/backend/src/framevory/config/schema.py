@@ -96,6 +96,8 @@ class StorageConfig(StrictModel):
     max_upload_bytes: int = Field(default=50 * 1024**3, ge=1)
     upload_ttl_hours: int = Field(default=24, ge=1, le=720)
     deleted_retention_days: int = Field(default=30, ge=0, le=3650)
+    sync_interval_minutes: int = Field(default=60, ge=0, le=10_080)
+    full_rescan_days: int = Field(default=7, ge=1, le=365)
 
     @model_validator(mode="after")
     def check_unique_roots(self) -> Self:
@@ -387,6 +389,50 @@ class AuthConfig(StrictModel):
         return self
 
 
+class GoogleDriveConfig(StrictModel):
+    """The Google OAuth client that the operator registered for Drive sources."""
+
+    client_id: str = Field(min_length=1, max_length=255)
+    client_secret_ref: SecretRef
+    authorize_url: AnyHttpUrl = AnyHttpUrl("https://accounts.google.com/o/oauth2/v2/auth")
+    token_url: AnyHttpUrl = AnyHttpUrl("https://oauth2.googleapis.com/token")
+    revoke_url: AnyHttpUrl = AnyHttpUrl("https://oauth2.googleapis.com/revoke")
+    api_url: AnyHttpUrl = AnyHttpUrl("https://www.googleapis.com/drive/v3")
+
+
+class MicrosoftConfig(StrictModel):
+    """The Microsoft Entra app that the operator registered for OneDrive and SharePoint."""
+
+    client_id: str = Field(min_length=1, max_length=255)
+    client_secret_ref: SecretRef
+    tenant: str = Field(default="organizations", pattern=r"^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$")
+    authority_url: AnyHttpUrl = AnyHttpUrl("https://login.microsoftonline.com")
+    graph_url: AnyHttpUrl = AnyHttpUrl("https://graph.microsoft.com/v1.0")
+
+
+class ConnectorsConfig(StrictModel):
+    """Cloud drive connectors; each one is available only when its OAuth app is set."""
+
+    google_drive: GoogleDriveConfig | None = None
+    microsoft: MicrosoftConfig | None = None
+    allow_insecure_http: bool = False
+
+    @model_validator(mode="after")
+    def check_https(self) -> Self:
+        """Require HTTPS provider addresses unless HTTP is allowed for development."""
+        urls: list[AnyHttpUrl] = []
+        if self.google_drive is not None:
+            google = self.google_drive
+            urls += [google.authorize_url, google.token_url, google.revoke_url, google.api_url]
+        if self.microsoft is not None:
+            urls += [self.microsoft.authority_url, self.microsoft.graph_url]
+        if not self.allow_insecure_http and any(url.scheme != "https" for url in urls):
+            raise ValueError(
+                "connector addresses must use https unless allow_insecure_http is true"
+            )
+        return self
+
+
 class FramevoryConfig(StrictModel):
     """Complete instance configuration, schema version 1."""
 
@@ -403,3 +449,4 @@ class FramevoryConfig(StrictModel):
     backup: BackupConfig = Field(default_factory=BackupConfig)
     security: SecurityConfig = Field(default_factory=SecurityConfig)
     auth: AuthConfig = Field(default_factory=AuthConfig)
+    connectors: ConnectorsConfig = Field(default_factory=ConnectorsConfig)

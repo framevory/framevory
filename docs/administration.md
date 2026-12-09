@@ -63,13 +63,55 @@ Organization admins manage other sources on the **Sources** page:
 |---|---|
 | Server folder | Reads a folder that the operator configured in `storage.local_roots`. |
 | S3 bucket | Reads objects from an S3-compatible bucket with an access key that you give. |
+| Google Drive | Reads a folder in My Drive or in a shared drive, with read-only access. |
+| Microsoft 365 | Reads a OneDrive or SharePoint folder, with read-only access. |
 
-Framevory never writes to or deletes from server folders and external buckets. **Sync**
-reads the source again: new files are added, and files that no longer exist are marked
-missing. **Test** checks that Framevory can read the source. A paused source is not read.
+Framevory never writes to or deletes from server folders, external buckets and cloud drives.
+**Sync** reads the source again: new files are added, and files that no longer exist are
+marked missing. **Test** checks that Framevory can read the source. A paused source is not
+read. Framevory also syncs each source on a schedule (`storage.sync_interval_minutes`).
 
 A source is available to all members, or only to the groups that you select. Admins always
 see all sources. Framevory encrypts the keys of S3 buckets and never shows them again.
+
+### Cloud folders
+
+The operator must first configure the Google or Microsoft app (see
+[configuration](configuration.md#connectors)). Then **Connect a cloud folder** shows on the
+**Sources** page:
+
+1. Select the service, type a name and paste the folder link.
+2. Select who sees the files, and select **Connect**.
+3. Sign in to the service and accept read-only access. The service then returns you to
+   the **Sources** page, and the first sync starts.
+
+Framevory keeps only an encrypted refresh token. After the first full scan, a sync reads
+only the changes. Framevory reads all the folder again every `storage.full_rescan_days`.
+A renamed file keeps its index. A changed file is indexed again.
+
+**Who sees the files** has two modes:
+
+- **Source access only**: the source access (all members or the selected groups) decides.
+- **Upstream permissions**: a member also needs access to the file in the service. A file
+  shared with the email address of the member is visible. A Google Drive file that anyone
+  can find on the web is visible to all members. Sharing links do not give access in
+  Framevory. Framevory refuses access when it cannot match a person or group to a member.
+
+Under **Upstream groups**, the page lists the Google groups, Microsoft 365 groups and email
+domains that have access to the files. A Google domain counts only when people in the
+domain can find the file.
+
+Framevory reads new permissions of a file when the service reports the file as changed.
+Microsoft 365 does not report a change to permissions alone to read-only apps, and Google
+does not document it. Such a change shows after the next full scan, at the latest after
+`storage.full_rescan_days`. Use a lower value if removed access must stop sooner. Select a Framevory group next to an upstream group to
+give the members of that group the files of the upstream group. Framevory does not read the
+members of upstream groups.
+
+If the service no longer accepts the access, the source shows an error and scheduled syncs
+stop. Select **Reconnect** and sign in again with an account that can read the folder. When
+you delete a Google Drive source, Framevory also revokes its token. For a Microsoft 365
+source, remove the app consent in the Microsoft account if you no longer use it.
 
 The **Sources** page also lists recent background jobs. Select **Retry** on a failed job to
 run it again.

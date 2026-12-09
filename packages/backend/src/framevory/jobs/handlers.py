@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from framevory.ai.wiring import AiServices
 from framevory.audit.service import AuditLog
 from framevory.config.schema import FramevoryConfig
+from framevory.connectors.service import Connectors
 from framevory.events.suggest import SUGGEST_KIND, EventSuggester
 from framevory.jobs.maintenance import AssetPurge, UploadCleanup
 from framevory.jobs.runner import JobHandler
@@ -20,6 +21,8 @@ from framevory.media.transcriber import AssetTranscriber
 from framevory.media.video import VideoProcessor
 from framevory.media.video_indexing import VideoIndexer
 from framevory.search.assistant import ConversationPurge
+from framevory.sources.cloud_sync import CloudSyncer
+from framevory.sources.schedule import SourceScheduler
 from framevory.sources.service import SourceService
 from framevory.sources.sync import SourceSyncer
 from framevory.storage.managed import ManagedStore
@@ -39,6 +42,7 @@ class HandlerContext:
     jobs: JobQueue
     audit: AuditLog
     ai: AiServices
+    connectors: Connectors
 
 
 def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
@@ -62,7 +66,18 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
     )
     return {
         "upload.verify": UploadVerifier(factory, managed, jobs, context.audit),
-        "source.sync": SourceSyncer(factory, context.sources, jobs),
+        "source.sync": SourceSyncer(
+            factory,
+            context.sources,
+            jobs,
+            CloudSyncer(
+                factory,
+                context.connectors,
+                jobs,
+                timedelta(days=config.storage.full_rescan_days),
+            ),
+        ),
+        "sources.schedule": SourceScheduler(factory, jobs, config.storage.sync_interval_minutes),
         "uploads.cleanup": UploadCleanup(factory, managed),
         "assets.purge": AssetPurge(
             factory, managed, timedelta(days=config.storage.deleted_retention_days)

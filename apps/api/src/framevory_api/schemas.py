@@ -1,13 +1,16 @@
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from framevory.auth.models import UserStatus
 from framevory.auth.passwords import MAX_PASSWORD_LENGTH
 from framevory.auth.users import MAX_EMAIL_LENGTH
+from framevory.orgs.groups import MAX_GROUP_PRINCIPALS
 from framevory.orgs.models import Role
+from framevory.sources.access import MAPPABLE_PRINCIPAL
+from framevory.sources.models import MAX_PRINCIPAL_LENGTH
 
 
 class ApiModel(BaseModel):
@@ -18,6 +21,15 @@ class ApiModel(BaseModel):
 
 Email = Field(min_length=3, max_length=MAX_EMAIL_LENGTH)
 Password = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
+Principal = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        to_lower=True,
+        max_length=MAX_PRINCIPAL_LENGTH,
+        pattern=MAPPABLE_PRINCIPAL,
+    ),
+]
 
 
 class LoginRequest(ApiModel):
@@ -170,6 +182,12 @@ class GroupWrite(ApiModel):
     """A group name."""
 
     name: str = Name
+
+
+class GroupPrincipals(ApiModel):
+    """Upstream groups and domains whose file access a group's members get."""
+
+    principals: list[Principal] = Field(max_length=MAX_GROUP_PRINCIPALS)
 
 
 class GroupOut(ApiModel):

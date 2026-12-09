@@ -58,6 +58,11 @@ interface AccountSearch {
   linked?: string;
 }
 
+interface SourcesSearch {
+  connected?: string;
+  connect_error?: string;
+}
+
 /** Keep only string values of a search object. */
 function pickString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
@@ -146,7 +151,15 @@ const routes = [
   page("/app/$orgSlug/shared", signedIn(SharedPage)),
   page("/app/$orgSlug/duplicates", signedIn(DuplicatesPage)),
   page("/org-admin/$orgSlug/members", signedIn(MembersPage)),
-  page("/org-admin/$orgSlug/sources", signedIn(SourcesPage)),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/org-admin/$orgSlug/sources",
+    validateSearch: (search): SourcesSearch => ({
+      connected: pickString(search.connected),
+      connect_error: pickString(search.connect_error),
+    }),
+    component: signedIn(SourcesPage),
+  }),
   page("/org-admin/$orgSlug/policies", signedIn(PoliciesPage)),
   page("/org-admin/$orgSlug/jobs", signedIn(JobsPage)),
   page("/org-admin/$orgSlug/ai", signedIn(OrgAiPage)),

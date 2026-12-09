@@ -221,7 +221,7 @@
     "identity_in_use": "This external account is linked to another user.",
     "last_sign_in_method": "Set a password before you remove your last sign-in method.",
     "path_escape": "This path is outside the media folder.",
-    "folder_not_found": "This folder does not exist on the server.",
+    "folder_not_found": "The folder does not exist or Framevory cannot read it.",
     "local_root_not_found": "This media folder is not available to the organization.",
     "endpoint_not_allowed": "Framevory does not connect to this address.",
     "storage_unavailable": "The storage cannot be reached. Try again later.",
@@ -302,7 +302,12 @@
     "unsupported_codec": "Framevory cannot read the video format of this file.",
     "cancelled": "An admin cancelled the job.",
     "job_not_active": "Only waiting or running jobs can be cancelled.",
-    "keyframe_not_found": "This scene has no picture."
+    "keyframe_not_found": "This scene has no picture.",
+    "connector_not_configured": "This instance cannot connect to this service. An instance operator configures it.",
+    "connect_failed": "The connection did not complete. Try again.",
+    "credentials_revoked": "The service no longer accepts the access of this source. Select Reconnect.",
+    "provider_refused": "The cloud service refused the request.",
+    "not_cloud_source": "Only cloud sources can be reconnected."
   },
   "library": {
     "chooseFiles": "Choose files to upload",
@@ -339,7 +344,9 @@
     "kinds": {
       "managed": "Uploads",
       "local": "Server folder",
-      "s3": "S3 bucket"
+      "s3": "S3 bucket",
+      "google_drive": "Google Drive",
+      "microsoft": "Microsoft 365"
     },
     "statuses": {
       "active": "Active",
@@ -354,7 +361,8 @@
       "test": "Test",
       "pause": "Pause",
       "resume": "Resume",
-      "delete": "Delete"
+      "delete": "Delete",
+      "reconnect": "Reconnect"
     },
     "confirmDelete": "Delete the source {{name}}? Its assets are removed from the library. The files stay in the source.",
     "syncQueued": "A sync of {{name}} is queued.",
@@ -381,7 +389,31 @@
     "accessKey": "Access key",
     "secretKey": "Secret key",
     "pathStyle": "Use path-style addresses",
-    "add": "Add source"
+    "add": "Add source",
+    "cloud": {
+      "add": "Connect a cloud folder",
+      "provider": "Service",
+      "folder": "Folder link",
+      "folderHint": {
+        "google_drive": "Open the folder in Google Drive and copy the address, for example https://drive.google.com/drive/folders/1AbC.",
+        "microsoft": "In OneDrive or SharePoint, select Share or Copy link on the folder and paste the link."
+      },
+      "permissions": "Who sees the files",
+      "permissionsHint": "Upstream permissions show a file only to members who can open it in the service. Framevory refuses access when it cannot match a person or group.",
+      "upstream": "Upstream permissions",
+      "sourceOnly": "Source access only",
+      "connect": "Connect",
+      "connected": "The folder is connected. A sync has started.",
+      "upstreamGroups": "Upstream groups",
+      "upstreamGroupsHint": "Members see files that are shared with their email address or with their email domain. Select a Framevory group to give its members the files of an upstream group.",
+      "noUpstreamGroups": "The files of this source are not shared with groups or domains.",
+      "noGroups": "Create a group on the Members page first.",
+      "group": "Group {{name}}",
+      "domain": "Domain {{name}}",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files",
+      "mapTo": "Give {{principal}} files to {{group}}"
+    }
   },
   "jobs": {
     "title": "Recent background jobs",

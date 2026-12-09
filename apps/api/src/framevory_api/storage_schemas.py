@@ -1,4 +1,5 @@
 from datetime import datetime
+from enum import StrEnum
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -13,6 +14,13 @@ from framevory_api.schemas import ApiModel
 
 SourceName = Field(min_length=1, max_length=200)
 GroupIds: Any = Field(default_factory=list, max_length=100)
+
+
+class SourcePermissions(StrEnum):
+    """Whether upstream file permissions or only the source access decide who sees files."""
+
+    UPSTREAM = "upstream"
+    SOURCE = "source"
 
 
 class LocalRootOut(ApiModel):
@@ -52,6 +60,37 @@ class S3SourceCreate(ApiModel):
 SourceCreate = Annotated[LocalSourceCreate | S3SourceCreate, Field(discriminator="kind")]
 
 
+class ConnectorOut(ApiModel):
+    """A cloud provider that sources can connect to."""
+
+    provider: SourceKind
+
+
+class CloudConnect(ApiModel):
+    """A cloud folder to connect once the admin grants read access."""
+
+    provider: Literal["google_drive", "microsoft"]
+    name: str = SourceName
+    folder_url: str = Field(min_length=1, max_length=2048)
+    access: SourceAccess = SourceAccess.ORGANIZATION
+    group_ids: list[UUID] = GroupIds
+    permissions: SourcePermissions = SourcePermissions.UPSTREAM
+
+
+class SourcePrincipalOut(ApiModel):
+    """An upstream group or domain of a cloud source and the groups mapped to it."""
+
+    principal: str
+    files: int
+    group_ids: list[UUID]
+
+
+class AuthorizeOut(ApiModel):
+    """The provider page where the admin grants read access."""
+
+    authorize_url: str
+
+
 class SourceUpdate(ApiModel):
     """Changes to a source; omitted fields stay as they are."""
 
@@ -59,6 +98,7 @@ class SourceUpdate(ApiModel):
     access: SourceAccess | None = None
     group_ids: list[UUID] | None = Field(default=None, max_length=100)
     paused: bool | None = None
+    permissions: SourcePermissions | None = None
     access_key: str | None = Field(default=None, min_length=1, max_length=256)
     secret_key: str | None = Field(default=None, min_length=1, max_length=256)
 
@@ -79,6 +119,7 @@ class SourceOut(ApiModel):
     settings: dict[str, Any]
     access: SourceAccess
     group_ids: list[UUID]
+    permissions: SourcePermissions
     status: SourceStatus
     last_error_code: str | None
     last_sync_at: datetime | None

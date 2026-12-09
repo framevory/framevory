@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from framevory.audit.models import AuditResult
@@ -10,6 +10,9 @@ from framevory.auth.models import User
 from framevory.common.errors import ConflictError, NotFoundError
 from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Group, GroupMembership, Membership, Role
+from framevory.sources.models import GroupPrincipal
+
+MAX_GROUP_PRINCIPALS = 100
 
 
 class GroupService:
@@ -103,6 +106,44 @@ class GroupService:
             raise NotFoundError("Member not found in group")
         await db.delete(membership)
         await self._record(db, access, "group.member_remove", group_id, {"user_id": str(user_id)})
+
+    async def principals(self, db: AsyncSession, access: OrgAccess, group_id: UUID) -> list[str]:
+        """Return the upstream principals mapped to a group; admins only."""
+        access.require(Role.ADMIN)
+        await self.get(db, access, group_id)
+        return list(
+            (
+                await db.scalars(
+                    select(GroupPrincipal.principal)
+                    .where(
+                        GroupPrincipal.tenant_id == access.tenant_id,
+                        GroupPrincipal.group_id == group_id,
+                    )
+                    .order_by(GroupPrincipal.principal)
+                )
+            ).all()
+        )
+
+    async def set_principals(
+        self, db: AsyncSession, access: OrgAccess, group_id: UUID, principals: Sequence[str]
+    ) -> list[str]:
+        """Replace the upstream principals whose file access the group's members get."""
+        access.require(Role.ADMIN)
+        await self.get(db, access, group_id)
+        wanted = sorted(set(principals))
+        await db.execute(
+            delete(GroupPrincipal).where(
+                GroupPrincipal.tenant_id == access.tenant_id, GroupPrincipal.group_id == group_id
+            )
+        )
+        db.add_all(
+            GroupPrincipal(tenant_id=access.tenant_id, group_id=group_id, principal=principal)
+            for principal in wanted
+        )
+        await self._record(
+            db, access, "group.principals_update", group_id, {"count": str(len(wanted))}
+        )
+        return wanted
 
     async def _ensure_name_free(self, db: AsyncSession, access: OrgAccess, name: str) -> None:
         """Refuse a group name that is already used in the organization."""

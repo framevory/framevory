@@ -989,6 +989,21 @@
         "title": "AuditPage",
         "type": "object"
       },
+      "AuthorizeOut": {
+        "additionalProperties": false,
+        "description": "The provider page where the admin grants read access.",
+        "properties": {
+          "authorize_url": {
+            "title": "Authorize Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorize_url"
+        ],
+        "title": "AuthorizeOut",
+        "type": "object"
+      },
       "CaptionBody": {
         "additionalProperties": false,
         "description": "A new human caption for the asset revision that the editor saw.",
@@ -1009,6 +1024,56 @@
           "caption"
         ],
         "title": "CaptionBody",
+        "type": "object"
+      },
+      "CloudConnect": {
+        "additionalProperties": false,
+        "description": "A cloud folder to connect once the admin grants read access.",
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/SourceAccess",
+            "default": "organization"
+          },
+          "folder_url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Folder Url",
+            "type": "string"
+          },
+          "group_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Group Ids",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/SourcePermissions",
+            "default": "upstream"
+          },
+          "provider": {
+            "enum": [
+              "google_drive",
+              "microsoft"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "name",
+          "folder_url"
+        ],
+        "title": "CloudConnect",
         "type": "object"
       },
       "CollectionAccessBody": {
@@ -1164,6 +1229,20 @@
         ],
         "title": "ConfiguredBy",
         "type": "string"
+      },
+      "ConnectorOut": {
+        "additionalProperties": false,
+        "description": "A cloud provider that sources can connect to.",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/SourceKind"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "title": "ConnectorOut",
+        "type": "object"
       },
       "ConversationOut": {
         "additionalProperties": false,
@@ -1800,6 +1879,27 @@
           "created_at"
         ],
         "title": "GroupOut",
+        "type": "object"
+      },
+      "GroupPrincipals": {
+        "additionalProperties": false,
+        "description": "Upstream groups and domains whose file access a group's members get.",
+        "properties": {
+          "principals": {
+            "items": {
+              "maxLength": 320,
+              "pattern": "(?i)^(group:(google_drive|microsoft):\\S+|domain:[a-z0-9.-]+)$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Principals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "principals"
+        ],
+        "title": "GroupPrincipals",
         "type": "object"
       },
       "GroupWrite": {
@@ -4325,7 +4425,9 @@
         "enum": [
           "managed",
           "local",
-          "s3"
+          "s3",
+          "google_drive",
+          "microsoft"
         ],
         "title": "SourceKind",
         "type": "string"
@@ -4385,6 +4487,9 @@
             "title": "Name",
             "type": "string"
           },
+          "permissions": {
+            "$ref": "#/components/schemas/SourcePermissions"
+          },
           "settings": {
             "additionalProperties": true,
             "title": "Settings",
@@ -4401,12 +4506,51 @@
           "settings",
           "access",
           "group_ids",
+          "permissions",
           "status",
           "last_error_code",
           "last_sync_at",
           "created_at"
         ],
         "title": "SourceOut",
+        "type": "object"
+      },
+      "SourcePermissions": {
+        "description": "Whether upstream file permissions or only the source access decide who sees files.",
+        "enum": [
+          "upstream",
+          "source"
+        ],
+        "title": "SourcePermissions",
+        "type": "string"
+      },
+      "SourcePrincipalOut": {
+        "additionalProperties": false,
+        "description": "An upstream group or domain of a cloud source and the groups mapped to it.",
+        "properties": {
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "group_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Group Ids",
+            "type": "array"
+          },
+          "principal": {
+            "title": "Principal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "principal",
+          "files",
+          "group_ids"
+        ],
+        "title": "SourcePrincipalOut",
         "type": "object"
       },
       "SourceStatus": {
@@ -4485,6 +4629,16 @@
               }
             ],
             "title": "Paused"
+          },
+          "permissions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourcePermissions"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "secret_key": {
             "anyOf": [
@@ -5749,6 +5903,86 @@
         "summary": "Refresh",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/connectors/oauth/callback": {
+      "get": {
+        "description": "Finish a connection and return the browser to the sources page of the organization.",
+        "operationId": "connect_callback_api_v1_connectors_oauth_callback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connect Callback",
+        "tags": [
+          "sources"
         ]
       }
     },
@@ -8161,6 +8395,54 @@
         ]
       }
     },
+    "/api/v1/orgs/{org_id}/connectors": {
+      "get": {
+        "description": "List the cloud providers this instance can connect to; admins only.",
+        "operationId": "list_connectors_api_v1_orgs__org_id__connectors_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectorOut"
+                  },
+                  "title": "Response List Connectors Api V1 Orgs  Org Id  Connectors Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Connectors",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/duplicates": {
       "get": {
         "description": "List open duplicate candidates whose two assets the member may see.",
@@ -9445,6 +9727,122 @@
           }
         },
         "summary": "Add Group Member",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/groups/{group_id}/principals": {
+      "get": {
+        "description": "List the upstream groups and domains mapped to a group.",
+        "operationId": "get_group_principals_api_v1_orgs__org_id__groups__group_id__principals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupPrincipals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Group Principals",
+        "tags": [
+          "groups"
+        ]
+      },
+      "put": {
+        "description": "Give the group's members the file access of upstream groups and domains.",
+        "operationId": "set_group_principals_api_v1_orgs__org_id__groups__group_id__principals_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupPrincipals"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupPrincipals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Group Principals",
         "tags": [
           "groups"
         ]
@@ -10775,6 +11173,60 @@
         ]
       }
     },
+    "/api/v1/orgs/{org_id}/sources/connect": {
+      "post": {
+        "description": "Start connecting a cloud folder; the admin grants read access at the provider.",
+        "operationId": "connect_source_api_v1_orgs__org_id__sources_connect_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloudConnect"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connect Source",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/sources/{source_id}": {
       "delete": {
         "description": "Remove a source and its asset records; the files are not touched.",
@@ -10931,6 +11383,118 @@
           }
         },
         "summary": "Update Source",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/sources/{source_id}/principals": {
+      "get": {
+        "description": "List the upstream groups and domains of a source's files; admins only.",
+        "operationId": "list_source_principals_api_v1_orgs__org_id__sources__source_id__principals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SourcePrincipalOut"
+                  },
+                  "title": "Response List Source Principals Api V1 Orgs  Org Id  Sources  Source Id  Principals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Source Principals",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/sources/{source_id}/reconnect": {
+      "post": {
+        "description": "Start granting a new token to a cloud source; admins only.",
+        "operationId": "reconnect_source_api_v1_orgs__org_id__sources__source_id__reconnect_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reconnect Source",
         "tags": [
           "sources"
         ]
