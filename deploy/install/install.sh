@@ -119,6 +119,8 @@ os_value() {
   sed -n "s/^$1=//p" /etc/os-release | tr -d '"' | tail -n 1
 }
 
+memory_kib() { awk '/^MemTotal:/ {print $2}' /proc/meminfo; }
+
 kib_free() {
   local path="$1"
   while [[ ! -e "$path" ]]; do path="$(dirname "$path")"; done
@@ -153,7 +155,7 @@ preflight_system() {
       ;;
   esac
   [[ "$(uname -m)" == "x86_64" ]] || die "Framevory needs an x86_64 processor"
-  memory="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
+  memory="$(memory_kib)"
   # A machine sold with 4 GiB reports a little less.
   if [[ "$memory" -lt $((3584 * 1024)) ]]; then
     die "Framevory needs at least 4 GiB of memory"
@@ -494,4 +496,6 @@ main() {
   summary
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi

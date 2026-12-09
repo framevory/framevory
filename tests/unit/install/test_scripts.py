@@ -26,6 +26,7 @@ def bash(
     """Run a bash snippet with positional arguments."""
     return subprocess.run(
         [BASH, "-c", script, "bash", *arguments],
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         env={**os.environ, **(env or {})},
@@ -320,3 +321,157 @@ def test_installer_refuses_another_release(tmp_path: Path, bundle: Path, key: Pa
 
     assert "use 'framevory update'" in version.stderr
     assert "another release key" in other_key.stderr
+
+
+HEALTHY_HOST = """
+source "$1"
+shift
+DRY_RUN=1
+uname() { echo x86_64; }
+nproc() { echo 8; }
+memory_kib() { echo 16777216; }
+kib_free() { echo 524288000; }
+os_value() { case "$1" in ID) echo ubuntu ;; VERSION_ID) echo 24.04 ;; esac; }
+"""
+
+
+def installer(body: str, *arguments: str, env: dict[str, str] | None = None) -> str:
+    """Source install.sh on a healthy host, run a body and return all output."""
+    result = bash(HEALTHY_HOST + body, str(SCRIPTS / "install.sh"), *arguments, env=env)
+    return f"{result.returncode}\n{result.stdout}{result.stderr}"
+
+
+@pytest.mark.parametrize(
+    ("stub", "expected"),
+    [
+        ("", "0\nSystem: ubuntu 24.04"),
+        (
+            'os_value() { [[ "$1" == ID ]] && echo fedora || echo 41; }',
+            "fedora 41 is not supported",
+        ),
+        ("uname() { echo aarch64; }", "needs an x86_64 processor"),
+        ("memory_kib() { echo 3145728; }", "needs at least 4 GiB of memory"),
+        ("memory_kib() { echo 6291456; }", "warning: less than 8 GiB of memory"),
+        ("nproc() { echo 2; }", "warning: fewer than 4 processor cores"),
+        ("kib_free() { echo 10485760; }", "has 10 GiB free; Framevory needs at least 20 GiB"),
+        ("kib_free() { echo 52428800; }", "warning: The installation folder has 50 GiB free"),
+    ],
+)
+def test_system_checks(stub: str, expected: str) -> None:
+    """The preflight refuses or warns about the host."""
+    assert expected in installer(f"{stub}\npreflight_system")
+
+
+def test_unsupported_system_needs_the_flag() -> None:
+    """--allow-unsupported-os turns the refusal into a warning."""
+    stub = 'os_value() { [[ "$1" == ID ]] && echo fedora || echo 41; }'
+
+    output = installer(f"{stub}\nALLOW_UNSUPPORTED_OS=1\npreflight_system")
+
+    assert output.startswith("0\n")
+    assert "continuing because of --allow-unsupported-os" in output
+
+
+DOCKER_STUB = """
+stub_server="$1"
+stub_plugin="$2"
+docker() {
+  case "$*" in
+    "version --format {{.Server.Version}}") echo "$stub_server" ;;
+    "compose version --short") [[ -n "$stub_plugin" ]] && echo "$stub_plugin" ;;
+    "info --format {{.DockerRootDir}}") echo /var/lib/docker ;;
+    *) echo '{"runc":{}}' ;;
+  esac
+}
+preflight_docker
+"""
+
+
+@pytest.mark.parametrize(
+    ("server", "plugin", "expected"),
+    [
+        ("27.3.1", "v2.29.7", "0\nDocker: 27.3.1, Compose: 2.29.7"),
+        ("20.10.24", "v2.29.7", "Docker 20.10.24 is too old"),
+        ("27.3.1", "", "the Docker Compose plugin is missing"),
+        ("27.3.1", "v2.17.3", "Docker Compose 2.17.3 is too old"),
+    ],
+)
+def test_docker_versions(server: str, plugin: str, expected: str) -> None:
+    """Docker and Compose must be recent enough."""
+    assert expected in installer(DOCKER_STUB, server, plugin)
+
+
+def test_gpu_runtime_is_optional() -> None:
+    """A host without the NVIDIA runtime passes with a note."""
+    assert "NVIDIA runtime: absent (optional" in installer(DOCKER_STUB, "27.3.1", "v2.29.7")
+
+
+PORTS = """
+FRAMEVORY_DIR="$1"
+running="$2"
+ss() { echo "LISTEN 0 4096 0.0.0.0:80 0.0.0.0:*"; }
+compose() { [[ -n "$running" ]] && echo caddy; return 0; }
+check_ports
+echo checked
+"""
+
+
+def test_busy_port_is_refused(tmp_path: Path) -> None:
+    """A port that another program uses stops the start."""
+    (tmp_path / ".env").write_text("FRAMEVORY_HTTP_BIND=0.0.0.0:80\n", encoding="utf-8")
+
+    other = installer(PORTS, str(tmp_path), "")
+    ours = installer(PORTS, str(tmp_path), "yes")
+
+    assert "port 80 is in use by another program" in other
+    assert ours.startswith("0\n")
+    assert "checked" in ours
+
+
+CONSENT = """
+calls="$1"
+MODE="$2"
+INSTALL_DEPENDENCIES="$3"
+ASSUME_YES="$4"
+DRY_RUN=0
+NEEDS_DOCKER=1
+bash() { printf '%s\n' "$@" >"$calls"; }
+run_docker_service() { :; }
+preflight_docker() { NEEDS_DOCKER=0; }
+install_dependencies
+echo installed
+"""
+
+
+@pytest.mark.parametrize(
+    ("mode", "allowed", "yes", "expected"),
+    [
+        ("unattended", "0", "0", "run again with --install-dependencies"),
+        ("unattended", "0", "1", "run again with --install-dependencies"),
+        ("terminal", "0", "0", "install the missing software, then run install.sh again"),
+        ("terminal", "0", "1", "installed"),
+        ("unattended", "1", "0", "installed"),
+    ],
+)
+def test_dependencies_need_consent(
+    tmp_path: Path, mode: str, allowed: str, yes: str, expected: str
+) -> None:
+    """Software is installed only after a yes or --install-dependencies."""
+    calls = tmp_path / "calls"
+
+    output = installer(CONSENT, str(calls), mode, allowed, yes)
+
+    assert expected in output
+    assert calls.exists() == (expected == "installed")
+    if calls.exists():
+        assert "docker-compose-plugin" in calls.read_text(encoding="utf-8")
+
+
+def test_rerun_with_the_same_release_continues(tmp_path: Path, bundle: Path) -> None:
+    """The same version and key let the installer run again."""
+    folder = installed(tmp_path, bundle)
+    script = 'source "$1"; FRAMEVORY_DIR="$2"; check_installed_release && echo continue'
+
+    result = bash(script, str(bundle / "install.sh"), str(folder))
+
+    assert result.stdout.strip() == "continue", result.stderr
