@@ -317,6 +317,29 @@ async def test_video_parts_follow_access_rules(
     foreign = f"orgs/{alpha}/assets/{detail['id']}/proxy"
     assert (await mallory.get(foreign)).status_code in (403, 404)
 
+    created = await editor.post(
+        f"orgs/{alpha}/shares",
+        json={
+            "target_type": "asset",
+            "target_id": detail["id"],
+            "expires_in_days": 7,
+            "password": "harbour-lights",
+        },
+    )
+    assert created.status_code == 201, created.text
+    visitor = clients()
+    token = str(created.json()["url"]).split("/s#", 1)[1]
+    opened = await visitor.post(
+        "public/shares/session", json={"token": token, "password": "harbour-lights"}
+    )
+    assert opened.status_code == 200, opened.text
+    shared = (await visitor.get("public/shares/current/assets")).json()["items"]
+    assert shared[0]["duration_ms"] == detail["duration_ms"]
+    played = await visitor.get(_path(shared[0]["proxy_url"]), headers={"Range": "bytes=0-9"})
+    assert (played.status_code, len(played.content)) == (206, 10)
+    assert played.headers["cache-control"] == "private, no-store"
+    assert played.headers["referrer-policy"] == "no-referrer"
+
 
 async def test_cancelled_index_job_stops_its_decoder(
     video_app: FastAPI,
