@@ -117,6 +117,8 @@ response does not show whether a resource exists in another organization.
 | 413 | `payload_too_large` | The request body is too large. |
 | 416 | `range_not_satisfiable` | The `Range` header is outside the file. |
 | 429 | `rate_limited` | Too many attempts. Wait for the time in the `Retry-After` header. |
+| 429 | `quota_exceeded` | The organization reached its storage limit. An instance admin can raise it. |
+| 429 | `ai_quota_exceeded` | The organization used its AI cost limit for this month. |
 | 500 | `internal_error` | An unexpected error occurred. Give the `request_id` to the administrator. |
 | 502 | `bad_gateway` | A service that Framevory uses returned an error. |
 | 502 | `ai_request_rejected` | The AI provider refused the request. |
@@ -146,6 +148,7 @@ not HTTP errors.
 | `video_too_long` | The video is longer than `media.video.max_duration_seconds`. |
 | `unsupported_codec` | The video has no video stream that FFmpeg can decode. |
 | `cancelled` | An admin cancelled the index job. |
+| `quota_exceeded` | The organization reached its monthly image or video limit. Raise the limit and select **Index again**. |
 | `index_failed` | Indexing failed after all retries. The worker logs have the reason. |
 
 A video whose preview video fails stays `ready`: the asset shows its poster and the
