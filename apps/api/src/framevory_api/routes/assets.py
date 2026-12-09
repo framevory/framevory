@@ -434,13 +434,17 @@ async def stream_original(
         reader = await stack.enter_async_context(services.sources.open_reader(source, slug))
         info = await reader.stat(asset.external_id)
         byte_range = parse_range(range_header, info.size)
+        chunks = aiter(reader.open_stream(asset.external_id, byte_range))
+        first = await anext(chunks, b"")
     except BaseException:
         await stack.aclose()
         raise
 
     async def body() -> AsyncIterator[bytes]:
         try:
-            async for chunk in reader.open_stream(asset.external_id, byte_range):
+            if first:
+                yield first
+            async for chunk in chunks:
                 yield chunk
         finally:
             await stack.aclose()
