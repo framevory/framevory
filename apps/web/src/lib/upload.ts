@@ -39,9 +39,14 @@ function resumeId(orgId: string, file: File): string {
 }
 
 /** Return the SHA-256 of a file, read in chunks so that large files fit in memory. */
-async function hashFile(file: File, onProgress: (fraction: number) => void): Promise<string> {
+async function hashFile(
+  file: File,
+  onProgress: (fraction: number) => void,
+  signal?: AbortSignal,
+): Promise<string> {
   const hasher = sha256.create();
   for (let offset = 0; offset < file.size; offset += HASH_CHUNK_BYTES) {
+    signal?.throwIfAborted();
     const chunk = await file.slice(offset, offset + HASH_CHUNK_BYTES).arrayBuffer();
     hasher.update(new Uint8Array(chunk));
     onProgress(Math.min(1, (offset + chunk.byteLength) / file.size));
@@ -125,9 +130,13 @@ async function sendFile(
   const saved = localStorage.getItem(storageKey);
   let resume = saved ? (JSON.parse(saved) as Resume) : undefined;
   if (!resume) {
-    const digest = await hashFile(file, (fraction) => {
-      onProgress({ phase: "hashing", fraction });
-    });
+    const digest = await hashFile(
+      file,
+      (fraction) => {
+        onProgress({ phase: "hashing", fraction });
+      },
+      signal,
+    );
     resume = { key: newKey(), sha256: digest };
     localStorage.setItem(storageKey, JSON.stringify(resume));
   }
@@ -141,6 +150,7 @@ async function sendFile(
         sha256: resume.sha256,
         idempotency_key: resume.key,
       },
+      signal,
     }),
   );
   if (upload.status === "open") {
@@ -157,6 +167,7 @@ async function sendFile(
     upload = await unwrap(
       api.POST("/api/v1/orgs/{org_id}/uploads/{upload_id}/complete", {
         params: { path: { org_id: orgId, upload_id: upload.id } },
+        signal,
       }),
     );
   }
