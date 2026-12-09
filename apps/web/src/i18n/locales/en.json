@@ -403,7 +403,7 @@
       "upstream": "Upstream permissions",
       "sourceOnly": "Source access only",
       "connect": "Connect",
-      "connected": "The folder is connected. The first sync has started.",
+      "connected": "The folder is connected. A sync has started.",
       "upstreamGroups": "Upstream groups",
       "upstreamGroupsHint": "Members see files that are shared with their email address or with their email domain. Select a Framevory group to give its members the files of an upstream group.",
       "noUpstreamGroups": "The files of this source are not shared with groups or domains.",
