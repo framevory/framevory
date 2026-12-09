@@ -1,13 +1,59 @@
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, CircleX } from "lucide-react";
+import { CircleCheck, CircleMinus, CircleX } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link } from "@tanstack/react-router";
 
 import { Alert, Button, Card, PageHeader, Spinner } from "../../components/ui";
-import { api, unwrap } from "../../lib/api/client";
+import { api, type Schemas, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
 
 const POLL_MS = 15_000;
+
+/** Icon of an AI route state. */
+function RouteIcon({ status }: { status: Schemas["AiRouteOut"]["status"] }) {
+  if (status === "ready") {
+    return <CircleCheck aria-hidden className="size-5 text-green-600 dark:text-green-400" />;
+  }
+  if (status === "blocked") {
+    return <CircleX aria-hidden className="size-5 text-red-600 dark:text-red-400" />;
+  }
+  return <CircleMinus aria-hidden className="size-5 text-neutral-400" />;
+}
+
+/** Instance AI defaults per task, read from the configuration without a provider call. */
+function AiRoutes({ routes }: { routes: Schemas["AiRouteOut"][] }) {
+  const { t } = useTranslation();
+  return (
+    <Card>
+      <h2 className="text-base font-semibold">{t("system.aiTitle")}</h2>
+      <ul className="mt-2 divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
+        {routes.map((route) => (
+          <li key={route.task} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
+            <RouteIcon status={route.status} />
+            <span className="min-w-0 flex-1 font-medium">{t(`ai.tasks.${route.task}`)}</span>
+            {route.provider && (
+              <span className="text-neutral-600 dark:text-neutral-300">
+                {t(`ai.providers.${route.provider}`)} · {route.model}
+                {route.has_fallback && ` · ${t("system.withFallback")}`}
+              </span>
+            )}
+            <span>{t(`system.aiStatuses.${route.status}`)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-300">
+        {t("system.aiHint")}{" "}
+        <Link
+          to="/admin/providers"
+          className="font-medium text-indigo-700 hover:underline dark:text-indigo-300"
+        >
+          {t("system.aiTest")}
+        </Link>
+      </p>
+    </Card>
+  );
+}
 
 /** Health of the database, Redis and managed storage. */
 export function AdminHealthPage() {
@@ -70,6 +116,7 @@ export function AdminHealthPage() {
               ))}
             </ul>
           </Card>
+          <AiRoutes routes={health.data.ai} />
         </div>
       )}
     </>

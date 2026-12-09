@@ -26,12 +26,32 @@ describe("instance status", () => {
             { name: "redis", status: "ok", latency_ms: 1, error_code: null },
             { name: "storage", status: "failed", latency_ms: 30, error_code: "unavailable" },
           ],
+          ai: [
+            {
+              task: "vision",
+              status: "ready",
+              provider: "openai",
+              model: "vision-model",
+              has_fallback: true,
+            },
+            {
+              task: "transcription",
+              status: "not_configured",
+              provider: null,
+              model: null,
+              has_fallback: false,
+            },
+          ],
         }),
     });
     expect(await screen.findByText("Framevory version 0.1.0")).toBeInTheDocument();
     expect(screen.getByText("Managed storage")).toBeInTheDocument();
     expect(screen.getByText("Not working")).toBeInTheDocument();
     expect(screen.getByText(/Framevory cannot reach this service/)).toBeInTheDocument();
+    expect(screen.getByText("Image descriptions")).toBeInTheDocument();
+    expect(screen.getByText("OpenAI · vision-model · with fallback")).toBeInTheDocument();
+    expect(screen.getByText("Ready")).toBeInTheDocument();
+    expect(screen.getByText("No provider")).toBeInTheDocument();
   });
 
   it("shows job counts and failures without content", async () => {

@@ -391,7 +391,8 @@
       "asset.describe": "Describe asset",
       "asset.embed": "Make search vectors",
       "derivatives.delete": "Delete previews",
-      "events.suggest": "Suggest events"
+      "events.suggest": "Suggest events",
+      "assistant.purge": "Delete old assistant conversations"
     },
     "states": {
       "pending": "Pending",
@@ -768,6 +769,15 @@
     "errors": {
       "unavailable": "Framevory cannot reach this service. Check that it runs and that its settings are correct."
     },
+    "aiTitle": "AI tasks",
+    "aiStatuses": {
+      "ready": "Ready",
+      "blocked": "Blocked by the AI mode",
+      "not_configured": "No provider"
+    },
+    "withFallback": "with fallback",
+    "aiHint": "This list shows the configuration only. Framevory does not send a request to the provider.",
+    "aiTest": "Test the providers",
     "queue": "Job queue",
     "count": "Count",
     "oldestDue": "Oldest due",
