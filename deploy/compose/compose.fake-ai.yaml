@@ -1,6 +1,6 @@
 services:
   fake-ai:
-    image: ${FRAMEVORY_IMAGE_PREFIX:-framevory}/backend:${FRAMEVORY_VERSION:-dev}
+    image: ${FRAMEVORY_BACKEND_IMAGE:-${FRAMEVORY_IMAGE_PREFIX:-framevory}/backend:${FRAMEVORY_VERSION:-dev}}
     command: ["python", "/opt/fake-ai-provider.py"]
     environment:
       FAKE_AI_KEY: fake-ai-key

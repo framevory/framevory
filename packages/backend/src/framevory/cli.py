@@ -1,5 +1,8 @@
 import argparse
 import asyncio
+import getpass
+import json
+import shlex
 import sys
 from collections.abc import AsyncIterator, Callable, Coroutine, Sequence
 from contextlib import asynccontextmanager
@@ -20,8 +23,14 @@ from framevory.auth.passwords import Passwords
 from framevory.auth.service import AuthService
 from framevory.auth.sessions import SessionService
 from framevory.auth.users import find_user_by_email
+from framevory.backup.media import (
+    MediaMirrorError,
+    export_media,
+    import_media,
+    verify_mirror,
+)
 from framevory.common.crypto import SecretBox
-from framevory.common.errors import DomainError
+from framevory.common.errors import DomainError, InvalidInputError
 from framevory.common.ratelimit import FailureLimiter
 from framevory.config.loader import ConfigError, config_path_from_env, load_config
 from framevory.config.schema import FramevoryConfig
@@ -30,15 +39,22 @@ from framevory.config.urls import redis_url
 from framevory.db.context import set_request_context, set_worker_context
 from framevory.db.engine import create_engine, database_url, session_factory
 from framevory.db.migrate import create_revision, upgrade_database
+from framevory.install.answers import slug_of
+from framevory.install.schedule import ScheduleError, on_calendar
 from framevory.jobs.service import JobQueue
 from framevory.media.queueing import enqueue_unindexed
 from framevory.orgs.models import Organization
 from framevory.orgs.service import OrganizationService
 from framevory.search.admin import GOLD_FILE, activate, backfill, evaluate, profile_coverage
 from framevory.search.service import QueryEmbedder, SearchService
-from framevory.system.setup import SetupService
+from framevory.storage.managed import managed_location
+from framevory.storage.s3 import open_bucket
+from framevory.system.setup import SetupRequest, SetupService
 
 Handler = Callable[[argparse.Namespace, FramevoryConfig, SecretResolver], Coroutine[Any, Any, int]]
+EXIT_SETUP_DONE = 3
+PASSWORD_ATTEMPTS = 3
+ADMIN_FIELDS = ("email", "name", "organization", "slug")
 
 
 async def _db_upgrade(
@@ -117,8 +133,145 @@ async def _setup_token(
         audit = AuditLog(factory)
         passwords = Passwords(config.security.min_password_length)
         service = SetupService(passwords, OrganizationService(audit), audit)
+        if not await service.is_required(db):
+            print("Setup is already complete")
+            return EXIT_SETUP_DONE
         token = await service.create_token(db)
     print(_link(config, f"/setup#token={token}"))
+    return 0
+
+
+def _admin_details(args: argparse.Namespace) -> dict[str, str]:
+    """Return the first admin from a details file, with options taking precedence."""
+    details: dict[str, str] = {}
+    if args.details:
+        raw = json.loads(Path(args.details).read_text(encoding="utf-8"))
+        details = {key: str(raw[key]) for key in ADMIN_FIELDS if raw.get(key)}
+    for key in ADMIN_FIELDS:
+        if getattr(args, key):
+            details[key] = getattr(args, key)
+    return details
+
+
+def _read_password(passwords: Passwords, from_stdin: bool) -> str | None:
+    """Read the first password from stdin, or ask twice in the terminal."""
+    if from_stdin:
+        return sys.stdin.readline().rstrip("\r\n")
+    for _ in range(PASSWORD_ATTEMPTS):
+        password = getpass.getpass("Password of the administrator: ")
+        try:
+            passwords.validate(password)
+        except InvalidInputError as exc:
+            print(exc.detail, file=sys.stderr)
+            continue
+        if getpass.getpass("Repeat the password: ") == password:
+            return password
+        print("The two passwords are different.", file=sys.stderr)
+    return None
+
+
+async def _setup_admin(
+    args: argparse.Namespace, config: FramevoryConfig, secrets: SecretResolver
+) -> int:
+    """Create the first instance admin and organization without the web setup page."""
+    try:
+        details = _admin_details(args)
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"error: the details file cannot be used: {exc}", file=sys.stderr)
+        return 2
+    missing = [key for key in ("email", "name", "organization") if key not in details]
+    if missing:
+        print(f"error: missing {', '.join(missing)}", file=sys.stderr)
+        return 2
+    passwords = Passwords(config.security.min_password_length)
+
+    def setup_service(factory: async_sessionmaker[AsyncSession]) -> SetupService:
+        audit = AuditLog(factory)
+        return SetupService(passwords, OrganizationService(audit), audit)
+
+    async with _transaction(config, secrets) as (db, factory):
+        required = await setup_service(factory).is_required(db)
+    if not required:
+        print("Setup is already complete")
+        return EXIT_SETUP_DONE
+    password = _read_password(passwords, args.password_stdin)
+    if password is None:
+        print("error: no valid password was given", file=sys.stderr)
+        return 2
+    async with _transaction(config, secrets) as (db, factory):
+        service = setup_service(factory)
+        token = await service.create_token(db)
+        request = SetupRequest(
+            token=token,
+            email=details["email"],
+            display_name=details["name"],
+            password=password,
+            organization_name=details["organization"],
+            organization_slug=details.get("slug") or slug_of(details["organization"]),
+        )
+        result = await service.complete(db, request)
+    print(f"Created the administrator {result.admin.email} and {result.organization.slug}")
+    return 0
+
+
+async def _backup_plan(
+    _: argparse.Namespace, config: FramevoryConfig, secrets: SecretResolver
+) -> int:
+    """Print backup settings as shell assignments for the operations script."""
+    backup = config.backup
+    try:
+        calendar = on_calendar(backup.schedule)
+    except ScheduleError as exc:
+        print(f"error: backup.schedule: {exc}", file=sys.stderr)
+        return 2
+    values = {
+        "BACKUP_ENABLED": "1" if backup.enabled else "0",
+        "BACKUP_ON_CALENDAR": calendar,
+        "BACKUP_RETENTION_DAYS": str(backup.retention_days),
+    }
+    for key, value in values.items():
+        print(f"{key}={shlex.quote(value)}")
+    return 0
+
+
+async def _backup_export_media(
+    args: argparse.Namespace, config: FramevoryConfig, secrets: SecretResolver
+) -> int:
+    """Mirror the managed bucket into a folder with a checksum manifest."""
+    try:
+        async with open_bucket(managed_location(config.storage.managed, secrets)) as bucket:
+            result = await export_media(bucket, Path(args.folder))
+    except MediaMirrorError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"{result.copied} copied, {result.kept} unchanged, {result.removed} removed")
+    return 0
+
+
+async def _backup_verify_media(
+    args: argparse.Namespace, config: FramevoryConfig, secrets: SecretResolver
+) -> int:
+    """Check a media mirror against its manifest."""
+    try:
+        entries = await asyncio.to_thread(verify_mirror, Path(args.folder))
+    except MediaMirrorError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"{len(entries)} objects match the manifest")
+    return 0
+
+
+async def _backup_import_media(
+    args: argparse.Namespace, config: FramevoryConfig, secrets: SecretResolver
+) -> int:
+    """Upload a verified media mirror into the managed bucket."""
+    try:
+        async with open_bucket(managed_location(config.storage.managed, secrets)) as bucket:
+            result = await import_media(bucket, Path(args.folder), delete_extra=args.delete_extra)
+    except MediaMirrorError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"{result.copied} uploaded, {result.kept} unchanged, {result.removed} deleted")
     return 0
 
 
@@ -276,9 +429,42 @@ def build_parser() -> argparse.ArgumentParser:
     revision.add_argument("-m", "--message", required=True)
     revision.set_defaults(handler=_db_revision)
 
-    commands.add_parser("setup-token", help="Print a one-time first-run setup link").set_defaults(
-        handler=_setup_token
+    commands.add_parser(
+        "setup-token", help="Print a one-time first-run setup link (exit 3 when done)"
+    ).set_defaults(handler=_setup_token)
+    setup = commands.add_parser("setup", help="First-run setup")
+    setup_commands = setup.add_subparsers(dest="setup_command", required=True)
+    admin = setup_commands.add_parser(
+        "admin", help="Create the first instance admin and organization (exit 3 when done)"
     )
+    admin.add_argument("--email")
+    admin.add_argument("--name", help="Display name")
+    admin.add_argument("--organization", help="Name of the first organization")
+    admin.add_argument("--slug", help="Slug of the first organization")
+    admin.add_argument("--from", dest="details", help="JSON file with email, name, organization")
+    admin.add_argument(
+        "--password-stdin", action="store_true", help="Read the password from the first line"
+    )
+    admin.set_defaults(handler=_setup_admin)
+
+    backup = commands.add_parser("backup", help="Backup helpers for the operations script")
+    backup_commands = backup.add_subparsers(dest="backup_command", required=True)
+    backup_commands.add_parser("plan", help="Print backup settings for the shell").set_defaults(
+        handler=_backup_plan
+    )
+    export = backup_commands.add_parser("export-media", help="Mirror the managed bucket")
+    export.add_argument("folder")
+    export.set_defaults(handler=_backup_export_media)
+    verify = backup_commands.add_parser("verify-media", help="Check a media mirror")
+    verify.add_argument("folder")
+    verify.set_defaults(handler=_backup_verify_media)
+    restore = backup_commands.add_parser("import-media", help="Upload a media mirror")
+    restore.add_argument("folder")
+    restore.add_argument(
+        "--delete-extra", action="store_true", help="Delete objects that the mirror lacks"
+    )
+    restore.set_defaults(handler=_backup_import_media)
+
     user = commands.add_parser("user", help="User administration")
     user_commands = user.add_subparsers(dest="user_command", required=True)
     reset = user_commands.add_parser("reset-password", help="Print a password reset link")

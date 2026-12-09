@@ -27,6 +27,9 @@ main() {
     write_if_missing "$dir/$name" "$(random_hex 32)"
   done
   write_if_missing "$dir/storage_access_key" "framevory$(random_hex 8)"
+  for name in ai_default backup_target backup_password backup_s3_access_key backup_s3_secret_key; do
+    touch "$dir/$name"  # optional; an empty file means not set
+  done
   chmod 644 "$dir"/*  # readable by non-root containers; the 0700 directory blocks other host users
   echo "Secrets ready in $dir"
 }

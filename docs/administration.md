@@ -5,14 +5,25 @@ it to them through a channel that they trust. Each link works once and is shown 
 
 ## First-run setup
 
-After the first start, create a setup link:
+The installer creates the first instance admin and the first organization, or prints a
+setup link. To create a new link on an installed server:
 
 ```bash
-docker compose exec api framevory-admin setup-token
+framevory setup-link
 ```
 
-Open the link within 24 hours. The setup page creates the first instance admin and the first
-organization. After setup, the command fails.
+In a development stack, use `docker compose exec api framevory-admin setup-token`. Open the
+link within 24 hours. The setup page creates the first instance admin and the first
+organization. After setup, the link and the command stop working.
+
+To create the first admin from a shell instead:
+
+```bash
+docker compose exec api framevory-admin setup admin --email admin@example.com   --name "Alex Admin" --organization "Example Studio"
+```
+
+The command asks for the password twice. With `--password-stdin` it reads the password from
+standard input.
 
 ## People and organizations
 

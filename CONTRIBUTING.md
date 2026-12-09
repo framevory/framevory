@@ -15,9 +15,32 @@ All checks run in containers, so you only need Docker and Bash:
 ```bash
 scripts/check-backend.sh   # ruff, mypy, pytest
 scripts/check-web.sh       # eslint, prettier, vitest, build
+scripts/check-shell.sh     # shellcheck
 ```
 
 The continuous integration pipeline runs the same scripts, a Compose smoke test and a secret scan.
+
+Changes to the installer or the `framevory` command also need the end-to-end test. It builds
+signed bundles, pushes the images to a local registry on `127.0.0.1:5000` and installs
+Framevory in privileged Ubuntu and Debian containers that run their own Docker Engine:
+
+```bash
+tests/e2e/installer/run.sh                         # Ubuntu 24.04 and Debian 13
+tests/e2e/installer/run.sh --system ubuntu:24.04 --keep
+```
+
+It takes about 25 minutes on an 8-core machine. The work files stay in `dist/e2e`.
+
+## Releases
+
+`scripts/release-bundle.sh` builds the images, pushes them, pins every image by digest and
+signs the bundle with an Ed25519 key:
+
+```bash
+scripts/release-bundle.sh --new-key /secure/release.pem   # once; keep the key offline
+scripts/release-bundle.sh --version 1.0.0 --registry ghcr.io/example/framevory \
+  --key /secure/release.pem
+```
 
 ## Code style
 
