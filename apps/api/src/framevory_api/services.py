@@ -6,6 +6,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from framevory.ai.wiring import AiServices, build_ai_services
+from framevory.assets.favorites import FavoriteService
 from framevory.assets.service import AssetService
 from framevory.audit.service import AuditLog
 from framevory.auth.admin import UserAdminService
@@ -13,20 +14,26 @@ from framevory.auth.oidc import OidcService
 from framevory.auth.passwords import Passwords
 from framevory.auth.service import AuthService
 from framevory.auth.sessions import SessionService
+from framevory.collections.service import CollectionService
 from framevory.common.crypto import SecretBox
 from framevory.common.ratelimit import FailureLimiter
 from framevory.config.schema import FramevoryConfig
 from framevory.config.secrets import SecretResolver
 from framevory.config.urls import redis_url
 from framevory.db.engine import create_engine, database_url, session_factory
+from framevory.events.service import EventService
 from framevory.jobs.service import JobQueue
 from framevory.media.duplicates import DuplicateService
 from framevory.media.service import MediaService
 from framevory.orgs.groups import GroupService
 from framevory.orgs.invitations import InvitationService
+from framevory.orgs.policies import PolicyService
 from framevory.orgs.service import OrganizationService
+from framevory.people.service import PeopleService
 from framevory.search.assistant import AssistantService
 from framevory.search.service import QueryEmbedder, SearchService
+from framevory.shares.service import ShareService
+from framevory.shares.session import ShareSessionCodec
 from framevory.sources.service import SourceService
 from framevory.storage.managed import ManagedStore, open_managed_store
 from framevory.system.setup import SetupService
@@ -62,6 +69,13 @@ class Services:
     ai: AiServices
     search: SearchService
     assistant: AssistantService
+    policies: PolicyService
+    favorites: FavoriteService
+    collections: CollectionService
+    events: EventService
+    people: PeopleService
+    shares: ShareService
+    share_sessions: ShareSessionCodec
     stack: AsyncExitStack
 
     @property
@@ -96,7 +110,8 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
     auth = AuthService(security, sessions, passwords, limiter, audit)
     organizations = OrganizationService(audit)
     http = httpx.AsyncClient(timeout=10.0, follow_redirects=False)
-    box = SecretBox(secrets.resolve(security.secret_key_ref).get_secret_value().encode())
+    master_key = secrets.resolve(security.secret_key_ref).get_secret_value().encode()
+    box = SecretBox(master_key)
     jobs = JobQueue()
     sources = SourceService(config.storage, box, managed, jobs, audit)
     assets = AssetService(audit)
@@ -104,6 +119,10 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
     profiles = [settings.profile for settings in config.ai.embedding_profiles()]
     embedder = QueryEmbedder(ai.gateway, redis, config.search, profiles) if profiles else None
     search = SearchService(config.search, embedder)
+    policies = PolicyService(audit)
+    collections = CollectionService(assets, audit)
+    events = EventService(assets, jobs, audit)
+    share_limiter = FailureLimiter(redis, config.sharing.window_minutes * 60)
     return Services(
         config=config,
         engine=engine,
@@ -125,10 +144,19 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         sources=sources,
         uploads=UploadService(config.storage, managed, sources, jobs, audit),
         assets=assets,
-        media=MediaService(assets, jobs, audit),
+        media=MediaService(assets, jobs, audit, profiles),
         duplicates=DuplicateService(audit),
         ai=ai,
         search=search,
         assistant=AssistantService(config.search.assistant, ai.gateway, search),
+        policies=policies,
+        favorites=FavoriteService(assets),
+        collections=collections,
+        events=events,
+        people=PeopleService(assets, policies, audit),
+        shares=ShareService(
+            config.sharing, assets, collections, events, policies, share_limiter, audit
+        ),
+        share_sessions=ShareSessionCodec(master_key),
         stack=stack,
     )
