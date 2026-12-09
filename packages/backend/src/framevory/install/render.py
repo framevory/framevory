@@ -11,6 +11,7 @@ from framevory.config.schema import FramevoryConfig
 from framevory.install.answers import MODEL_TASKS, AiAnswers, InstallAnswers, slug_of
 from framevory.install.files import (
     GENERATED_SECRETS,
+    OPTIONAL_SECRETS,
     InstallDir,
     format_env,
     random_secret,
@@ -295,6 +296,8 @@ def apply(rendered: Rendered, folder: InstallDir) -> list[str]:
     ]
     for name, value in rendered.secrets.items():
         folder.write_secret(name, value)
+    for name in OPTIONAL_SECRETS:
+        folder.ensure_placeholder(name)
     write_atomic(folder.env_path, format_env(rendered.env), 0o600)
     if rendered.media_compose is None:
         folder.media_compose_path.unlink(missing_ok=True)

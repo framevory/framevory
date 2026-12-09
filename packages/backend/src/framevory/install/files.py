@@ -13,6 +13,13 @@ GENERATED_SECRETS = (
     "redis_password",
     "instance_secret_key",
 )
+OPTIONAL_SECRETS = (
+    "ai_default",
+    "backup_target",
+    "backup_password",
+    "backup_s3_access_key",
+    "backup_s3_secret_key",
+)
 SECRET_MODE = 0o644  # readable by the non-root container user; the 0700 folder blocks host users
 SECRETS_DIR_MODE = 0o700
 
@@ -108,6 +115,12 @@ class InstallDir:
         """Store one secret value."""
         self.prepare_secrets()
         write_atomic(self.secrets_dir / name, value, SECRET_MODE)
+
+    def ensure_placeholder(self, name: str) -> None:
+        """Create an empty secret file, which means not set, so that Compose can mount it."""
+        path = self.secrets_dir / name
+        if not path.exists():
+            write_atomic(path, "", SECRET_MODE)
 
     def ensure_secret(self, name: str, value: str) -> bool:
         """Store a generated secret only when none exists; return whether it was created."""

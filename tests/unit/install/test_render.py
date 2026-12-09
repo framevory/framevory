@@ -8,7 +8,7 @@ import yaml
 
 from framevory.config.loader import parse_config
 from framevory.config.schema import AiTasksConfig
-from framevory.install.files import GENERATED_SECRETS, InstallDir
+from framevory.install.files import GENERATED_SECRETS, OPTIONAL_SECRETS, InstallDir
 from framevory.install.render import InstallError, render
 from install_support import OPENAI_AI, answers, install
 
@@ -44,6 +44,9 @@ def test_fresh_install_writes_valid_files(folder: InstallDir) -> None:
     assert env["FRAMEVORY_WORKER_CONCURRENCY"] == "2"
     assert set(created) == {*GENERATED_SECRETS, "storage_access_key", "storage_secret_key"}
     assert not folder.media_compose_path.exists()
+    for name in OPTIONAL_SECRETS:
+        assert (folder.secrets_dir / name).is_file()
+        assert not folder.has_secret(name)
 
 
 @POSIX
