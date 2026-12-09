@@ -1,12 +1,22 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
-import { assetOut, mockApi, ORGANIZATION, USER } from "../../test/mockApi";
+import {
+  assetOut,
+  collectionOut,
+  mockApi,
+  ORGANIZATION,
+  POLICIES,
+  problem,
+  USER,
+} from "../../test/mockApi";
 
 const ID = "0190a000-0000-7000-8000-000000000101";
-const ASSET = `/api/v1/orgs/${ORGANIZATION.id}/assets/${ID}`;
+const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
+const ASSET = `${ORG}/assets/${ID}`;
+const LAUNCH = collectionOut("0190a000-0000-7000-8000-0000000000c1", "Launch");
 
 const DESCRIPTION = {
   description: "<b>Two people</b> on a beach at sunset.",
@@ -39,6 +49,14 @@ function detail(change: Record<string, unknown> = {}) {
     preview_url: `${ASSET}/preview?v=1`,
     thumbnail_url: `${ASSET}/thumbnail?v=1`,
     description: DESCRIPTION,
+    caption: null as string | null,
+    caption_at: null as string | null,
+    revision: 1,
+    favorite: false,
+    download_allowed: true,
+    collections: [] as { id: string; name: string }[],
+    events: [] as { id: string; name: string }[],
+    people: [] as { id: string; name: string }[],
     ...change,
   };
 }
@@ -53,6 +71,9 @@ function renderAsset(
     "GET /api/v1/me": () => Response.json(USER),
     "GET /api/v1/orgs": () => Response.json([{ ...ORGANIZATION, role }]),
     [`GET ${ASSET}`]: () => Response.json(asset),
+    [`GET ${ORG}/policies`]: () => Response.json(POLICIES),
+    [`GET ${ORG}/collections`]: () => Response.json([LAUNCH]),
+    [`GET ${ORG}/events`]: () => Response.json([]),
     ...handlers,
   });
   render(<App history={createMemoryHistory({ initialEntries: [`/app/studio/assets/${ID}`] })} />);
@@ -75,7 +96,7 @@ describe("asset page", () => {
     expect(screen.queryByRole("button", { name: "Index again" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to library" })).toHaveAttribute(
       "href",
-      "/app/studio",
+      "/app/studio/library",
     );
   });
 
@@ -115,5 +136,143 @@ describe("asset page", () => {
       await screen.findByText("Framevory does not make previews of videos yet."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Index again" })).not.toBeInTheDocument();
+  });
+
+  it("hides editing, sharing and downloads from viewers when the policies say so", async () => {
+    renderAsset("viewer", detail({ download_allowed: false }));
+    expect(await screen.findByRole("heading", { name: "beach.jpg" })).toBeInTheDocument();
+    expect(screen.getByText("No caption yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Download" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Favorite" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("saves a caption against the revision and recovers from a conflict", async () => {
+    let revision = 1;
+    let caption: string | null = null;
+    const calls = renderAsset("editor", detail(), {
+      [`GET ${ASSET}`]: () => Response.json(detail({ caption, revision })),
+      [`PATCH ${ASSET}`]: async (request) => {
+        const body = (await request.json()) as { caption: string; revision: number };
+        if (body.revision !== revision) return problem(409, "edit_conflict");
+        revision += 1;
+        caption = body.caption;
+        return Response.json(detail({ caption, revision }));
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    revision = 2;
+    caption = "Sunset at the harbour";
+    fireEvent.change(screen.getByLabelText("Caption"), { target: { value: "Beach at dusk" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText(/Someone changed this caption after you started/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Load latest version" }));
+    expect(
+      await screen.findByText(/The caption is now: Sunset at the harbour/),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Caption")).toHaveValue("Beach at dusk");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.getByText("Beach at dusk")).toBeInTheDocument();
+    });
+    const patches = calls.filter((request) => request.method === "PATCH");
+    expect(await patches[1]?.json()).toEqual({ caption: "Beach at dusk", revision: 2 });
+  });
+
+  it("marks a favorite and adds the asset to a collection", async () => {
+    let favorite = false;
+    let collections: { id: string; name: string }[] = [];
+    const calls = renderAsset("editor", detail(), {
+      [`GET ${ASSET}`]: () => Response.json(detail({ favorite, collections })),
+      [`PUT ${ORG}/favorites/${ID}`]: () => {
+        favorite = true;
+        return new Response(null, { status: 204 });
+      },
+      [`PUT ${ORG}/collections/${LAUNCH.id}/assets/${ID}`]: () => {
+        collections = [{ id: LAUNCH.id, name: LAUNCH.name }];
+        return new Response(null, { status: 204 });
+      },
+    });
+    const star = await screen.findByRole("button", { name: "Favorite" });
+    fireEvent.click(star);
+    await waitFor(() => {
+      expect(star).toHaveAttribute("aria-pressed", "true");
+    });
+    const organize = screen.getByRole("heading", { name: "Organize" }).closest("section");
+    if (!organize) throw new Error("section missing");
+    fireEvent.change(within(organize).getByLabelText("Add to Collections"), {
+      target: { value: LAUNCH.id },
+    });
+    fireEvent.click(within(organize).getByRole("button", { name: "Add" }));
+    expect(await within(organize).findByRole("link", { name: "Launch" })).toHaveAttribute(
+      "href",
+      `/app/studio/collections/${LAUNCH.id}`,
+    );
+    expect(calls.filter((request) => request.method === "PUT")).toHaveLength(2);
+  });
+
+  it("creates a share link that needs a password", async () => {
+    const calls = renderAsset("editor", detail(), {
+      [`POST ${ORG}/shares`]: () =>
+        Response.json(
+          {
+            id: "0190a000-0000-7000-8000-0000000000f1",
+            target_type: "asset",
+            target_id: ID,
+            target_name: "beach.jpg",
+            created_by: USER.id,
+            created_at: "2026-12-08T10:00:00Z",
+            expires_at: "2026-12-15T10:00:00Z",
+            revoked_at: null,
+            last_opened_at: null,
+            open_count: 0,
+            has_password: true,
+            allow_download: true,
+            status: "active",
+            url: "https://photos.example.com/s#token",
+          },
+          { status: 201 },
+        ),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+    const dialog = await screen.findByRole("dialog", { name: "Share beach.jpg" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
+    expect(
+      await within(dialog).findByText("Enter a password with at least 8 characters."),
+    ).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Days until the link expires"), {
+      target: { value: "40" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Password"), {
+      target: { value: "harbour-2026" },
+    });
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /download the original/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
+    expect(
+      await within(dialog).findByText("This organization allows links for 1 to 30 days."),
+    ).toBeInTheDocument();
+    expect(calls.some((request) => request.method === "POST")).toBe(false);
+    fireEvent.change(within(dialog).getByLabelText("Days until the link expires"), {
+      target: { value: "7" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
+    expect(
+      await within(dialog).findByDisplayValue("https://photos.example.com/s#token"),
+    ).toBeInTheDocument();
+    const post = calls.find((request) => request.method === "POST");
+    expect(await post?.json()).toEqual({
+      target_type: "asset",
+      target_id: ID,
+      expires_in_days: 7,
+      password: "harbour-2026",
+      allow_download: true,
+    });
   });
 });

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { ArrowLeft, Download, ImageIcon, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowLeft, Download, ImageIcon, RefreshCw, Share2, Sparkles, Star } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,8 +8,12 @@ import { Alert, Button, Card, PageHeader, Spinner } from "../../components/ui";
 import { api, type Schemas, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatBytes, formatCaptureTime, formatDateTime } from "../../lib/format";
+import { usePolicies } from "../../lib/policies";
 import { type Organization, useOrganization } from "../../lib/session";
+import { ShareDialog } from "../sharing/ShareDialog";
 import { type AssetDetail, isVideo, POLL_MS } from "./assets";
+import { CaptionCard } from "./CaptionCard";
+import { OrganizeCard } from "./OrganizeCard";
 
 type Description = Schemas["DescriptionOut"];
 
@@ -39,7 +43,7 @@ function AssetView({ organization, assetId }: { organization: Organization; asse
   });
   const back = (
     <Link
-      to="/app/$orgSlug"
+      to="/app/$orgSlug/library"
       params={{ orgSlug: organization.slug }}
       className="mb-4 inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline dark:text-indigo-400"
     >
@@ -59,16 +63,67 @@ function AssetView({ organization, assetId }: { organization: Organization; asse
   return (
     <>
       {back}
-      <AssetContent organization={organization} asset={asset.data} />
+      <AssetContent
+        organization={organization}
+        asset={asset.data}
+        onReload={async () => (await asset.refetch()).data}
+      />
     </>
   );
 }
 
-/** Header actions, preview, details and description of a loaded asset. */
-function AssetContent({ organization, asset }: { organization: Organization; asset: AssetDetail }) {
+/** Toggle that keeps the asset among the member's favorites. */
+function FavoriteButton({
+  organization,
+  asset,
+}: {
+  organization: Organization;
+  asset: AssetDetail;
+}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const favorite = useMutation({
+    mutationFn: (on: boolean) => {
+      const path = { params: { path: { org_id: organization.id, asset_id: asset.id } } };
+      const url = "/api/v1/orgs/{org_id}/favorites/{asset_id}" as const;
+      return unwrap(on ? api.PUT(url, path) : api.DELETE(url, path));
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["asset", organization.id, asset.id] });
+      await queryClient.invalidateQueries({ queryKey: ["assets", organization.id, "favorites"] });
+      await queryClient.invalidateQueries({ queryKey: ["home", organization.id] });
+    },
+  });
+  const on = favorite.isPending ? favorite.variables : asset.favorite;
+  return (
+    <Button
+      variant="secondary"
+      aria-pressed={on}
+      onClick={() => {
+        favorite.mutate(!on);
+      }}
+    >
+      <Star aria-hidden className={`size-4 ${on ? "fill-amber-400 text-amber-500" : ""}`} />
+      {t("favorites.favorite")}
+    </Button>
+  );
+}
+
+/** Header actions, preview, details and description of a loaded asset. */
+function AssetContent({
+  organization,
+  asset,
+  onReload,
+}: {
+  organization: Organization;
+  asset: AssetDetail;
+  onReload: () => Promise<AssetDetail | undefined>;
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const policies = usePolicies(organization.id);
   const [notice, setNotice] = useState<string>();
+  const [sharing, setSharing] = useState(false);
   const reindex = useMutation({
     mutationFn: () =>
       unwrap(
@@ -99,7 +154,19 @@ function AssetContent({ organization, asset }: { organization: Organization; ass
         title={asset.name}
         actions={
           <div className="flex flex-wrap gap-2">
-            {asset.status !== "missing" && (
+            <FavoriteButton organization={organization} asset={asset} />
+            {organization.role !== "viewer" && policies.data?.sharing_enabled && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSharing(true);
+                }}
+              >
+                <Share2 aria-hidden className="size-4" />
+                {t("sharing.share")}
+              </Button>
+            )}
+            {asset.download_allowed && asset.status !== "missing" && (
               <a
                 href={`/api/v1/orgs/${organization.id}/assets/${asset.id}/download`}
                 className="inline-flex items-center gap-2 rounded-md bg-white px-3 py-2 text-sm font-semibold shadow-sm ring-1 ring-inset ring-neutral-300 hover:bg-neutral-50 dark:bg-neutral-800 dark:ring-neutral-600 dark:hover:bg-neutral-700"
@@ -138,11 +205,22 @@ function AssetContent({ organization, asset }: { organization: Organization; ass
             <Preview asset={asset} />
           </div>
           <div className="space-y-6">
+            <CaptionCard organization={organization} asset={asset} onReload={onReload} />
             <Details asset={asset} />
+            <OrganizeCard organization={organization} asset={asset} />
             <DescriptionCard description={asset.description} pending={asset.status === "pending"} />
           </div>
         </div>
       </div>
+      {sharing && (
+        <ShareDialog
+          organization={organization}
+          target={{ type: "asset", id: asset.id, name: asset.name }}
+          onClose={() => {
+            setSharing(false);
+          }}
+        />
+      )}
     </>
   );
 }
