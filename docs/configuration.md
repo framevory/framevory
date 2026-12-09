@@ -110,7 +110,7 @@ storage:
 | `upload_ttl_hours` | `24` | An unfinished upload expires after this time and its parts are deleted. |
 | `deleted_retention_days` | `30` | Files of deleted uploads stay in storage for this time. Then Framevory removes them. |
 | `sync_interval_minutes` | `60` | Framevory reads server folders, buckets and cloud folders again after this time. `0` turns scheduled sync off; **Sync** still works. |
-| `full_rescan_days` | `7` | A cloud folder is read completely after this time. Between full reads, Framevory reads only the changes. |
+| `full_rescan_days` | `7` | A cloud folder is read completely after this time. Between full reads, Framevory reads only the changes. A full read also applies permission changes that the service does not report. |
 
 ### Server folders
 

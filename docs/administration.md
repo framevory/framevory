@@ -99,7 +99,12 @@ A renamed file keeps its index. A changed file is indexed again.
 
 Under **Upstream groups**, the page lists the Google groups, Microsoft 365 groups and email
 domains that have access to the files. A Google domain counts only when people in the
-domain can find the file. Select a Framevory group next to an upstream group to
+domain can find the file.
+
+Framevory reads new permissions of a file when the service reports the file as changed.
+Microsoft 365 does not report a change to permissions alone to read-only apps, and Google
+does not document it. Such a change shows after the next full scan, at the latest after
+`storage.full_rescan_days`. Use a lower value if removed access must stop sooner. Select a Framevory group next to an upstream group to
 give the members of that group the files of the upstream group. Framevory does not read the
 members of upstream groups.
 
