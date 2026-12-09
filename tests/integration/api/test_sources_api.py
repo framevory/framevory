@@ -1,15 +1,22 @@
 import dataclasses
 import os
+from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+from uuid import UUID
 
 from fastapi import FastAPI
 from httpx import AsyncClient
+from sqlalchemy import func, select, update
 
 from framevory.config.schema import FramevoryConfig
 from framevory.config.secrets import SecretResolver
+from framevory.db.context import set_worker_context
+from framevory.jobs.handlers import maintenance_job
+from framevory.sources.models import Source, SyncRun
 from framevory.storage.managed import managed_location
 from framevory.storage.s3 import open_bucket
+from framevory_api.services import Services
 from integration.support import (
     ClientFactory,
     MakeUser,
@@ -239,3 +246,56 @@ async def test_sources_do_not_leak_between_tenants(
     assert (await bob.get(f"orgs/{beta}/sources")).json() == []
     managed = await alice.get(f"orgs/{alpha}/sources")
     assert [item["kind"] for item in managed.json()] == ["local"]
+
+
+async def _schedule(app: FastAPI) -> None:
+    """Queue the sync schedule as the scheduler would, then run every due job."""
+    services = cast("Services", app.state.services)
+    async with services.session_factory() as db, db.begin():
+        await set_worker_context(db)
+        await services.jobs.enqueue(db, maintenance_job("sources.schedule"))
+    await run_jobs(app)
+
+
+async def _scans(app: FastAPI, org_id: str) -> dict[str, int]:
+    """Count the scans of each source of an organization."""
+    services = cast("Services", app.state.services)
+    async with services.session_factory() as db, db.begin():
+        await set_worker_context(db, UUID(org_id))
+        rows = (
+            await db.execute(select(SyncRun.source_id, func.count()).group_by(SyncRun.source_id))
+        ).all()
+    return {str(source_id): count for source_id, count in rows}
+
+
+async def test_schedule_queues_due_sources_only(
+    storage_app: FastAPI, storage_client: ClientFactory, make_user: MakeUser, media_root: Path
+) -> None:
+    """Only sources not scanned within the interval, not paused and not revoked are scanned."""
+    (media_root / "beach.jpg").write_bytes(JPEG)
+    alice, alpha, _ = await _alpha(storage_client, make_user)
+    names = ("Due", "Paused", "Revoked")
+    ids = [
+        (await alice.post(f"orgs/{alpha}/sources", json=_local(name))).json()["id"]
+        for name in names
+    ]
+    due, paused, revoked = ids
+    await run_jobs(storage_app)
+    pause = await alice.patch(f"orgs/{alpha}/sources/{paused}", json={"paused": True})
+    assert pause.status_code == 200
+    services = cast("Services", storage_app.state.services)
+    async with services.session_factory() as db, db.begin():
+        await set_worker_context(db, UUID(alpha))
+        await db.execute(
+            update(Source)
+            .where(Source.id == UUID(revoked))
+            .values(last_error_code="credentials_revoked")
+        )
+    await _schedule(storage_app)
+    assert await _scans(storage_app, alpha) == dict.fromkeys(ids, 1)
+
+    async with services.session_factory() as db, db.begin():
+        await set_worker_context(db, UUID(alpha))
+        await db.execute(update(SyncRun).values(started_at=func.now() - timedelta(hours=2)))
+    await _schedule(storage_app)
+    assert await _scans(storage_app, alpha) == {due: 2, paused: 1, revoked: 1}

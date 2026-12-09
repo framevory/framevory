@@ -22,6 +22,7 @@ logger = logging.getLogger("framevory.scheduler")
 POLL_SECONDS = 1.0
 RECURRING = (
     ("uploads.cleanup", 15 * 60),
+    ("sources.schedule", 5 * 60),
     ("assets.purge", 6 * 3600),
     ("assistant.purge", 6 * 3600),
     ("events.suggest", 6 * 3600),

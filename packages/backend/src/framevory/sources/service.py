@@ -35,6 +35,17 @@ SYNC_QUEUE = "sync"
 S3Prefix = Annotated[str, StringConstraints(max_length=1024, pattern=r"^([^/\x00][^\x00]*)?$")]
 
 
+def sync_job(tenant_id: UUID, source_id: UUID) -> JobRequest:
+    """Describe a scan of one source; a scan already waiting or running is reused."""
+    return JobRequest(
+        kind="source.sync",
+        queue=SYNC_QUEUE,
+        idempotency_key=f"source.sync:{source_id}",
+        tenant_id=tenant_id,
+        payload={"source_id": str(source_id)},
+    )
+
+
 class LocalSettings(BaseModel):
     """Which configured root and which folder inside it a local source reads."""
 
@@ -369,16 +380,7 @@ class SourceService:
 
     async def _enqueue_sync(self, db: AsyncSession, source: Source) -> None:
         """Queue a scan unless one is already waiting or running."""
-        await self._jobs.enqueue(
-            db,
-            JobRequest(
-                kind="source.sync",
-                queue=SYNC_QUEUE,
-                idempotency_key=f"source.sync:{source.id}",
-                tenant_id=source.tenant_id,
-                payload={"source_id": str(source.id)},
-            ),
-        )
+        await self._jobs.enqueue(db, sync_job(source.tenant_id, source.id))
 
     async def _ensure_name_free(self, db: AsyncSession, access: OrgAccess, name: str) -> None:
         """Refuse a source name already used in the organization."""

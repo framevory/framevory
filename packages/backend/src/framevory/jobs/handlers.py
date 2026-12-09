@@ -20,6 +20,7 @@ from framevory.media.transcriber import AssetTranscriber
 from framevory.media.video import VideoProcessor
 from framevory.media.video_indexing import VideoIndexer
 from framevory.search.assistant import ConversationPurge
+from framevory.sources.schedule import SourceScheduler
 from framevory.sources.service import SourceService
 from framevory.sources.sync import SourceSyncer
 from framevory.storage.managed import ManagedStore
@@ -63,6 +64,7 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
     return {
         "upload.verify": UploadVerifier(factory, managed, jobs, context.audit),
         "source.sync": SourceSyncer(factory, context.sources, jobs),
+        "sources.schedule": SourceScheduler(factory, jobs, config.storage.sync_interval_minutes),
         "uploads.cleanup": UploadCleanup(factory, managed),
         "assets.purge": AssetPurge(
             factory, managed, timedelta(days=config.storage.deleted_retention_days)
