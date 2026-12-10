@@ -119,3 +119,11 @@ async def provisioning_token(request: Request, services: ServicesDep, db: Db) ->
 
 
 ProvisioningToken = Annotated[ServiceToken, Depends(provisioning_token)]
+
+
+async def metrics_token(request: Request, services: ServicesDep, db: Db) -> ServiceToken:
+    """Require a service token with the metrics scope."""
+    return await _service_token(request, services, db, TokenScope.METRICS)
+
+
+MetricsToken = Annotated[ServiceToken, Depends(metrics_token)]

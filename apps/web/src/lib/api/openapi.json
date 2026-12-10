@@ -7117,6 +7117,28 @@
         ]
       }
     },
+    "/api/v1/metrics": {
+      "get": {
+        "description": "Return instance totals for Prometheus; needs a service token with the metrics scope.",
+        "operationId": "metrics_api_v1_metrics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Metrics",
+        "tags": [
+          "metrics"
+        ]
+      }
+    },
     "/api/v1/orgs": {
       "get": {
         "description": "List the organizations the caller belongs to.",
