@@ -27,7 +27,7 @@ response does not show whether a resource exists in another organization.
 | 400 | `bad_request` | The request cannot be read. |
 | 401 | `not_authenticated` | Sign in first. |
 | 401 | `invalid_credentials` | Wrong email address or password. |
-| 401 | `invalid_token` | The setup link is not valid or has expired. |
+| 401 | `invalid_token` | The setup link is not valid or has expired, or the service token does not exist or was revoked. |
 | 401 | `oidc_failed` | The external sign-in did not complete. |
 | 401 | `oidc_unmapped` | The external account is not linked to an active user. |
 | 401 | `share_password_required` | The link has a password. Send it with the token. |
@@ -42,6 +42,8 @@ response does not show whether a resource exists in another organization.
 | 403 | `downloads_disabled` | The organization does not let viewers download original files. |
 | 403 | `share_no_download` | The link does not allow downloads. |
 | 403 | `people_tags_disabled` | People tags are off in the organization policies. |
+| 403 | `organization_suspended` | The organization is suspended. You cannot add, sync, share or index media. |
+| 403 | `insufficient_scope` | The service token does not have the scope of the endpoint. |
 | 404 | `not_found` | The resource does not exist or you cannot see it. |
 | 404 | `local_root_not_found` | The server folder does not exist or the organization cannot use it. |
 | 404 | `derivative_not_ready` | The thumbnail, preview or preview video does not exist yet. |
@@ -76,6 +78,7 @@ response does not show whether a resource exists in another organization.
 | 409 | `directory_ref_taken` | Another person has this directory reference. |
 | 409 | `event_not_suggested` | Only suggested events can be confirmed or dismissed. |
 | 409 | `event_not_confirmed` | Confirm the event before you add or remove files. |
+| 409 | `token_name_taken` | An active service token has this name. |
 | 422 | `validation_error` | A field is missing or has the wrong type. `errors` lists the fields. |
 | 422 | `invalid_input` | A value is not accepted. |
 | 422 | `invalid_email` | The email address is not valid. |
@@ -114,6 +117,7 @@ response does not show whether a resource exists in another organization.
 | 422 | `groups_need_restriction` | Only a restricted collection has groups. |
 | 422 | `share_too_long` | The link lasts longer than the organization policy allows. |
 | 422 | `password_required` | The organization policy requires a password for links. |
+| 422 | `invalid_range` | The date range is not valid or is longer than 366 days. |
 | 413 | `payload_too_large` | The request body is too large. |
 | 416 | `range_not_satisfiable` | The `Range` header is outside the file. |
 | 429 | `rate_limited` | Too many attempts. Wait for the time in the `Retry-After` header. |
@@ -149,6 +153,7 @@ not HTTP errors.
 | `unsupported_codec` | The video has no video stream that FFmpeg can decode. |
 | `cancelled` | An admin cancelled the index job. |
 | `quota_exceeded` | The organization reached its monthly image or video limit. Raise the limit and select **Index again**. |
+| `organization_suspended` | The organization was suspended. Framevory indexes the file again when the organization is resumed. |
 | `index_failed` | Indexing failed after all retries. The worker logs have the reason. |
 
 A video whose preview video fails stays `ready`: the asset shows its poster and the

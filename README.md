@@ -58,6 +58,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and code style.
 - [Operations](docs/operations.md)
 - [Configuration](docs/configuration.md)
 - [Administration](docs/administration.md)
+- [Provisioning API](docs/provisioning.md)
 - [API errors](docs/api-errors.md)
 - [Security](docs/security.md)
 - [Benchmarks](docs/benchmarks.md)
