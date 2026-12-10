@@ -1,6 +1,7 @@
 import { Link, type LinkProps, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import {
   Activity,
+  Archive,
   BarChart3,
   Building2,
   CalendarDays,
@@ -246,6 +247,14 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
                   icon={<BarChart3 aria-hidden className={ICON} />}
                 >
                   {t("nav.usage")}
+                </NavLink>
+                <NavLink
+                  {...link}
+                  to="/org-admin/$orgSlug/export"
+                  params={params}
+                  icon={<Archive aria-hidden className={ICON} />}
+                >
+                  {t("nav.export")}
                 </NavLink>
                 <NavLink
                   {...link}
