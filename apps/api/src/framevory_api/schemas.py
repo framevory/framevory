@@ -310,6 +310,7 @@ class AdminOrganizationOut(ApiModel):
     slug: str
     created_at: datetime
     suspended_at: datetime | None
+    deleted_at: datetime | None
 
 
 class OidcProviderOut(ApiModel):
