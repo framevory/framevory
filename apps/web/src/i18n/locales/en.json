@@ -180,7 +180,8 @@
     "createOrganization": "Create an organization",
     "organizations": "All organizations",
     "organizationsHint": "Instance admins see this list but not the content of an organization unless they are members.",
-    "suspended": "Suspended"
+    "suspended": "Suspended",
+    "deleting": "Being deleted"
   },
   "audit": {
     "orgTitle": "Audit log of {{organization}}",
