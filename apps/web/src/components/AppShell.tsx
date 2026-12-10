@@ -324,6 +324,19 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+/** Notice that the organization of the current page is suspended. */
+function SuspendedNotice() {
+  const { t } = useTranslation();
+  const { orgSlug } = useParams({ strict: false });
+  const organization = useOrganizations().data?.find((item) => item.slug === orgSlug);
+  if (!organization?.suspended) return null;
+  return (
+    <div className="mb-6">
+      <Alert tone="info">{t("nav.suspended", { organization: organization.name })}</Alert>
+    </div>
+  );
+}
+
 /** Layout for signed-in pages: skip link, sidebar, mobile menu and the page. */
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -385,6 +398,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           tabIndex={-1}
           className="min-w-0 flex-1 p-4 focus:outline-none sm:p-6 md:p-10"
         >
+          <SuspendedNotice />
           {children}
         </main>
       </div>

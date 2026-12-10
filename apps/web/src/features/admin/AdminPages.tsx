@@ -21,6 +21,7 @@ import { api, unwrap, type Schemas } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { slugify } from "../../lib/fragment";
 import { organizationsKey, useSession } from "../../lib/session";
+import { Badge } from "../library/Albums";
 import { QuotaDialog } from "../quotas/QuotaDialog";
 
 type AdminUser = Schemas["AdminUserOut"];
@@ -314,6 +315,7 @@ export function AdminOrganizationsPage() {
             {organizations.data?.map((item) => (
               <li key={item.id} className="flex items-center gap-3 py-2 text-sm">
                 <span className="flex-1 font-medium">{item.name}</span>
+                {item.suspended_at && <Badge>{t("admin.suspended")}</Badge>}
                 <span className="font-mono text-xs text-neutral-500">{item.slug}</span>
                 <Button
                   variant="ghost"

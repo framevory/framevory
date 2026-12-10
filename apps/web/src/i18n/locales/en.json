@@ -100,6 +100,7 @@
     "providers": "AI providers",
     "duplicates": "Duplicates",
     "search": "Search",
+    "suspended": "{{organization}} is suspended. You can look at and download its media. You cannot add, sync, share or index media until an instance admin resumes the organization.",
     "skip": "Skip to content",
     "menu": "Menu",
     "home": "Home",
@@ -177,7 +178,8 @@
     "organizationsTitle": "Organizations",
     "createOrganization": "Create an organization",
     "organizations": "All organizations",
-    "organizationsHint": "Instance admins see this list but not the content of an organization unless they are members."
+    "organizationsHint": "Instance admins see this list but not the content of an organization unless they are members.",
+    "suspended": "Suspended"
   },
   "audit": {
     "orgTitle": "Audit log of {{organization}}",
@@ -309,7 +311,8 @@
     "provider_refused": "The cloud service refused the request.",
     "not_cloud_source": "Only cloud sources can be reconnected.",
     "quota_exceeded": "The organization reached a limit that an instance admin set. Ask an instance admin to raise it.",
-    "ai_quota_exceeded": "The organization used its AI allowance for this month. Search uses keywords only until the next month or until an instance admin raises the limit."
+    "ai_quota_exceeded": "The organization used its AI allowance for this month. Search uses keywords only until the next month or until an instance admin raises the limit.",
+    "organization_suspended": "The organization is suspended. You cannot add, sync, share or index media until an instance admin resumes it."
   },
   "library": {
     "chooseFiles": "Choose files to upload",
