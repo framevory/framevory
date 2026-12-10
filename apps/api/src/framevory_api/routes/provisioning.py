@@ -66,6 +66,18 @@ async def provision_organization(
     )
 
 
+@router.delete("/organizations/{slug}", status_code=status.HTTP_202_ACCEPTED)
+async def delete_organization(
+    slug: SlugPath,
+    token: ProvisioningToken,
+    services: ServicesDep,
+    db: Db,
+    confirm: Annotated[str, Query(max_length=63)],
+) -> ProvisionedOrganizationOut:
+    """Delete a suspended organization with all its data; confirm with the slug."""
+    return _organization(await services.provisioning.delete(db, token, slug, confirm))
+
+
 @router.get("/organizations/{slug}")
 async def organization_state(
     slug: SlugPath, token: ProvisioningToken, services: ServicesDep, db: Db

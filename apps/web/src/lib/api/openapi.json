@@ -47,6 +47,18 @@
             "title": "Created At",
             "type": "string"
           },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -78,7 +90,8 @@
           "name",
           "slug",
           "created_at",
-          "suspended_at"
+          "suspended_at",
+          "deleted_at"
         ],
         "title": "AdminOrganizationOut",
         "type": "object"
@@ -3634,6 +3647,18 @@
             "title": "Created At",
             "type": "string"
           },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -3665,7 +3690,8 @@
           "slug",
           "name",
           "created_at",
-          "suspended_at"
+          "suspended_at",
+          "deleted_at"
         ],
         "title": "ProvisionedOrganizationOut",
         "type": "object"
@@ -12917,6 +12943,58 @@
       }
     },
     "/api/v1/provisioning/organizations/{slug}": {
+      "delete": {
+        "description": "Delete a suspended organization with all its data; confirm with the slug.",
+        "operationId": "delete_organization_api_v1_provisioning_organizations__slug__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirm",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "title": "Confirm",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisionedOrganizationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Organization",
+        "tags": [
+          "provisioning"
+        ]
+      },
       "get": {
         "description": "Return the organization with its member count, limits and use.",
         "operationId": "organization_state_api_v1_provisioning_organizations__slug__get",

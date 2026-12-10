@@ -111,7 +111,7 @@ class S3Bucket:
 
     async def iter_keys(
         self, prefix: str = "", start_after: str | None = None
-    ) -> AsyncIterator[tuple[str, int, str, Any]]:
+    ) -> AsyncGenerator[tuple[str, int, str, Any]]:
         """Yield key, size, ETag and modification time in key order."""
         paginator = self._client.get_paginator("list_objects_v2")
         arguments: dict[str, Any] = {"Bucket": self.bucket, "Prefix": prefix}

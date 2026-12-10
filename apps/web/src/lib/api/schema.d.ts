@@ -2198,7 +2198,11 @@ export interface paths {
          */
         put: operations["provision_organization_api_v1_provisioning_organizations__slug__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Organization
+         * @description Delete a suspended organization with all its data; confirm with the slug.
+         */
+        delete: operations["delete_organization_api_v1_provisioning_organizations__slug__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2536,6 +2540,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Deleted At */
+            deleted_at: string | null;
             /**
              * Id
              * Format: uuid
@@ -3966,6 +3972,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Deleted At */
+            deleted_at: string | null;
             /**
              * Id
              * Format: uuid
@@ -9219,6 +9227,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProvisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_organization_api_v1_provisioning_organizations__slug__delete: {
+        parameters: {
+            query: {
+                confirm: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProvisionedOrganizationOut"];
                 };
             };
             /** @description Validation Error */

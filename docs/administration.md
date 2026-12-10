@@ -82,6 +82,10 @@ payment. Members of a suspended organization can still view, search and download
 cannot add, sync, share or index media. [Suspension](provisioning.md#suspension) lists the
 details. **Instance > Organizations** marks these organizations as **Suspended**.
 
+The same system can then delete a suspended organization with all its data. **Instance >
+Organizations** marks it as **Being deleted** until the purge ends.
+[Deletion](provisioning.md#deletion) lists what is deleted and what stays.
+
 ### Service tokens
 
 | Task | Command |

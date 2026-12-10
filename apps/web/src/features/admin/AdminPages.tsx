@@ -315,7 +315,11 @@ export function AdminOrganizationsPage() {
             {organizations.data?.map((item) => (
               <li key={item.id} className="flex items-center gap-3 py-2 text-sm">
                 <span className="flex-1 font-medium">{item.name}</span>
-                {item.suspended_at && <Badge>{t("admin.suspended")}</Badge>}
+                {item.deleted_at ? (
+                  <Badge>{t("admin.deleting")}</Badge>
+                ) : (
+                  item.suspended_at && <Badge>{t("admin.suspended")}</Badge>
+                )}
                 <span className="font-mono text-xs text-neutral-500">{item.slug}</span>
                 <Button
                   variant="ghost"

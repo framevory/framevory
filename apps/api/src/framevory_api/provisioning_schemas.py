@@ -28,6 +28,7 @@ class ProvisionedOrganizationOut(ApiModel):
     name: str
     created_at: datetime
     suspended_at: datetime | None
+    deleted_at: datetime | None
 
 
 class ProvisionOut(ApiModel):

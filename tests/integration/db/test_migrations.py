@@ -59,7 +59,7 @@ async def test_search_revision_rolls_back_and_applies_again(
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0011"
+    assert version == "0012"
 
 
 async def test_dashboard_revision_rolls_back_and_applies_again(
@@ -93,7 +93,7 @@ async def test_dashboard_revision_rolls_back_and_applies_again(
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0011"
+    assert version == "0012"
 
 
 async def test_video_revision_rolls_back_and_applies_again(
@@ -211,6 +211,27 @@ async def test_export_revision_rolls_back_and_applies_again(
         )
     assert "organization_exports" not in tables
     assert functions == 0
+    await upgrade_database(config.database, secrets)
+    async with owner_engine.connect() as connection:
+        assert await connection.run_sync(_schema_differences) == []
+
+
+async def test_deletion_revision_rolls_back_and_applies_again(
+    config: FramevoryConfig, secrets: SecretResolver, owner_engine: AsyncEngine
+) -> None:
+    """Revision 0012 removes the deletion mark and the purge function, then applies again."""
+    async with owner_engine.begin() as connection:
+        await connection.run_sync(lambda sync: command.downgrade(alembic_config(sync), "0011"))
+        deleted = await connection.scalar(
+            text(
+                "SELECT count(*) FROM information_schema.columns"
+                " WHERE table_name = 'organizations' AND column_name = 'deleted_at'"
+            )
+        )
+        functions = await connection.scalar(
+            text("SELECT count(*) FROM pg_proc WHERE proname = 'purge_organization'")
+        )
+    assert (deleted, functions) == (0, 0)
     await upgrade_database(config.database, secrets)
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []

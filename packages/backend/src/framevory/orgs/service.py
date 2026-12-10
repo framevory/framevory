@@ -61,7 +61,7 @@ class OrganizationService:
         rows = await db.execute(
             select(Organization, Membership.role)
             .join(Membership, Membership.tenant_id == Organization.id)
-            .where(Membership.user_id == user_id)
+            .where(Membership.user_id == user_id, Organization.deleted_at.is_(None))
             .order_by(Organization.name)
         )
         return [(organization, role) for organization, role in rows]

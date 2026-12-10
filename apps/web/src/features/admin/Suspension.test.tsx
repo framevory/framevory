@@ -24,6 +24,14 @@ function renderPage(path: string) {
           slug: "other",
           suspended_at: null,
         },
+        {
+          ...ORGANIZATION,
+          id: "0190a000-0000-7000-8000-000000000004",
+          name: "Gone",
+          slug: "gone",
+          suspended_at: "2026-12-09T10:00:00Z",
+          deleted_at: "2026-12-10T10:00:00Z",
+        },
       ]),
     [`GET ${ORG}/policies`]: () => Response.json(POLICIES),
     [`GET ${ORG}/collections`]: () => Response.json([]),
@@ -50,6 +58,9 @@ describe("Suspension", () => {
     const other = screen.getByText("other").closest("li");
     expect(studio && within(studio).getByText("Suspended")).toBeInTheDocument();
     expect(other && within(other).queryByText("Suspended")).toBeNull();
+    const gone = screen.getByText("gone").closest("li");
+    expect(gone && within(gone).getByText("Being deleted")).toBeInTheDocument();
+    expect(gone && within(gone).queryByText("Suspended")).toBeNull();
     await expectAccessible();
   });
 });

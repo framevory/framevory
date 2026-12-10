@@ -43,7 +43,11 @@ async def resolve_access(db: AsyncSession, user_id: UUID, tenant_id: UUID) -> Or
         await db.execute(
             select(Membership.role, Organization.suspended_at)
             .join(Organization, Organization.id == Membership.tenant_id)
-            .where(Membership.tenant_id == tenant_id, Membership.user_id == user_id)
+            .where(
+                Membership.tenant_id == tenant_id,
+                Membership.user_id == user_id,
+                Organization.deleted_at.is_(None),
+            )
         )
     ).one_or_none()
     if row is None:
