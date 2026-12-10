@@ -84,6 +84,7 @@ class UploadService:
     async def create(self, db: AsyncSession, access: OrgAccess, request: UploadRequest) -> Upload:
         """Start an upload, or return the one already started with the same key."""
         access.require(Role.EDITOR)
+        access.require_active()
         name = clean_name(request.name)
         existing = await db.scalar(
             select(Upload).where(
@@ -222,6 +223,7 @@ class UploadService:
     async def complete(self, db: AsyncSession, access: OrgAccess, upload_id: UUID) -> Upload:
         """Assemble the parts and queue the checksum verification."""
         access.require(Role.EDITOR)
+        access.require_active()
         upload = await self.get(db, access, upload_id)
         if upload.status in (UploadStatus.VERIFYING, UploadStatus.COMPLETED):
             return upload

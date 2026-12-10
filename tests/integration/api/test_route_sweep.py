@@ -28,6 +28,7 @@ FIXED = {"number": "1", "task": "vision", "provider_id": "corp"}
 PART = b"part"
 OCTETS = "application/octet-stream"
 IDEMPOTENT = {("DELETE", "/api/v1/orgs/{org_id}/favorites/{asset_id}"): 204}
+TOKEN_ROUTES = f"{PREFIX}provisioning/"
 PUBLIC = {
     ("GET", "/api/v1/about"): 200,
     ("GET", "/api/v1/health"): 200,
@@ -115,7 +116,12 @@ async def test_unsafe_routes_need_the_csrf_header(
     for method, template in routes(api_app):
         if method in UNSAFE and (method, template) not in PUBLIC:
             response = await call(alice, method, template, fill(template, {"org_id": alpha}))
-            if (response.status_code, response.json().get("code")) != (403, "csrf_failed"):
+            expected = (
+                (401, "not_authenticated")
+                if template.startswith(TOKEN_ROUTES)
+                else (403, "csrf_failed")
+            )
+            if (response.status_code, response.json().get("code")) != expected:
                 wrong.append(f"{method} {template}: {response.status_code}")
     assert not wrong, "; ".join(wrong)
 

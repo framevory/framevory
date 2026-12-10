@@ -10,10 +10,12 @@ from framevory.auth.tokens import tokens_match
 from framevory.common.errors import AuthenticationError, PermissionDeniedError
 from framevory.db.context import set_request_context
 from framevory.orgs.access import OrgAccess, resolve_access
+from framevory.provisioning.models import ServiceToken, TokenScope
 from framevory_api.cookies import CSRF_HEADER, SESSION_COOKIE
 from framevory_api.services import Services
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+BEARER = "bearer"
 
 
 def get_services(request: Request) -> Services:
@@ -97,3 +99,23 @@ InstanceAdmin = Annotated[Principal, Depends(instance_admin)]
 def client_ip(request: Request) -> str:
     """Return the client address as resolved by the trusted proxy headers."""
     return request.client.host if request.client else "unknown"
+
+
+async def _service_token(
+    request: Request, services: ServicesDep, db: Db, scope: TokenScope
+) -> ServiceToken:
+    """Check the bearer token of a control plane or monitoring call; cookies do not count."""
+    scheme, _, secret = request.headers.get("Authorization", "").partition(" ")
+    if scheme.lower() != BEARER or not secret.strip():
+        raise AuthenticationError("Send a service token", code="not_authenticated")
+    token = await services.service_tokens.authenticate(db, secret.strip(), scope)
+    await set_request_context(db, instance_admin=True)
+    return token
+
+
+async def provisioning_token(request: Request, services: ServicesDep, db: Db) -> ServiceToken:
+    """Require a service token with the provisioning scope."""
+    return await _service_token(request, services, db, TokenScope.PROVISIONING)
+
+
+ProvisioningToken = Annotated[ServiceToken, Depends(provisioning_token)]

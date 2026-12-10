@@ -105,6 +105,7 @@ class OrganizationOut(ApiModel):
     slug: str
     role: Role
     created_at: datetime
+    suspended: bool
 
 
 class MemberOut(ApiModel):
@@ -308,6 +309,7 @@ class AdminOrganizationOut(ApiModel):
     name: str
     slug: str
     created_at: datetime
+    suspended_at: datetime | None
 
 
 class OidcProviderOut(ApiModel):

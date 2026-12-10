@@ -31,6 +31,8 @@ from framevory.orgs.invitations import InvitationService
 from framevory.orgs.policies import PolicyService
 from framevory.orgs.service import OrganizationService
 from framevory.people.service import PeopleService
+from framevory.provisioning.service import ProvisioningService
+from framevory.provisioning.tokens import ServiceTokenService
 from framevory.quotas.service import QuotaService
 from framevory.search.assistant import AssistantService
 from framevory.search.service import QueryEmbedder, SearchService
@@ -82,6 +84,8 @@ class Services:
     shares: ShareService
     share_sessions: ShareSessionCodec
     quotas: QuotaService
+    service_tokens: ServiceTokenService
+    provisioning: ProvisioningService
     stack: AsyncExitStack
 
     @property
@@ -115,6 +119,7 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
     limiter = FailureLimiter(redis, security.login_window_minutes * 60)
     auth = AuthService(security, sessions, passwords, limiter, audit)
     organizations = OrganizationService(audit)
+    invitations = InvitationService(security, audit)
     http = httpx.AsyncClient(timeout=10.0, follow_redirects=False)
     master_key = secrets.resolve(security.secret_key_ref).get_secret_value().encode()
     box = SecretBox(master_key)
@@ -141,7 +146,7 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         audit=audit,
         auth=auth,
         organizations=organizations,
-        invitations=InvitationService(security, audit),
+        invitations=invitations,
         groups=GroupService(audit),
         setup=SetupService(passwords, organizations, audit),
         user_admin=UserAdminService(auth, sessions, audit),
@@ -169,5 +174,7 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         ),
         share_sessions=ShareSessionCodec(master_key),
         quotas=quotas,
+        service_tokens=ServiceTokenService(audit),
+        provisioning=ProvisioningService(invitations, quotas, jobs, audit),
         stack=stack,
     )

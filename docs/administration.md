@@ -35,6 +35,7 @@ standard input.
 | Disable an account or end all its sessions | **Instance > Users**. |
 | Create an organization | **Instance > Organizations**. |
 | Set the limits of an organization | **Instance > Organizations > Limits**. |
+| Let another system create, limit or suspend organizations | A service token. See [Provisioning API](provisioning.md). |
 
 Instance admins manage accounts and organizations. They do not see the content of an
 organization unless they are members of it.
@@ -71,7 +72,25 @@ marks a meter as near the limit. Organization admins see their limits and their 
 
 Framevory also keeps a usage record for each organization: the images and video seconds
 that it indexes, the bytes of original files that it sends, and a daily snapshot of its
-stored bytes. Framevory does not send these records anywhere.
+stored bytes. Framevory does not send these records anywhere. A billing system can read
+them with the [Provisioning API](provisioning.md#use-for-billing).
+
+### Suspended organizations
+
+A system with a service token can suspend an organization, for example after a failed
+payment. Members of a suspended organization can still view, search and download, but they
+cannot add, sync, share or index media. [Suspension](provisioning.md#suspension) lists the
+details. **Instance > Organizations** marks these organizations as **Suspended**.
+
+### Service tokens
+
+| Task | Command |
+|---|---|
+| Create a token | `docker compose exec api framevory-admin token create --name billing --scope provisioning` |
+| List the tokens | `docker compose exec api framevory-admin token list` |
+| Revoke a token | `docker compose exec api framevory-admin token revoke --name billing` |
+
+The create command shows the token once. Framevory keeps only a hash of it.
 
 ## Audit log
 

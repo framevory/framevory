@@ -103,6 +103,7 @@ class ShareService:
     ) -> tuple[ShareSummary, str]:
         """Create a link to something the member may see; return it with its one-time token."""
         access.require(Role.EDITOR)
+        access.require_active()
         policies = await self._policies.get(db, access.tenant_id)
         if not policies.sharing_enabled:
             raise PermissionDeniedError(

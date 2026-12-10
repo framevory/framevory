@@ -59,13 +59,26 @@
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "suspended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended At"
           }
         },
         "required": [
           "id",
           "name",
           "slug",
-          "created_at"
+          "created_at",
+          "suspended_at"
         ],
         "title": "AdminOrganizationOut",
         "type": "object"
@@ -225,6 +238,32 @@
           }
         },
         "title": "AdminUserUpdate",
+        "type": "object"
+      },
+      "AiCostOut": {
+        "additionalProperties": false,
+        "description": "The priced AI cost of one UTC day in one currency.",
+        "properties": {
+          "cost": {
+            "title": "Cost",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "currency",
+          "cost"
+        ],
+        "title": "AiCostOut",
         "type": "object"
       },
       "AiMode": {
@@ -1378,42 +1417,6 @@
           "is_instance_admin"
         ],
         "title": "CurrentUser",
-        "type": "object"
-      },
-      "DailyUsageOut": {
-        "additionalProperties": false,
-        "description": "Requests and tokens of one UTC day.",
-        "properties": {
-          "day": {
-            "format": "date",
-            "title": "Day",
-            "type": "string"
-          },
-          "failures": {
-            "title": "Failures",
-            "type": "integer"
-          },
-          "input_tokens": {
-            "title": "Input Tokens",
-            "type": "integer"
-          },
-          "output_tokens": {
-            "title": "Output Tokens",
-            "type": "integer"
-          },
-          "requests": {
-            "title": "Requests",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "day",
-          "requests",
-          "failures",
-          "input_tokens",
-          "output_tokens"
-        ],
-        "title": "DailyUsageOut",
         "type": "object"
       },
       "DescriptionOut": {
@@ -3083,6 +3086,10 @@
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "suspended": {
+            "title": "Suspended",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3090,9 +3097,33 @@
           "name",
           "slug",
           "role",
-          "created_at"
+          "created_at",
+          "suspended"
         ],
         "title": "OrganizationOut",
+        "type": "object"
+      },
+      "OrganizationStateOut": {
+        "additionalProperties": false,
+        "description": "An organization with its member count, limits and use.",
+        "properties": {
+          "member_count": {
+            "title": "Member Count",
+            "type": "integer"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/ProvisionedOrganizationOut"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/QuotaStatusOut"
+          }
+        },
+        "required": [
+          "organization",
+          "member_count",
+          "quota"
+        ],
+        "title": "OrganizationStateOut",
         "type": "object"
       },
       "OrganizationUpdate": {
@@ -3169,6 +3200,44 @@
           "model"
         ],
         "title": "OverrideIn",
+        "type": "object"
+      },
+      "OwnerInvitationIn": {
+        "additionalProperties": false,
+        "description": "The address that becomes an admin of the organization.",
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "OwnerInvitationIn",
+        "type": "object"
+      },
+      "OwnerInvitationOut": {
+        "additionalProperties": false,
+        "description": "A one-time invitation link for the owner.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "invitation_url": {
+            "title": "Invitation Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invitation_url",
+          "expires_at"
+        ],
+        "title": "OwnerInvitationOut",
         "type": "object"
       },
       "PasswordChangeRequest": {
@@ -3380,6 +3449,116 @@
         ],
         "title": "ProviderName",
         "type": "string"
+      },
+      "ProvisionIn": {
+        "additionalProperties": false,
+        "description": "The organization a control plane wants; leave quotas out to keep the current limits.",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Owner Email",
+            "type": "string"
+          },
+          "quotas": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuotasIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "owner_email"
+        ],
+        "title": "ProvisionIn",
+        "type": "object"
+      },
+      "ProvisionOut": {
+        "additionalProperties": false,
+        "description": "The result of a provisioning call; the invitation link is shown only when created.",
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "invitation_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitation Url"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/ProvisionedOrganizationOut"
+          }
+        },
+        "required": [
+          "organization",
+          "created",
+          "invitation_url"
+        ],
+        "title": "ProvisionOut",
+        "type": "object"
+      },
+      "ProvisionedOrganizationOut": {
+        "additionalProperties": false,
+        "description": "An organization as a control plane sees it.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "suspended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended At"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "created_at",
+          "suspended_at"
+        ],
+        "title": "ProvisionedOrganizationOut",
+        "type": "object"
       },
       "PublicAssetOut": {
         "additionalProperties": false,
@@ -5166,13 +5345,49 @@
         "title": "UploadStatus",
         "type": "string"
       },
+      "UsageAmountOut": {
+        "additionalProperties": false,
+        "description": "A metered amount of one UTC day.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/UsageKind"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "kind",
+          "quantity"
+        ],
+        "title": "UsageAmountOut",
+        "type": "object"
+      },
+      "UsageKind": {
+        "description": "What a usage entry counts.",
+        "enum": [
+          "image_indexed",
+          "video_seconds_indexed",
+          "egress_bytes",
+          "storage_bytes"
+        ],
+        "title": "UsageKind",
+        "type": "string"
+      },
       "UsageOut": {
         "additionalProperties": false,
         "description": "The organization's AI usage since a time.",
         "properties": {
           "daily": {
             "items": {
-              "$ref": "#/components/schemas/DailyUsageOut"
+              "$ref": "#/components/schemas/framevory_api__ai_schemas__DailyUsageOut"
             },
             "title": "Daily",
             "type": "array"
@@ -5443,6 +5658,80 @@
           "transcript_model"
         ],
         "title": "VideoOut",
+        "type": "object"
+      },
+      "framevory_api__ai_schemas__DailyUsageOut": {
+        "additionalProperties": false,
+        "description": "Requests and tokens of one UTC day.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "failures": {
+            "title": "Failures",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "requests",
+          "failures",
+          "input_tokens",
+          "output_tokens"
+        ],
+        "title": "DailyUsageOut",
+        "type": "object"
+      },
+      "framevory_api__provisioning_schemas__DailyUsageOut": {
+        "additionalProperties": false,
+        "description": "Metered amounts and AI cost per UTC day, for billing.",
+        "properties": {
+          "ai_cost": {
+            "items": {
+              "$ref": "#/components/schemas/AiCostOut"
+            },
+            "title": "Ai Cost",
+            "type": "array"
+          },
+          "amounts": {
+            "items": {
+              "$ref": "#/components/schemas/UsageAmountOut"
+            },
+            "title": "Amounts",
+            "type": "array"
+          },
+          "since": {
+            "format": "date",
+            "title": "Since",
+            "type": "string"
+          },
+          "until": {
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "until",
+          "amounts",
+          "ai_cost"
+        ],
+        "title": "DailyUsageOut",
         "type": "object"
       }
     }
@@ -12356,6 +12645,318 @@
         "summary": "Org Usage",
         "tags": [
           "quotas"
+        ]
+      }
+    },
+    "/api/v1/provisioning/organizations/{slug}": {
+      "get": {
+        "description": "Return the organization with its member count, limits and use.",
+        "operationId": "organization_state_api_v1_provisioning_organizations__slug__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Organization State",
+        "tags": [
+          "provisioning"
+        ]
+      },
+      "put": {
+        "description": "Create the organization once with an owner invitation, or update its name and limits.",
+        "operationId": "provision_organization_api_v1_provisioning_organizations__slug__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProvisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisionOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Provision Organization",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/api/v1/provisioning/organizations/{slug}/owner-invitation": {
+      "post": {
+        "description": "Issue a new admin invitation; earlier pending invitations of the address end.",
+        "operationId": "invite_owner_api_v1_provisioning_organizations__slug__owner_invitation_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerInvitationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerInvitationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invite Owner",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/api/v1/provisioning/organizations/{slug}/resume": {
+      "post": {
+        "description": "End a suspension and index again the files that it stopped.",
+        "operationId": "resume_organization_api_v1_provisioning_organizations__slug__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisionedOrganizationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Organization",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/api/v1/provisioning/organizations/{slug}/suspend": {
+      "post": {
+        "description": "Stop uploads, syncs, indexing, AI requests and new shares; members still read.",
+        "operationId": "suspend_organization_api_v1_provisioning_organizations__slug__suspend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisionedOrganizationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suspend Organization",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/api/v1/provisioning/organizations/{slug}/usage": {
+      "get": {
+        "description": "Return metered amounts and priced AI cost per UTC day, both days included.",
+        "operationId": "organization_usage_api_v1_provisioning_organizations__slug__usage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Since",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Until",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/framevory_api__provisioning_schemas__DailyUsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Organization Usage",
+        "tags": [
+          "provisioning"
         ]
       }
     },

@@ -442,6 +442,7 @@ class SourceService:
     async def request_sync(self, db: AsyncSession, access: OrgAccess, source_id: UUID) -> None:
         """Queue a scan of a source; admins only."""
         access.require(Role.ADMIN)
+        access.require_active()
         source = await self.get(db, access, source_id)
         if source.kind == SourceKind.MANAGED:
             raise ConflictError("The upload source does not need a scan", code="not_syncable")
@@ -506,7 +507,8 @@ class SourceService:
         settings: dict[str, Any],
         mode: SourceAccess,
     ) -> Source:
-        """Insert a source with a unique name."""
+        """Insert a source with a unique name; a suspended organization adds none."""
+        access.require_active()
         await self._ensure_name_free(db, access, name)
         source = Source(
             id=uuid7(),

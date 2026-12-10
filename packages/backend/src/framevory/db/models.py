@@ -22,6 +22,7 @@ from framevory.orgs.models import (
     OrgPolicy,
 )
 from framevory.people.models import AssetPerson, Person
+from framevory.provisioning.models import ServiceToken
 from framevory.quotas.models import OrganizationQuota, UsageEntry
 from framevory.search.models import AssistantConversation, AssistantMessage, SearchDocument
 from framevory.shares.models import Share
@@ -69,6 +70,7 @@ __all__ = [
     "PasswordReset",
     "Person",
     "SearchDocument",
+    "ServiceToken",
     "SetupToken",
     "Share",
     "Source",

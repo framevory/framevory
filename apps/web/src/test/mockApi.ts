@@ -37,6 +37,7 @@ export const ORGANIZATION = {
   slug: "studio",
   role: "admin",
   created_at: "2026-12-01T10:00:00Z",
+  suspended: false,
 };
 
 /** Return an asset as the API lists it. */
