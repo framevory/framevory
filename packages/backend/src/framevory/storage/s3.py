@@ -1,7 +1,7 @@
 import asyncio
 import ipaddress
 import socket
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, BinaryIO
@@ -141,7 +141,7 @@ class S3Bucket:
             raise StorageUnavailableError("The object cannot be read") from exc
         return response["ContentLength"], response["ETag"].strip('"'), response["LastModified"]
 
-    async def stream(self, key: str, byte_range: ByteRange | None = None) -> AsyncIterator[bytes]:
+    async def stream(self, key: str, byte_range: ByteRange | None = None) -> AsyncGenerator[bytes]:
         """Stream an object or a byte range of it."""
         arguments: dict[str, Any] = {"Bucket": self.bucket, "Key": key}
         if byte_range is not None:

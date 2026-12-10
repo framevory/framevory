@@ -27,6 +27,7 @@ RECURRING = (
     ("assistant.purge", 6 * 3600),
     ("events.suggest", 6 * 3600),
     ("usage.snapshot", 3600),
+    ("exports.expire", 3600),
 )
 
 Publish = Callable[[DueJob], None]
