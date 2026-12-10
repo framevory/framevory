@@ -117,6 +117,7 @@ class MediaService:
     async def reindex(self, db: AsyncSession, access: OrgAccess, asset_id: UUID) -> Asset:
         """Decode and describe an asset again; editors and admins only."""
         access.require(Role.EDITOR)
+        access.require_active()
         asset = await self._assets.get(db, access, asset_id)
         if asset.status == AssetStatus.MISSING:
             raise ConflictError("The file is missing from its source", code="asset_missing")

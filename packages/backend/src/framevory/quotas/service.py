@@ -14,6 +14,7 @@ from framevory.common.clock import utcnow
 from framevory.common.errors import NotFoundError
 from framevory.db.context import set_request_context, set_worker_context
 from framevory.jobs.models import Job
+from framevory.orgs.access import OrganizationSuspendedError, is_suspended
 from framevory.orgs.models import Organization
 from framevory.quotas.errors import AiQuotaExceededError, QuotaExceededError
 from framevory.quotas.models import DEFAULT_WARN_PERCENT, OrganizationQuota, UsageEntry, UsageKind
@@ -138,7 +139,7 @@ class QuotaService:
 
     async def quotas(self, db: AsyncSession, tenant_id: UUID) -> Quotas:
         """Return the limits of an organization."""
-        return Quotas.of(await db.get(OrganizationQuota, tenant_id))
+        return Quotas.of(await db.get(OrganizationQuota, tenant_id, populate_existing=True))
 
     async def usage(self, db: AsyncSession, tenant_id: UUID, now: datetime | None = None) -> Usage:
         """Return the stored bytes now and the metered use of the current month."""
@@ -159,7 +160,7 @@ class QuotaService:
         return QuotaStatus(quotas, usage, meters(quotas, usage))
 
     async def set_quotas(
-        self, db: AsyncSession, actor_id: UUID, tenant_id: UUID, limits: Quotas
+        self, db: AsyncSession, actor_id: UUID | None, tenant_id: UUID, limits: Quotas
     ) -> QuotaStatus:
         """Replace the limits of an organization; instance admins only, checked by the caller."""
         if await db.get(Organization, tenant_id) is None:
@@ -182,7 +183,6 @@ class QuotaService:
             ),
         )
         await db.flush()
-        db.expire_all()
         return await self.status(db, tenant_id)
 
     async def reserve_upload(self, db: AsyncSession, tenant_id: UUID, size: int) -> None:
@@ -281,7 +281,7 @@ class StorageSnapshots:
 
 
 class QuotaBudget:
-    """The AI gateway's check of the monthly AI cost limit."""
+    """The AI gateway's check of suspension and of the monthly AI cost limit."""
 
     def __init__(
         self, session_factory: async_sessionmaker[AsyncSession], quotas: QuotaService
@@ -290,7 +290,9 @@ class QuotaBudget:
         self._quotas = quotas
 
     async def check(self, tenant_id: UUID) -> None:
-        """Raise ai_quota_exceeded when the organization used its AI allowance."""
+        """Raise when the organization is suspended or used its AI allowance."""
         async with self._session_factory() as db, db.begin():
             await set_request_context(db, tenant_id=tenant_id)
+            if await is_suspended(db, tenant_id):
+                raise OrganizationSuspendedError("The organization is suspended")
             await self._quotas.check_ai(db, tenant_id)

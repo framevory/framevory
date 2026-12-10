@@ -27,6 +27,7 @@ from framevory.media.protocol import DecodeResult, DerivativeFile, MediaError
 from framevory.media.sandbox import SandboxError
 from framevory.media.scratch import WORK_PREFIX
 from framevory.media.video_indexing import VideoIndexer
+from framevory.orgs.access import OrganizationSuspendedError, is_suspended
 from framevory.quotas.errors import QuotaExceededError
 from framevory.quotas.service import QuotaService
 from framevory.sources.models import Source, SourceStatus
@@ -37,6 +38,7 @@ from framevory.storage.ports import ObjectNotFoundError, SourceReader
 from framevory.storage.sniff import SNIFF_BYTES, sniff_media_type
 
 INACTIVE_STATUSES = (AssetStatus.MISSING, AssetStatus.DELETED)
+SUSPENDED_CODE = OrganizationSuspendedError.code
 DERIVATIVE_TYPE = "image/jpeg"
 
 
@@ -104,6 +106,8 @@ class AssetIndexer:
             source = await db.get(Source, asset.source_id) if asset else None
             if asset is None or source is None or source.status == SourceStatus.PAUSED:
                 return
+            if await is_suspended(db, target.tenant_id):
+                raise PermanentJobError(SUSPENDED_CODE)
             slug = await self._sources.org_slug(db, target.tenant_id)
             external_id, size, declared = asset.external_id, asset.size, media_type_for(asset.name)
         if size > self._config.max_file_bytes:

@@ -19,6 +19,7 @@ async def enqueue_unindexed(
     *,
     source_id: UUID | None = None,
     statuses: Sequence[AssetStatus] = (AssetStatus.PENDING,),
+    error_codes: Sequence[str] | None = None,
     force: bool = False,
 ) -> int:
     """Queue index jobs for assets in the given states that have no active job."""
@@ -37,6 +38,8 @@ async def enqueue_unindexed(
         )
         if source_id is not None:
             statement = statement.where(Asset.source_id == source_id)
+        if error_codes is not None:
+            statement = statement.where(Asset.error_code.in_(error_codes))
         if after is not None:
             statement = statement.where(Asset.id > after)
         rows = (await db.execute(statement)).all()

@@ -13,6 +13,7 @@ from framevory.jobs.models import Job
 from framevory.jobs.runner import LeaseKeeper, PermanentJobError
 from framevory.jobs.service import JobQueue
 from framevory.media.jobs import index_job
+from framevory.orgs.access import is_suspended
 from framevory.sources.cloud_sync import CloudSyncer
 from framevory.sources.models import CLOUD_KINDS, Source, SourceKind, SourceStatus, SyncRun
 from framevory.sources.runs import close_run, current_run, record_failure
@@ -46,8 +47,10 @@ class SourceSyncer:
         async with self._session_factory() as db, db.begin():
             await set_worker_context(db, tenant_id)
             source = await db.get(Source, UUID(job.payload["source_id"]))
+            suspended = await is_suspended(db, tenant_id)
         if (
-            source is None
+            suspended
+            or source is None
             or source.kind == SourceKind.MANAGED
             or source.status == SourceStatus.PAUSED
         ):

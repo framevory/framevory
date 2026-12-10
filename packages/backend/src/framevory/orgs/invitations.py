@@ -59,11 +59,17 @@ class InvitationService:
     ) -> IssuedInvitation:
         """Create an invitation and revoke earlier pending ones for the same address."""
         access.require(Role.ADMIN)
+        return await self.issue(db, access.tenant_id, access.user_id, email, role)
+
+    async def issue(
+        self, db: AsyncSession, tenant_id: UUID, actor_id: UUID | None, email: str, role: Role
+    ) -> IssuedInvitation:
+        """Invite an address into the organization of the current context; no role check."""
         email = normalize_email(email)
         member = await db.scalar(
             select(Membership.user_id)
             .join(User, User.id == Membership.user_id)
-            .where(Membership.tenant_id == access.tenant_id, User.email == email)
+            .where(Membership.tenant_id == tenant_id, User.email == email)
         )
         if member is not None:
             raise ConflictError("This person is already a member", code="already_member")
@@ -71,7 +77,7 @@ class InvitationService:
         await db.execute(
             update(Invitation)
             .where(
-                Invitation.tenant_id == access.tenant_id,
+                Invitation.tenant_id == tenant_id,
                 Invitation.email == email,
                 Invitation.accepted_at.is_(None),
                 Invitation.revoked_at.is_(None),
@@ -80,16 +86,16 @@ class InvitationService:
         )
         token = new_token()
         invitation = Invitation(
-            tenant_id=access.tenant_id,
+            tenant_id=tenant_id,
             email=email,
             role=role,
             token_hash=hash_token(token),
             expires_at=now + self._ttl,
-            created_by=access.user_id,
+            created_by=actor_id,
         )
         db.add(invitation)
         await db.flush()
-        await self._record(db, access.tenant_id, access.user_id, "invitation.create", invitation)
+        await self._record(db, tenant_id, actor_id, "invitation.create", invitation)
         return IssuedInvitation(invitation, token)
 
     async def list_pending(self, db: AsyncSession, access: OrgAccess) -> Sequence[Invitation]:
@@ -172,7 +178,7 @@ class InvitationService:
         self,
         db: AsyncSession,
         tenant_id: UUID,
-        actor_user_id: UUID,
+        actor_user_id: UUID | None,
         action: str,
         invitation: Invitation,
     ) -> None:

@@ -45,6 +45,8 @@ from framevory.jobs.service import JobQueue
 from framevory.media.queueing import enqueue_unindexed
 from framevory.orgs.models import Organization
 from framevory.orgs.service import OrganizationService
+from framevory.provisioning.models import TokenScope
+from framevory.provisioning.tokens import ServiceTokenService
 from framevory.quotas.service import QuotaService
 from framevory.search.admin import GOLD_FILE, activate, backfill, evaluate, profile_coverage
 from framevory.search.service import QueryEmbedder, SearchService
@@ -303,6 +305,42 @@ async def _reset_password(
     return 0
 
 
+async def _token_create(
+    args: argparse.Namespace, config: FramevoryConfig, secrets: SecretResolver
+) -> int:
+    """Create a service token and print its secret once."""
+    scopes = [TokenScope(scope) for scope in args.scope]
+    async with _transaction(config, secrets) as (db, factory):
+        issued = await ServiceTokenService(AuditLog(factory)).create(db, args.name, scopes)
+    print(issued.secret)
+    print("Store this token now: Framevory shows it only once.", file=sys.stderr)
+    return 0
+
+
+async def _token_list(
+    args: argparse.Namespace, config: FramevoryConfig, secrets: SecretResolver
+) -> int:
+    """List the active service tokens without their secrets."""
+    async with _transaction(config, secrets) as (db, factory):
+        tokens = await ServiceTokenService(AuditLog(factory)).list_tokens(db)
+        for token in tokens:
+            used = token.last_used_at.isoformat() if token.last_used_at else "never"
+            print(
+                f"{token.name}	{','.join(token.scopes)}	{token.created_at.isoformat()}	{used}"
+            )
+    return 0
+
+
+async def _token_revoke(
+    args: argparse.Namespace, config: FramevoryConfig, secrets: SecretResolver
+) -> int:
+    """Revoke a service token at once."""
+    async with _transaction(config, secrets) as (db, factory):
+        await ServiceTokenService(AuditLog(factory)).revoke(db, args.name)
+    print(f"Revoked {args.name}")
+    return 0
+
+
 async def _ai_check(
     args: argparse.Namespace, config: FramevoryConfig, secrets: SecretResolver
 ) -> int:
@@ -472,6 +510,21 @@ def build_parser() -> argparse.ArgumentParser:
     reset = user_commands.add_parser("reset-password", help="Print a password reset link")
     reset.add_argument("--email", required=True)
     reset.set_defaults(handler=_reset_password)
+
+    token = commands.add_parser("token", help="Service tokens for control planes and monitoring")
+    token_commands = token.add_subparsers(dest="token_command", required=True)
+    create = token_commands.add_parser("create", help="Create a token and print it once")
+    create.add_argument("--name", required=True)
+    create.add_argument(
+        "--scope", action="append", required=True, choices=[scope.value for scope in TokenScope]
+    )
+    create.set_defaults(handler=_token_create)
+    token_commands.add_parser("list", help="List the active tokens").set_defaults(
+        handler=_token_list
+    )
+    revoke = token_commands.add_parser("revoke", help="Revoke a token")
+    revoke.add_argument("--name", required=True)
+    revoke.set_defaults(handler=_token_revoke)
 
     ai = commands.add_parser("ai", help="AI provider checks")
     ai_commands = ai.add_subparsers(dest="ai_command", required=True)
