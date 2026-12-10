@@ -27,7 +27,7 @@ the secret store of the system that calls the API.
 | Scope | Gives access to |
 |---|---|
 | `provisioning` | The endpoints on this page. |
-| `metrics` | Reserved for the metrics endpoint. |
+| `metrics` | The metrics endpoint. See [Metrics](operations.md#metrics). |
 
 A token with the `provisioning` scope acts as an instance admin for these endpoints only. It
 cannot read media, members or audit events. Each change records the token name in the
