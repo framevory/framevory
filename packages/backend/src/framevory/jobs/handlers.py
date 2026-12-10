@@ -26,6 +26,8 @@ from framevory.media.jobs import DESCRIBE_KIND, EMBED_KIND, INDEX_KIND, TRANSCRI
 from framevory.media.transcriber import AssetTranscriber
 from framevory.media.video import VideoProcessor
 from framevory.media.video_indexing import VideoIndexer
+from framevory.provisioning.purge import OrganizationPurge
+from framevory.provisioning.service import PURGE_KIND
 from framevory.quotas.service import QuotaService, StorageSnapshots
 from framevory.search.assistant import ConversationPurge
 from framevory.sources.cloud_sync import CloudSyncer
@@ -99,6 +101,7 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
         SNAPSHOT_KIND: StorageSnapshots(factory),
         EXPORT_KIND: OrganizationExporter(factory, managed),
         EXPIRE_KIND: ExportExpiry(factory, managed),
+        PURGE_KIND: OrganizationPurge(factory, managed, context.audit),
         CLEANUP_KIND: DerivativeCleanup(managed),
         INDEX_KIND: AssetIndexer(
             factory,

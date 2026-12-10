@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from framevory.ai.models import UsageEvent
@@ -10,10 +10,10 @@ from framevory.assets.models import AssetStatus
 from framevory.audit.models import AuditResult
 from framevory.audit.service import AuditEntry, AuditLog
 from framevory.common.clock import utcnow
-from framevory.common.errors import InvalidInputError, NotFoundError
+from framevory.common.errors import ConflictError, InvalidInputError, NotFoundError
 from framevory.common.ids import uuid7
 from framevory.db.context import set_request_context
-from framevory.jobs.service import JobQueue
+from framevory.jobs.service import JobQueue, JobRequest
 from framevory.media.queueing import enqueue_unindexed
 from framevory.orgs.invitations import InvitationService, IssuedInvitation
 from framevory.orgs.models import Membership, Organization, Role
@@ -21,10 +21,13 @@ from framevory.orgs.service import SLUG_PATTERN
 from framevory.provisioning.models import ServiceToken
 from framevory.quotas.models import UsageEntry
 from framevory.quotas.service import Quotas, QuotaService, QuotaStatus
+from framevory.shares.models import Share
 
 PROVISION_LOCK_KEY = 7_270_004  # arbitrary advisory lock id reserved for provisioning
 MAX_USAGE_DAYS = 366
 SUSPENDED_CODE = "organization_suspended"
+PURGE_KIND = "organization.purge"
+PURGE_ATTEMPTS = 20  # a purge waits for running jobs of the organization to stop
 _LOCK = text("SELECT pg_advisory_xact_lock(:key, hashtext(:slug))")
 
 
@@ -102,6 +105,8 @@ class ProvisioningService:
                 db, organization.id, None, request.owner_email, Role.ADMIN
             )
         else:
+            if organization.deleted_at is not None:
+                raise _deleting()
             await self._bind(db, organization)
             organization.name = request.name.strip()
         if request.quotas is not None:
@@ -123,7 +128,7 @@ class ProvisioningService:
 
     async def state(self, db: AsyncSession, slug: str) -> OrganizationState:
         """Return the organization, its member count, its limits and its use."""
-        organization = await self.find(db, slug)
+        organization = await self.find(db, slug, deleting=True)
         members = await db.scalar(
             select(func.count())
             .select_from(Membership)
@@ -197,14 +202,50 @@ class ProvisioningService:
             await self._record(db, token, "provisioning.organization.resume", organization)
         return organization
 
-    async def find(self, db: AsyncSession, slug: str) -> Organization:
-        """Return the organization of a slug, locked, and bind it to the transaction."""
+    async def delete(
+        self, db: AsyncSession, token: ServiceToken, slug: str, confirm: str
+    ) -> Organization:
+        """Mark a suspended organization for deletion and queue the purge of its data."""
+        organization = await self.find(db, slug, deleting=True)
+        if confirm != slug:
+            raise InvalidInputError("Confirm with the slug", code="confirmation_mismatch")
+        if organization.suspended_at is None:
+            raise ConflictError("Suspend the organization first", code="organization_not_suspended")
+        if organization.deleted_at is None:
+            organization.deleted_at = utcnow()
+            await db.execute(
+                update(Share)
+                .where(Share.tenant_id == organization.id, Share.revoked_at.is_(None))
+                .values(revoked_at=organization.deleted_at)
+            )
+            await self._record(db, token, "provisioning.organization.delete", organization)
+        await self._jobs.enqueue(
+            db,
+            JobRequest(
+                kind=PURGE_KIND,
+                queue="maintenance",
+                idempotency_key=f"purge:{organization.id}",
+                tenant_id=organization.id,
+                payload={"slug": organization.slug},
+                max_attempts=PURGE_ATTEMPTS,
+            ),
+        )
+        await db.flush()
+        return organization
+
+    async def find(self, db: AsyncSession, slug: str, *, deleting: bool = False) -> Organization:
+        """Return the organization of a slug, locked, and bind it to the transaction.
+
+        An organization that is being deleted is refused unless deleting is True.
+        """
         await set_request_context(db, instance_admin=True)
         organization = await db.scalar(
             select(Organization).where(Organization.slug == slug).with_for_update()
         )
         if organization is None:
             raise NotFoundError("Organization not found")
+        if organization.deleted_at is not None and not deleting:
+            raise _deleting()
         await self._bind(db, organization)
         return organization
 
@@ -227,3 +268,8 @@ class ProvisioningService:
                 details={"token": token.name, "slug": organization.slug},
             ),
         )
+
+
+def _deleting() -> ConflictError:
+    """Return the error for an organization that is being deleted."""
+    return ConflictError("The organization is being deleted", code="organization_deleting")
