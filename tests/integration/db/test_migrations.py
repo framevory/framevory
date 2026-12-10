@@ -59,7 +59,7 @@ async def test_search_revision_rolls_back_and_applies_again(
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0010"
+    assert version == "0011"
 
 
 async def test_dashboard_revision_rolls_back_and_applies_again(
@@ -93,7 +93,7 @@ async def test_dashboard_revision_rolls_back_and_applies_again(
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0010"
+    assert version == "0011"
 
 
 async def test_video_revision_rolls_back_and_applies_again(
@@ -190,6 +190,27 @@ async def test_provisioning_revision_rolls_back_and_applies_again(
         due = await connection.scalar(text("SELECT count(*) FROM due_source_refs('1 hour', 1)"))
     assert "service_tokens" not in tables
     assert (suspended, due) == (0, 0)
+    await upgrade_database(config.database, secrets)
+    async with owner_engine.connect() as connection:
+        assert await connection.run_sync(_schema_differences) == []
+
+
+async def test_export_revision_rolls_back_and_applies_again(
+    config: FramevoryConfig, secrets: SecretResolver, owner_engine: AsyncEngine
+) -> None:
+    """Revision 0011 removes the export table and its function, then applies again cleanly."""
+    async with owner_engine.begin() as connection:
+        await connection.run_sync(lambda sync: command.downgrade(alembic_config(sync), "0010"))
+        tables = set(
+            await connection.scalars(
+                text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+            )
+        )
+        functions = await connection.scalar(
+            text("SELECT count(*) FROM pg_proc WHERE proname = 'expired_export_refs'")
+        )
+    assert "organization_exports" not in tables
+    assert functions == 0
     await upgrade_database(config.database, secrets)
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []

@@ -92,6 +92,29 @@ details. **Instance > Organizations** marks these organizations as **Suspended**
 
 The create command shows the token once. Framevory keeps only a hash of it.
 
+## Export an organization
+
+Organization admins can export the organization on **Export**. The export is one ZIP file.
+Framevory makes it in the background and keeps it for 7 days. Then the file is deleted and
+you can start a new export.
+
+The ZIP file contains:
+
+| Path | Content |
+|---|---|
+| `originals/<asset id>/<file name>` | The original file of each upload. |
+| `framevory-export.json` | The organization, its sources, and each file with its caption and AI description, the collections, the events and the people tags. |
+
+Files of server folders, S3 buckets and cloud folders stay in their source. The JSON file
+lists them with their path, but the ZIP file does not contain them. Files of cloud folders
+with upstream permissions are not in the export, because Framevory cannot check those
+permissions for the export. Files in the trash are not in the export.
+
+The export contains all other files of the organization, also the files of restricted
+collections. Only organization admins can start and download an export. Each start and each
+download is recorded in the audit log of the organization. Limits and suspension do not
+stop an export.
+
 ## Audit log
 
 Each organization has an audit log for organization admins. Instance admins also see an

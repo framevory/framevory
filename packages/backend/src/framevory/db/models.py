@@ -5,6 +5,7 @@ from framevory.auth.models import OidcIdentity, PasswordReset, User, UserSession
 from framevory.collections.models import Collection, CollectionAsset, CollectionGrant
 from framevory.db.base import Base
 from framevory.events.models import Event, EventAsset
+from framevory.exports.models import OrganizationExport
 from framevory.jobs.models import Job
 from framevory.media.models import (
     Derivative,
@@ -66,6 +67,7 @@ __all__ = [
     "OidcIdentity",
     "OrgPolicy",
     "Organization",
+    "OrganizationExport",
     "OrganizationQuota",
     "PasswordReset",
     "Person",

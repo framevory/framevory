@@ -116,14 +116,14 @@ class ProvisioningService:
         self, db: AsyncSession, token: ServiceToken, slug: str, email: str
     ) -> IssuedInvitation:
         """Send a new admin invitation; earlier pending invitations of the address end."""
-        organization = await self._find(db, slug)
+        organization = await self.find(db, slug)
         issued = await self._invitations.issue(db, organization.id, None, email, Role.ADMIN)
         await self._record(db, token, "provisioning.owner_invitation", organization)
         return issued
 
     async def state(self, db: AsyncSession, slug: str) -> OrganizationState:
         """Return the organization, its member count, its limits and its use."""
-        organization = await self._find(db, slug)
+        organization = await self.find(db, slug)
         members = await db.scalar(
             select(func.count())
             .select_from(Membership)
@@ -140,7 +140,7 @@ class ProvisioningService:
             raise InvalidInputError(
                 "Ask for 1 to 366 days, with since before until", code="invalid_range"
             )
-        organization = await self._find(db, slug)
+        organization = await self.find(db, slug)
         start = datetime.combine(since, time.min, tzinfo=UTC)
         end = datetime.combine(until + timedelta(days=1), time.min, tzinfo=UTC)
         day = func.date(func.timezone("UTC", UsageEntry.occurred_at))
@@ -176,7 +176,7 @@ class ProvisioningService:
 
     async def suspend(self, db: AsyncSession, token: ServiceToken, slug: str) -> Organization:
         """Stop uploads, syncs, indexing, AI requests and new shares; reading stays open."""
-        organization = await self._find(db, slug)
+        organization = await self.find(db, slug)
         if organization.suspended_at is None:
             organization.suspended_at = utcnow()
             await self._record(db, token, "provisioning.organization.suspend", organization)
@@ -184,7 +184,7 @@ class ProvisioningService:
 
     async def resume(self, db: AsyncSession, token: ServiceToken, slug: str) -> Organization:
         """End a suspension and index again the assets that failed because of it."""
-        organization = await self._find(db, slug)
+        organization = await self.find(db, slug)
         if organization.suspended_at is not None:
             organization.suspended_at = None
             await enqueue_unindexed(
@@ -197,7 +197,7 @@ class ProvisioningService:
             await self._record(db, token, "provisioning.organization.resume", organization)
         return organization
 
-    async def _find(self, db: AsyncSession, slug: str) -> Organization:
+    async def find(self, db: AsyncSession, slug: str) -> Organization:
         """Return the organization of a slug, locked, and bind it to the transaction."""
         await set_request_context(db, instance_admin=True)
         organization = await db.scalar(

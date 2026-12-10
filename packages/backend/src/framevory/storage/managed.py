@@ -39,6 +39,14 @@ class ManagedStore:
         """Return the full key of the object that an upload writes."""
         return self.tenant_prefix(tenant_id) + self.upload_external_id(upload_id)
 
+    def object_key(self, tenant_id: UUID, external_id: str) -> str:
+        """Return the full key of an organization's object from its external id."""
+        return self.tenant_prefix(tenant_id) + external_id
+
+    def export_key(self, tenant_id: UUID, export_id: UUID) -> str:
+        """Return the key of an organization export archive."""
+        return f"{self.tenant_prefix(tenant_id)}exports/{export_id}.zip"
+
     def derivatives_prefix(self, tenant_id: UUID, asset_id: UUID) -> str:
         """Return the key prefix that holds every generated file of an asset."""
         return f"{self.tenant_prefix(tenant_id)}derivatives/{asset_id}/"

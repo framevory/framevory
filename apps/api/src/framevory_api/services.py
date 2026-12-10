@@ -23,6 +23,7 @@ from framevory.config.urls import redis_url
 from framevory.connectors.service import Connectors
 from framevory.db.engine import create_engine, database_url, session_factory
 from framevory.events.service import EventService
+from framevory.exports.service import ExportService
 from framevory.jobs.service import JobQueue
 from framevory.media.duplicates import DuplicateService
 from framevory.media.service import MediaService
@@ -86,6 +87,7 @@ class Services:
     quotas: QuotaService
     service_tokens: ServiceTokenService
     provisioning: ProvisioningService
+    exports: ExportService
     stack: AsyncExitStack
 
     @property
@@ -176,5 +178,6 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         quotas=quotas,
         service_tokens=ServiceTokenService(audit),
         provisioning=ProvisioningService(invitations, quotas, jobs, audit),
+        exports=ExportService(managed, jobs, audit),
         stack=stack,
     )

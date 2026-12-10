@@ -8,6 +8,12 @@ from framevory.audit.service import AuditLog
 from framevory.config.schema import FramevoryConfig
 from framevory.connectors.service import Connectors
 from framevory.events.suggest import SUGGEST_KIND, EventSuggester
+from framevory.exports.service import (
+    EXPIRE_KIND,
+    EXPORT_KIND,
+    ExportExpiry,
+    OrganizationExporter,
+)
 from framevory.jobs.maintenance import AssetPurge, UploadCleanup
 from framevory.jobs.runner import JobHandler
 from framevory.jobs.service import JobQueue, JobRequest
@@ -91,6 +97,8 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
         ),
         SUGGEST_KIND: EventSuggester(factory, config.events),
         SNAPSHOT_KIND: StorageSnapshots(factory),
+        EXPORT_KIND: OrganizationExporter(factory, managed),
+        EXPIRE_KIND: ExportExpiry(factory, managed),
         CLEANUP_KIND: DerivativeCleanup(managed),
         INDEX_KIND: AssetIndexer(
             factory,

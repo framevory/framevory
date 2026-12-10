@@ -20,6 +20,7 @@ import { AdminHealthPage, AdminJobsPage } from "../features/admin/SystemPages";
 import { OrgAiPage } from "../features/ai/OrgAiPage";
 import { ProvidersPage } from "../features/ai/ProvidersPage";
 import { UsagePage } from "../features/ai/UsagePage";
+import { ExportPage } from "../features/exports/ExportPage";
 import { InvitePage } from "../features/auth/InvitePage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { ResetPasswordPage } from "../features/auth/ResetPasswordPage";
@@ -164,6 +165,7 @@ const routes = [
   page("/org-admin/$orgSlug/jobs", signedIn(JobsPage)),
   page("/org-admin/$orgSlug/ai", signedIn(OrgAiPage)),
   page("/org-admin/$orgSlug/usage", signedIn(UsagePage)),
+  page("/org-admin/$orgSlug/export", signedIn(ExportPage)),
   page("/org-admin/$orgSlug/audit", signedIn(OrgAuditPage)),
   page("/settings", signedIn(SettingsPage)),
   createRoute({
