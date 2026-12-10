@@ -16,6 +16,44 @@ installation in `/opt/framevory`, or in the folder that holds its release.
 | `framevory compose ARGUMENTS...` | Run `docker compose` for this installation. |
 | `framevory version` | Print the installed version. |
 
+## Metrics
+
+Framevory can give metrics to Prometheus or to another monitoring system that reads the
+Prometheus text format. The endpoint is off until you create a token with the `metrics`
+scope:
+
+```bash
+docker compose exec api framevory-admin token create --name prometheus --scope metrics
+```
+
+The command shows the token once. Framevory sends nothing by itself: the monitoring system
+asks for the metrics. A Prometheus scrape configuration:
+
+```yaml
+scrape_configs:
+  - job_name: framevory
+    scheme: https
+    metrics_path: /api/v1/metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/framevory-token
+    static_configs:
+      - targets: ["media.example.com"]
+```
+
+| Metric | Content |
+|---|---|
+| `framevory_build_info{version}` | The running version. The value is always 1. |
+| `framevory_organizations{state}` | Organizations that are `active`, `suspended` or `deleting`. |
+| `framevory_jobs{kind,state}` | Background jobs by kind and state, also finished jobs. |
+| `framevory_jobs_oldest_waiting_seconds` | How long the oldest due job waits for a worker. A value that grows means that the workers cannot keep up. |
+| `framevory_assets{status}` | Files by status in all organizations. |
+| `framevory_stored_bytes` | Bytes of uploaded originals in managed storage. |
+| `framevory_ai_cost_today{currency}` | Estimated AI cost since midnight UTC. |
+
+The metrics are totals for the instance. They contain no organization names, file names,
+users or other content.
+
 ## Backups
 
 Framevory uses [restic](https://restic.net/) in a container. A snapshot contains:
