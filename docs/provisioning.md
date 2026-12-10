@@ -59,6 +59,7 @@ the organization: 1 to 63 lowercase letters, digits and hyphens.
 | `POST {slug}/resume` | Ends the suspension. |
 | `POST {slug}/exports` | Starts an export of the organization. |
 | `GET {slug}/exports/{export_id}` | Returns the state of an export. |
+| `DELETE {slug}?confirm={slug}` | Deletes a suspended organization and all its data. |
 
 ### Create or update
 
@@ -140,6 +141,31 @@ The token cannot download the ZIP file. An organization admin downloads it on **
 the web app. [Export an organization](administration.md#export-an-organization) describes
 its content.
 
+## Deletion
+
+`DELETE {slug}?confirm={slug}` deletes an organization. The organization must be suspended,
+and `confirm` must be the slug. Before you delete an organization, start an export and give
+the owner time to download it.
+
+The call answers `202` and sets `deleted_at`. At once, members cannot open the organization
+and its shared links stop working. A background job then:
+
+1. Stops the jobs of the organization. It waits until running jobs end.
+2. Deletes all objects of the organization in the managed bucket: uploads, previews and
+   exports.
+3. Deletes all records of the organization: files, collections, events, people tags,
+   shared links, members, invitations, settings, usage records and its audit log.
+
+After the job, `GET {slug}` answers `404` and the slug is free again. The instance audit log
+keeps the deletion request and the end of the purge, with the slug.
+
+Framevory never deletes files in server folders, S3 buckets or cloud folders. User accounts
+stay; an instance admin can disable accounts that have no organization. Backups keep the
+data until the backups expire.
+
+While the deletion runs, `GET {slug}` and a repeated `DELETE` still work. Other calls for the
+organization answer `409 organization_deleting`.
+
 ## Errors
 
 The errors use the format of [API errors](api-errors.md). These codes are specific to this
@@ -152,4 +178,7 @@ API:
 | 403 | `insufficient_scope` | The token does not have the `provisioning` scope. |
 | 404 | `not_found` | No organization has this slug. |
 | 422 | `validation_error` | The slug or a field of the body is not valid. |
+| 409 | `organization_not_suspended` | Suspend the organization before you delete it. |
+| 409 | `organization_deleting` | The organization is being deleted. |
 | 422 | `invalid_range` | `until` is before `since`, or the range is longer than 366 days. |
+| 422 | `confirmation_mismatch` | `confirm` is not the slug of the organization. |

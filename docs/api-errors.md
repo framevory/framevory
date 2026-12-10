@@ -80,6 +80,8 @@ response does not show whether a resource exists in another organization.
 | 409 | `event_not_confirmed` | Confirm the event before you add or remove files. |
 | 409 | `token_name_taken` | An active service token has this name. |
 | 409 | `export_not_ready` | The export is not ready, failed or expired. |
+| 409 | `organization_not_suspended` | Suspend the organization before you delete it. |
+| 409 | `organization_deleting` | The organization is being deleted. |
 | 422 | `validation_error` | A field is missing or has the wrong type. `errors` lists the fields. |
 | 422 | `invalid_input` | A value is not accepted. |
 | 422 | `invalid_email` | The email address is not valid. |
@@ -119,6 +121,7 @@ response does not show whether a resource exists in another organization.
 | 422 | `share_too_long` | The link lasts longer than the organization policy allows. |
 | 422 | `password_required` | The organization policy requires a password for links. |
 | 422 | `invalid_range` | The date range is not valid or is longer than 366 days. |
+| 422 | `confirmation_mismatch` | The confirmation is not the slug of the organization. |
 | 413 | `payload_too_large` | The request body is too large. |
 | 416 | `range_not_satisfiable` | The `Range` header is outside the file. |
 | 429 | `rate_limited` | Too many attempts. Wait for the time in the `Retry-After` header. |
