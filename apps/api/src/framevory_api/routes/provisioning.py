@@ -1,5 +1,6 @@
 from datetime import date
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Path, Query, Response, status
 
@@ -8,6 +9,7 @@ from framevory.provisioning.service import ProvisionRequest
 from framevory.quotas.models import UsageKind
 from framevory.quotas.service import Quotas
 from framevory_api.deps import Db, ProvisioningToken, ServicesDep
+from framevory_api.export_schemas import ExportOut
 from framevory_api.provisioning_schemas import (
     AiCostOut,
     DailyUsageOut,
@@ -20,6 +22,7 @@ from framevory_api.provisioning_schemas import (
     Slug,
     UsageAmountOut,
 )
+from framevory_api.routes.exports import export_out
 from framevory_api.routes.quotas import quota_status_out
 
 router = APIRouter(prefix="/provisioning", tags=["provisioning"])
@@ -131,3 +134,22 @@ async def resume_organization(
 ) -> ProvisionedOrganizationOut:
     """End a suspension and index again the files that it stopped."""
     return _organization(await services.provisioning.resume(db, token, slug))
+
+
+@router.post("/organizations/{slug}/exports", status_code=status.HTTP_202_ACCEPTED)
+async def start_export(
+    slug: SlugPath, token: ProvisioningToken, services: ServicesDep, db: Db
+) -> ExportOut:
+    """Start an export that the organization's admins download, or return the one in progress."""
+    organization = await services.provisioning.find(db, slug)
+    export = await services.exports.start(db, organization.id, token_name=token.name)
+    return export_out(export)
+
+
+@router.get("/organizations/{slug}/exports/{export_id}")
+async def export_state(
+    slug: SlugPath, export_id: UUID, token: ProvisioningToken, services: ServicesDep, db: Db
+) -> ExportOut:
+    """Return the state of an export."""
+    organization = await services.provisioning.find(db, slug)
+    return export_out(await services.exports.get(db, organization.id, export_id))
