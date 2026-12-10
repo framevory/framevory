@@ -79,6 +79,7 @@ response does not show whether a resource exists in another organization.
 | 409 | `event_not_suggested` | Only suggested events can be confirmed or dismissed. |
 | 409 | `event_not_confirmed` | Confirm the event before you add or remove files. |
 | 409 | `token_name_taken` | An active service token has this name. |
+| 409 | `export_not_ready` | The export is not ready, failed or expired. |
 | 422 | `validation_error` | A field is missing or has the wrong type. `errors` lists the fields. |
 | 422 | `invalid_input` | A value is not accepted. |
 | 422 | `invalid_email` | The email address is not valid. |

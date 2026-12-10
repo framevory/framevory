@@ -57,6 +57,8 @@ the organization: 1 to 63 lowercase letters, digits and hyphens.
 | `POST {slug}/owner-invitation` | Creates a new admin invitation. |
 | `POST {slug}/suspend` | Suspends the organization. |
 | `POST {slug}/resume` | Ends the suspension. |
+| `POST {slug}/exports` | Starts an export of the organization. |
+| `GET {slug}/exports/{export_id}` | Returns the state of an export. |
 
 ### Create or update
 
@@ -119,6 +121,24 @@ Members see a notice on each page of the organization. Instance admins see **Sus
 
 `POST {slug}/resume` ends the suspension. Framevory then indexes again the files that failed
 with `organization_suspended`. Both calls are safe to repeat.
+
+## Export
+
+`POST {slug}/exports` starts an export, also for a suspended organization. If an export of the
+organization is waiting or running, the call returns that export. The answer is `202` with
+the export:
+
+| Field | Content |
+|---|---|
+| `id` | The export id. |
+| `status` | `pending`, `running`, `ready`, `failed` or `expired`. |
+| `size`, `file_count`, `asset_count` | The size of the ZIP file, the copied files and the listed files, when it is ready. |
+| `error_code` | The reason when the status is `failed`. |
+| `expires_at` | When Framevory deletes the ZIP file, 7 days after it is ready. |
+
+The token cannot download the ZIP file. An organization admin downloads it on **Export** in
+the web app. [Export an organization](administration.md#export-an-organization) describes
+its content.
 
 ## Errors
 
