@@ -26,6 +26,7 @@ def _organization_out(organization: Organization, role: str) -> OrganizationOut:
         slug=organization.slug,
         role=Role(role),
         created_at=organization.created_at,
+        suspended=organization.suspended_at is not None,
     )
 
 

@@ -2136,6 +2136,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/provisioning/organizations/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Organization State
+         * @description Return the organization with its member count, limits and use.
+         */
+        get: operations["organization_state_api_v1_provisioning_organizations__slug__get"];
+        /**
+         * Provision Organization
+         * @description Create the organization once with an owner invitation, or update its name and limits.
+         */
+        put: operations["provision_organization_api_v1_provisioning_organizations__slug__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/provisioning/organizations/{slug}/owner-invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite Owner
+         * @description Issue a new admin invitation; earlier pending invitations of the address end.
+         */
+        post: operations["invite_owner_api_v1_provisioning_organizations__slug__owner_invitation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/provisioning/organizations/{slug}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Organization
+         * @description End a suspension and index again the files that it stopped.
+         */
+        post: operations["resume_organization_api_v1_provisioning_organizations__slug__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/provisioning/organizations/{slug}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend Organization
+         * @description Stop uploads, syncs, indexing, AI requests and new shares; members still read.
+         */
+        post: operations["suspend_organization_api_v1_provisioning_organizations__slug__suspend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/provisioning/organizations/{slug}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Organization Usage
+         * @description Return metered amounts and priced AI cost per UTC day, both days included.
+         */
+        get: operations["organization_usage_api_v1_provisioning_organizations__slug__usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/shares/current": {
         parameters: {
             query?: never;
@@ -2357,6 +2461,8 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
+            /** Suspended At */
+            suspended_at: string | null;
         };
         /**
          * AdminUserCreate
@@ -2420,6 +2526,21 @@ export interface components {
             /** Is Instance Admin */
             is_instance_admin?: boolean | null;
             status?: components["schemas"]["UserStatus"] | null;
+        };
+        /**
+         * AiCostOut
+         * @description The priced AI cost of one UTC day in one currency.
+         */
+        AiCostOut: {
+            /** Cost */
+            cost: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
         };
         /**
          * AiMode
@@ -2839,25 +2960,6 @@ export interface components {
             id: string;
             /** Is Instance Admin */
             is_instance_admin: boolean;
-        };
-        /**
-         * DailyUsageOut
-         * @description Requests and tokens of one UTC day.
-         */
-        DailyUsageOut: {
-            /**
-             * Day
-             * Format: date
-             */
-            day: string;
-            /** Failures */
-            failures: number;
-            /** Input Tokens */
-            input_tokens: number;
-            /** Output Tokens */
-            output_tokens: number;
-            /** Requests */
-            requests: number;
         };
         /**
          * DescriptionOut
@@ -3562,6 +3664,18 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Slug */
             slug: string;
+            /** Suspended */
+            suspended: boolean;
+        };
+        /**
+         * OrganizationStateOut
+         * @description An organization with its member count, limits and use.
+         */
+        OrganizationStateOut: {
+            /** Member Count */
+            member_count: number;
+            organization: components["schemas"]["ProvisionedOrganizationOut"];
+            quota: components["schemas"]["QuotaStatusOut"];
         };
         /**
          * OrganizationUpdate
@@ -3589,6 +3703,27 @@ export interface components {
             /** Model */
             model: string;
             provider: components["schemas"]["ProviderName"];
+        };
+        /**
+         * OwnerInvitationIn
+         * @description The address that becomes an admin of the organization.
+         */
+        OwnerInvitationIn: {
+            /** Email */
+            email: string;
+        };
+        /**
+         * OwnerInvitationOut
+         * @description A one-time invitation link for the owner.
+         */
+        OwnerInvitationOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Invitation Url */
+            invitation_url: string;
         };
         /**
          * PasswordChangeRequest
@@ -3684,6 +3819,50 @@ export interface components {
          * @enum {string}
          */
         ProviderName: "openai" | "gemini" | "anthropic" | "ollama" | "vllm";
+        /**
+         * ProvisionIn
+         * @description The organization a control plane wants; leave quotas out to keep the current limits.
+         */
+        ProvisionIn: {
+            /** Name */
+            name: string;
+            /** Owner Email */
+            owner_email: string;
+            quotas?: components["schemas"]["QuotasIn"] | null;
+        };
+        /**
+         * ProvisionOut
+         * @description The result of a provisioning call; the invitation link is shown only when created.
+         */
+        ProvisionOut: {
+            /** Created */
+            created: boolean;
+            /** Invitation Url */
+            invitation_url: string | null;
+            organization: components["schemas"]["ProvisionedOrganizationOut"];
+        };
+        /**
+         * ProvisionedOrganizationOut
+         * @description An organization as a control plane sees it.
+         */
+        ProvisionedOrganizationOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Suspended At */
+            suspended_at: string | null;
+        };
         /**
          * PublicAssetOut
          * @description An asset as people with a share link see it.
@@ -4390,12 +4569,32 @@ export interface components {
          */
         UploadStatus: "open" | "verifying" | "completed" | "failed" | "aborted";
         /**
+         * UsageAmountOut
+         * @description A metered amount of one UTC day.
+         */
+        UsageAmountOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            kind: components["schemas"]["UsageKind"];
+            /** Quantity */
+            quantity: number;
+        };
+        /**
+         * UsageKind
+         * @description What a usage entry counts.
+         * @enum {string}
+         */
+        UsageKind: "image_indexed" | "video_seconds_indexed" | "egress_bytes" | "storage_bytes";
+        /**
          * UsageOut
          * @description The organization's AI usage since a time.
          */
         UsageOut: {
             /** Daily */
-            daily: components["schemas"]["DailyUsageOut"][];
+            daily: components["schemas"]["framevory_api__ai_schemas__DailyUsageOut"][];
             /**
              * Since
              * Format: date-time
@@ -4485,6 +4684,45 @@ export interface components {
             transcript_status: components["schemas"]["TranscriptStatus"];
             /** Video Codec */
             video_codec: string;
+        };
+        /**
+         * DailyUsageOut
+         * @description Requests and tokens of one UTC day.
+         */
+        framevory_api__ai_schemas__DailyUsageOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Failures */
+            failures: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Requests */
+            requests: number;
+        };
+        /**
+         * DailyUsageOut
+         * @description Metered amounts and AI cost per UTC day, for billing.
+         */
+        framevory_api__provisioning_schemas__DailyUsageOut: {
+            /** Ai Cost */
+            ai_cost: components["schemas"]["AiCostOut"][];
+            /** Amounts */
+            amounts: components["schemas"]["UsageAmountOut"][];
+            /**
+             * Since
+             * Format: date
+             */
+            since: string;
+            /**
+             * Until
+             * Format: date
+             */
+            until: string;
         };
     };
     responses: never;
@@ -8695,6 +8933,212 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuotaStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    organization_state_api_v1_provisioning_organizations__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    provision_organization_api_v1_provisioning_organizations__slug__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProvisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProvisionOut"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProvisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invite_owner_api_v1_provisioning_organizations__slug__owner_invitation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerInvitationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerInvitationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_organization_api_v1_provisioning_organizations__slug__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProvisionedOrganizationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suspend_organization_api_v1_provisioning_organizations__slug__suspend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProvisionedOrganizationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    organization_usage_api_v1_provisioning_organizations__slug__usage_get: {
+        parameters: {
+            query: {
+                since: string;
+                until: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["framevory_api__provisioning_schemas__DailyUsageOut"];
                 };
             };
             /** @description Validation Error */
