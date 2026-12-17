@@ -1,0 +1,2 @@
+# Fake value in the log hygiene test, not a secret.
+88800088edc9dfbe90d2b4cb487913fb6750391b:tests/integration/api/test_log_hygiene.py:generic-api-key:16
