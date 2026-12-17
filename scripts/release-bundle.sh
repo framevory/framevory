@@ -5,18 +5,20 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly repo_root
 readonly compose_file="$repo_root/deploy/compose/compose.yaml"
+readonly published_key="$repo_root/deploy/release-key.pub"
 readonly third_party=(POSTGRES REDIS RUSTFS RESTIC)
 
 usage() {
   cat <<'EOF'
 Usage: scripts/release-bundle.sh --version VERSION --registry PREFIX --key KEY [--out DIR]
-                                  [--allow-dirty]
+                                  [--allow-dirty] [--allow-other-key]
 
   --version VERSION   Release version, for example 1.0.0
-  --registry PREFIX   Image name prefix, for example ghcr.io/example/framevory
+  --registry PREFIX   Image name prefix, for example ghcr.io/framevory
   --key KEY           Ed25519 private key (PEM) that signs SHA256SUMS
   --out DIR           Output folder (default: dist/release)
   --allow-dirty       Accept uncommitted changes (tests only)
+  --allow-other-key   Accept a key other than deploy/release-key.pub (tests only)
   --new-key KEY       Create an Ed25519 private key at KEY and stop
 EOF
 }
@@ -52,7 +54,7 @@ build_and_push() {
 }
 
 main() {
-  local version="" registry="" key="" out="$repo_root/dist/release" dirty=false
+  local version="" registry="" key="" out="$repo_root/dist/release" dirty=false other_key=false
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --version) version="${2:?}"; shift ;;
@@ -60,6 +62,7 @@ main() {
       --key) key="${2:?}"; shift ;;
       --out) out="${2:?}"; shift ;;
       --allow-dirty) dirty=true ;;
+      --allow-other-key) other_key=true ;;
       --new-key)
         [[ ! -e "${2:?}" ]] || die "$2 exists already"
         (umask 077 && openssl genpkey -algorithm ed25519 -out "$2")
@@ -76,6 +79,10 @@ main() {
   [[ -f "$key" ]] || die "--key must name the private signing key" 2
   [[ "$dirty" == true || -z "$(git -C "$repo_root" status --porcelain)" ]] ||
     die "commit or remove every change first: the source archive and images use HEAD"
+  local public
+  public="$(openssl pkey -in "$key" -pubout | tr -d '\r')"
+  [[ "$other_key" == true || "$public" == "$(<"$published_key")" ]] ||
+    die "--key does not belong to deploy/release-key.pub"
 
   local bundle="$out/framevory-$version" backend web name
   rm -rf -- "${bundle:?}" "$bundle.tar.gz"
@@ -96,7 +103,7 @@ main() {
   install -m 0644 "$repo_root/LICENSE" "$bundle/LICENSE"
   install -m 0644 "$repo_root/docs/third-party-licenses.md" "$bundle/THIRD-PARTY-LICENSES.md"
   "$repo_root/scripts/generate-sbom.sh" "$bundle" >&2
-  openssl pkey -in "$key" -pubout -out "$bundle/release-key.pub"
+  printf '%s\n' "$public" >"$bundle/release-key.pub"
   (
     cd "$bundle"
     sha256sum install.sh framevory compose.yaml release.env release-key.pub LICENSE \

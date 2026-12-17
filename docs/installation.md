@@ -36,7 +36,15 @@ The installer checks the signature and the checksums before it changes the serve
 a bundle with a changed file, an extra file or a symbolic link. It keeps the public key of the
 first installation; updates must be signed with the same key.
 
-Compare the public key with the key that the project publishes before the first installation.
+Before the first installation, compare the key of the bundle with the
+[published release key](../SECURITY.md#release-signing-key):
+
+```bash
+openssl pkey -pubin -in framevory-1.0.0/release-key.pub -outform DER | sha256sum
+```
+
+The result must be the published fingerprint. The images of a release come from
+`ghcr.io/framevory` and are pinned by digest in `release.env`.
 
 ## Install
 
