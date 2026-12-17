@@ -1,0 +1,183 @@
+from contextlib import AsyncExitStack
+from dataclasses import dataclass
+
+import httpx
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+
+from framevory.ai.wiring import AiServices, build_ai_services
+from framevory.assets.favorites import FavoriteService
+from framevory.assets.service import AssetService
+from framevory.audit.service import AuditLog
+from framevory.auth.admin import UserAdminService
+from framevory.auth.oidc import OidcService
+from framevory.auth.passwords import Passwords
+from framevory.auth.service import AuthService
+from framevory.auth.sessions import SessionService
+from framevory.collections.service import CollectionService
+from framevory.common.crypto import SecretBox
+from framevory.common.ratelimit import FailureLimiter
+from framevory.config.schema import FramevoryConfig
+from framevory.config.secrets import SecretResolver
+from framevory.config.urls import redis_url
+from framevory.connectors.service import Connectors
+from framevory.db.engine import create_engine, database_url, session_factory
+from framevory.events.service import EventService
+from framevory.exports.service import ExportService
+from framevory.jobs.service import JobQueue
+from framevory.media.duplicates import DuplicateService
+from framevory.media.service import MediaService
+from framevory.orgs.groups import GroupService
+from framevory.orgs.invitations import InvitationService
+from framevory.orgs.policies import PolicyService
+from framevory.orgs.service import OrganizationService
+from framevory.people.service import PeopleService
+from framevory.provisioning.service import ProvisioningService
+from framevory.provisioning.tokens import ServiceTokenService
+from framevory.quotas.service import QuotaService
+from framevory.search.assistant import AssistantService
+from framevory.search.service import QueryEmbedder, SearchService
+from framevory.shares.service import ShareService
+from framevory.shares.session import ShareSessionCodec
+from framevory.sources.connect import CloudConnectService
+from framevory.sources.service import SourceService
+from framevory.storage.managed import ManagedStore, open_managed_store
+from framevory.system.setup import SetupService
+from framevory.uploads.service import UploadService
+
+
+@dataclass(frozen=True)
+class Services:
+    """Process-wide resources shared by all requests."""
+
+    config: FramevoryConfig
+    engine: AsyncEngine
+    session_factory: async_sessionmaker[AsyncSession]
+    redis: Redis
+    sessions: SessionService
+    passwords: Passwords
+    audit: AuditLog
+    auth: AuthService
+    organizations: OrganizationService
+    invitations: InvitationService
+    groups: GroupService
+    setup: SetupService
+    user_admin: UserAdminService
+    oidc: OidcService
+    http: httpx.AsyncClient
+    managed: ManagedStore
+    jobs: JobQueue
+    sources: SourceService
+    connectors: Connectors
+    cloud_connect: CloudConnectService
+    uploads: UploadService
+    assets: AssetService
+    media: MediaService
+    duplicates: DuplicateService
+    ai: AiServices
+    search: SearchService
+    assistant: AssistantService
+    policies: PolicyService
+    favorites: FavoriteService
+    collections: CollectionService
+    events: EventService
+    people: PeopleService
+    shares: ShareService
+    share_sessions: ShareSessionCodec
+    quotas: QuotaService
+    service_tokens: ServiceTokenService
+    provisioning: ProvisioningService
+    exports: ExportService
+    stack: AsyncExitStack
+
+    @property
+    def secure_cookies(self) -> bool:
+        """Mark cookies Secure when the instance is served over HTTPS."""
+        return self.config.instance.public_url.scheme == "https"
+
+    def public_link(self, path: str) -> str:
+        """Build an absolute link to a page of the web application."""
+        return str(self.config.instance.public_url).rstrip("/") + path
+
+    async def close(self) -> None:
+        """Release storage, database and Redis connections."""
+        await self.stack.aclose()
+        await self.http.aclose()
+        await self.redis.aclose()
+        await self.engine.dispose()
+
+
+async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Services:
+    """Create the shared resources from configuration and open managed storage."""
+    stack = AsyncExitStack()
+    managed = await stack.enter_async_context(open_managed_store(config.storage.managed, secrets))
+    engine = create_engine(database_url(config.database, secrets))
+    factory = session_factory(engine)
+    redis = Redis.from_url(redis_url(config.redis, secrets))
+    security = config.security
+    sessions = SessionService(security)
+    passwords = Passwords(security.min_password_length)
+    audit = AuditLog(factory)
+    limiter = FailureLimiter(redis, security.login_window_minutes * 60)
+    auth = AuthService(security, sessions, passwords, limiter, audit)
+    organizations = OrganizationService(audit)
+    invitations = InvitationService(security, audit)
+    http = httpx.AsyncClient(timeout=10.0, follow_redirects=False)
+    master_key = secrets.resolve(security.secret_key_ref).get_secret_value().encode()
+    box = SecretBox(master_key)
+    jobs = JobQueue()
+    connectors = Connectors(config.connectors, secrets, box, http, factory)
+    sources = SourceService(config.storage, box, managed, jobs, audit, connectors)
+    assets = AssetService(audit)
+    quotas = QuotaService(audit)
+    ai = build_ai_services(config.ai, secrets, box, factory, audit, redis, http, quotas)
+    profiles = [settings.profile for settings in config.ai.embedding_profiles()]
+    embedder = QueryEmbedder(ai.gateway, redis, config.search, profiles) if profiles else None
+    search = SearchService(config.search, embedder)
+    policies = PolicyService(audit)
+    collections = CollectionService(assets, audit)
+    events = EventService(assets, jobs, audit)
+    share_limiter = FailureLimiter(redis, config.sharing.window_minutes * 60)
+    return Services(
+        config=config,
+        engine=engine,
+        session_factory=factory,
+        redis=redis,
+        sessions=sessions,
+        passwords=passwords,
+        audit=audit,
+        auth=auth,
+        organizations=organizations,
+        invitations=invitations,
+        groups=GroupService(audit),
+        setup=SetupService(passwords, organizations, audit),
+        user_admin=UserAdminService(auth, sessions, audit),
+        oidc=OidcService(config.auth.oidc, secrets, redis, audit, http),
+        http=http,
+        managed=managed,
+        jobs=jobs,
+        sources=sources,
+        connectors=connectors,
+        cloud_connect=CloudConnectService(connectors, sources, redis),
+        uploads=UploadService(config.storage, managed, sources, jobs, quotas, audit),
+        assets=assets,
+        media=MediaService(assets, jobs, audit, profiles),
+        duplicates=DuplicateService(audit),
+        ai=ai,
+        search=search,
+        assistant=AssistantService(config.search.assistant, ai.gateway, search),
+        policies=policies,
+        favorites=FavoriteService(assets),
+        collections=collections,
+        events=events,
+        people=PeopleService(assets, policies, audit),
+        shares=ShareService(
+            config.sharing, assets, collections, events, policies, share_limiter, audit
+        ),
+        share_sessions=ShareSessionCodec(master_key),
+        quotas=quotas,
+        service_tokens=ServiceTokenService(audit),
+        provisioning=ProvisioningService(invitations, quotas, jobs, audit),
+        exports=ExportService(managed, jobs, audit),
+        stack=stack,
+    )

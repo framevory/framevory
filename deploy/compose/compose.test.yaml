@@ -1,0 +1,62 @@
+name: framevory-test
+
+x-test-secrets: &test-secrets
+  FRAMEVORY_SECRET_DB_OWNER_PASSWORD: test-owner-password
+  FRAMEVORY_SECRET_DB_APP_PASSWORD: test-app-password
+  FRAMEVORY_SECRET_REDIS_PASSWORD: test-redis-password
+  FRAMEVORY_SECRET_STORAGE_ACCESS_KEY: testaccesskey
+  FRAMEVORY_SECRET_STORAGE_SECRET_KEY: test-storage-secret-key
+  FRAMEVORY_SECRET_INSTANCE_SECRET_KEY: test-instance-secret-key-not-for-production
+
+services:
+  tests:
+    image: framevory/backend-dev:local
+    build:
+      context: ../..
+      dockerfile: deploy/docker/backend.Dockerfile
+      target: dev
+    working_dir: /app
+    environment:
+      <<: *test-secrets
+      FRAMEVORY_INTEGRATION: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_USER: framevory_owner
+      POSTGRES_DB: framevory
+      POSTGRES_PASSWORD: test-owner-password
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "framevory_owner", "-d", "framevory"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8.12.1-alpine
+    command: ["redis-server", "--requirepass", "test-redis-password", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "test-redis-password", "--no-auth-warning", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: testaccesskey
+      RUSTFS_SECRET_KEY: test-storage-secret-key
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9000/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

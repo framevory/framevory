@@ -1,0 +1,42 @@
+schema_version: 1
+instance:
+  name: Framevory
+  public_url: https://media.example.com
+  telemetry: false
+  registration: invitation
+storage:
+  managed:
+    type: s3
+    endpoint: http://rustfs:9000
+    bucket: framevory-media
+    access_key_ref: storage_access_key
+    secret_key_ref: storage_secret_key
+  local_roots:
+    - id: archive
+      display_name: Photo archive
+      path: /media/local
+      organizations: [my-studio]
+  max_upload_bytes: 53687091200
+ai:
+  mode: external
+  tasks:
+    vision: {provider: openai, model: select-a-vision-model, secret_ref: ai_default}
+    embedding: {provider: openai, model: select-an-embedding-model, profile: text-v1, dimensions: 1024, secret_ref: ai_default}
+    assistant: {provider: openai, model: select-an-assistant-model, secret_ref: ai_default}
+    transcription: {provider: openai, model: select-a-transcription-model, secret_ref: ai_default}
+  allow_org_overrides: false
+backup:
+  enabled: true
+  schedule: "0 3 * * *"
+  destination_ref: backup_target
+security:
+  session_idle_hours: 168
+  session_absolute_hours: 720
+  min_password_length: 12
+auth:
+  oidc:
+    - id: corp
+      display_name: Corp SSO
+      issuer: https://login.example.com/realms/corp
+      client_id: framevory
+      client_secret_ref: oidc_corp_secret

@@ -1,0 +1,46 @@
+schema_version: 1
+instance:
+  name: Framevory (development, fake AI)
+  public_url: http://localhost:8088
+ai:
+  mode: hybrid
+  tasks:
+    vision:
+      provider: openai
+      model: fake-vision
+      base_url: http://fake-ai:8000/v1
+      secret_ref: fake_ai_key
+      requests_per_minute: 120
+      pricing:
+        currency: EUR
+        input_per_million_tokens: "2.5"
+        output_per_million_tokens: "10"
+    embedding:
+      provider: openai
+      model: fake-embedding
+      base_url: http://fake-ai:8000/v1
+      secret_ref: fake_ai_key
+      profile: fake-text-v1
+      dimensions: 256
+    assistant:
+      provider: openai
+      model: fake-assistant
+      base_url: http://fake-ai:8000/v1
+      secret_ref: fake_ai_key
+    transcription:
+      provider: openai
+      model: fake-transcription
+      base_url: http://fake-ai:8000/v1
+      secret_ref: fake_ai_key
+  allow_org_overrides: true
+  org_providers: [vllm]
+  org_endpoints: [http://fake-ai:8000/v1]
+connectors:
+  allow_insecure_http: true
+  google_drive:
+    client_id: fake-client
+    client_secret_ref: fake_cloud_secret
+    authorize_url: http://localhost:8089/auth
+    token_url: http://fake-cloud:8000/token
+    revoke_url: http://fake-cloud:8000/revoke
+    api_url: http://fake-cloud:8000/drive/v3

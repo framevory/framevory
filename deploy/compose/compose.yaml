@@ -1,0 +1,315 @@
+name: framevory
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-backend: &backend
+  image: ${FRAMEVORY_BACKEND_IMAGE:-${FRAMEVORY_IMAGE_PREFIX:-framevory}/backend:${FRAMEVORY_VERSION:-dev}}
+  restart: unless-stopped
+  logging: *logging
+  environment:
+    FRAMEVORY_CONFIG: /etc/framevory/framevory.yaml
+  volumes:
+    - ${FRAMEVORY_CONFIG_FILE:-./framevory.yaml}:/etc/framevory/framevory.yaml:ro
+  secrets:
+    - db_app_password
+    - db_owner_password
+    - redis_password
+    - storage_access_key
+    - storage_secret_key
+    - instance_secret_key
+    - ai_default
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  caddy:
+    image: ${FRAMEVORY_WEB_IMAGE:-${FRAMEVORY_IMAGE_PREFIX:-framevory}/web:${FRAMEVORY_VERSION:-dev}}
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "${FRAMEVORY_HTTP_BIND:-80}:80"
+      - "${FRAMEVORY_HTTPS_BIND:-443}:443"
+    environment:
+      FRAMEVORY_SITE_ADDRESS: ${FRAMEVORY_SITE_ADDRESS:-:80}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge
+    depends_on:
+      api:
+        condition: service_healthy
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: ["framevory-admin", "db", "upgrade"]
+    networks:
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    networks:
+      - edge
+      - data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: ${FRAMEVORY_API_MEMORY:-1g}
+
+  worker:
+    <<: *backend
+    environment:
+      FRAMEVORY_CONFIG: /etc/framevory/framevory.yaml
+      TMPDIR: /var/tmp/framevory
+    volumes:
+      - ${FRAMEVORY_CONFIG_FILE:-./framevory.yaml}:/etc/framevory/framevory.yaml:ro
+      - worker_scratch:/var/tmp/framevory
+    command:
+      - celery
+      - -A
+      - framevory_worker.main
+      - worker
+      - --queues
+      - sync,media_cpu,inference,embeddings,maintenance
+      - --concurrency
+      - "${FRAMEVORY_WORKER_CONCURRENCY:-2}"
+      - --loglevel
+      - INFO
+    networks:
+      - egress
+      - data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A framevory_worker.main inspect ping --timeout 10 -d celery@$$HOSTNAME"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: ${FRAMEVORY_WORKER_MEMORY:-2g}
+
+  scheduler:
+    <<: *backend
+    command: ["python", "-m", "framevory_worker.scheduler"]
+    networks:
+      - data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  postgres:
+    image: ${FRAMEVORY_POSTGRES_IMAGE:-pgvector/pgvector:1.0.0-pg18}
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: framevory_owner
+      POSTGRES_DB: framevory
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_owner_password
+    secrets:
+      - db_owner_password
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    networks:
+      - data
+    shm_size: 256m
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "framevory_owner", "-d", "framevory"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: ${FRAMEVORY_POSTGRES_MEMORY:-1g}
+
+  redis:
+    image: ${FRAMEVORY_REDIS_IMAGE:-redis:8.12.1-alpine}
+    restart: unless-stopped
+    logging: *logging
+    command:
+      - sh
+      - -c
+      - printf 'requirepass %s\n' "$$(cat /run/secrets/redis_password)" > /tmp/redis.conf && exec redis-server /tmp/redis.conf --appendonly yes --dir /data
+    secrets:
+      - redis_password
+    volumes:
+      - redis_data:/data
+    networks:
+      - data
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$(cat /run/secrets/redis_password)\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: ${FRAMEVORY_REDIS_MEMORY:-256m}
+
+  rustfs:
+    image: ${FRAMEVORY_RUSTFS_IMAGE:-rustfs/rustfs:1.0.7}
+    profiles: ["bundled-storage"]
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ACCESS_KEY_FILE: /run/secrets/storage_access_key
+      RUSTFS_SECRET_KEY_FILE: /run/secrets/storage_secret_key
+    secrets:
+      - storage_access_key
+      - storage_secret_key
+    volumes:
+      - rustfs_data:/data
+    networks:
+      - edge
+      - data
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: ${FRAMEVORY_RUSTFS_MEMORY:-1g}
+
+  backup:
+    image: ${FRAMEVORY_RESTIC_IMAGE:-restic/restic:0.20.0}
+    profiles: ["ops"]
+    restart: "no"
+    logging: *logging
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ -s /run/secrets/backup_s3_access_key ]; then
+          AWS_ACCESS_KEY_ID="$$(cat /run/secrets/backup_s3_access_key)"
+          AWS_SECRET_ACCESS_KEY="$$(cat /run/secrets/backup_s3_secret_key)"
+          export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+        fi
+        exec restic "$$@"
+      - restic
+    environment:
+      RESTIC_REPOSITORY_FILE: /run/secrets/backup_target
+      RESTIC_PASSWORD_FILE: /run/secrets/backup_password
+      RESTIC_CACHE_DIR: /cache
+    secrets:
+      - backup_target
+      - backup_password
+      - backup_s3_access_key
+      - backup_s3_secret_key
+    volumes:
+      - ${FRAMEVORY_BACKUP_DIR:-./backup/repository}:/repository
+      - ${FRAMEVORY_BACKUP_STAGING:-./backup/staging}:/staging
+      - ${FRAMEVORY_RESTORE_DIR:-./backup/restore}:/restore
+      - restic_cache:/cache
+    networks:
+      - egress
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+
+secrets:
+  db_app_password:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/db_app_password
+  db_owner_password:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/db_owner_password
+  redis_password:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/redis_password
+  storage_access_key:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/storage_access_key
+  storage_secret_key:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/storage_secret_key
+  instance_secret_key:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/instance_secret_key
+  ai_default:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/ai_default
+  backup_target:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/backup_target
+  backup_password:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/backup_password
+  backup_s3_access_key:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/backup_s3_access_key
+  backup_s3_secret_key:
+    file: ${FRAMEVORY_SECRETS_DIR:-./secrets}/backup_s3_secret_key
+
+volumes:
+  postgres_data:
+  redis_data:
+  rustfs_data:
+  worker_scratch:
+  caddy_data:
+  caddy_config:
+  restic_cache:
+
+networks:
+  edge:
+  egress:
+  data:
+    internal: true

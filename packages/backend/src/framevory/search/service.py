@@ -1,0 +1,574 @@
+import array
+import asyncio
+import hashlib
+import logging
+import math
+from collections import defaultdict
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, time, timedelta
+from enum import StrEnum
+from uuid import UUID
+
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
+from sqlalchemy import ColumnElement, Select, cast, exists, func, literal, select
+from sqlalchemy.dialects.postgresql import REGCONFIG
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from framevory.ai.gateway import AiGateway
+from framevory.assets.access import asset_visible
+from framevory.assets.models import Asset, AssetStatus, Favorite
+from framevory.collections.models import CollectionAsset
+from framevory.common.errors import DomainError
+from framevory.config.schema import SearchConfig
+from framevory.events.models import EventAsset
+from framevory.media.models import (
+    Description,
+    Embedding,
+    EmbeddingProfile,
+    SegmentEmbedding,
+    SegmentKind,
+    VideoSegment,
+)
+from framevory.orgs.access import OrgAccess
+from framevory.people.models import AssetPerson
+from framevory.search.models import SearchDocument
+from framevory.search.profiles import active_profile, named_profile
+from framevory.search.query import (
+    Orientation,
+    ParsedFilter,
+    ParsedQuery,
+    SearchFilters,
+    normalize,
+    parse_query,
+)
+
+logger = logging.getLogger(__name__)
+
+type SegmentSelect = Select[UUID, UUID, str, int, int, str, bool]
+
+HIDDEN_STATUSES = (AssetStatus.DELETED, AssetStatus.MISSING)
+SQUARE_TOLERANCE = 0.02
+SUMMARY_CHARS = 300
+EXCERPT_CHARS = 200
+MAX_HIT_SEGMENTS = 3
+TEXT_CONFIG = "english"
+
+
+class SearchMode(StrEnum):
+    """How a search found its results."""
+
+    HYBRID = "hybrid"
+    KEYWORD = "keyword"
+    FILTERS = "filters"
+
+
+class MatchedField(StrEnum):
+    """Evidence for why an asset is a result."""
+
+    NAME = "name"
+    FOLDER = "folder"
+    DESCRIPTION = "description"
+    SEMANTIC = "semantic"
+    SCENE = "scene"
+    SPEECH = "speech"
+
+
+@dataclass(frozen=True)
+class SearchRequest:
+    """Text, explicit filters and the page to return; a profile name overrides the active one."""
+
+    query: str
+    filters: SearchFilters = field(default_factory=SearchFilters)
+    parse_query: bool = True
+    limit: int = 50
+    offset: int = 0
+    profile: str | None = None
+
+
+@dataclass(frozen=True)
+class SegmentMatch:
+    """A scene or a stretch of speech of a video that matched a query."""
+
+    id: UUID
+    asset_id: UUID
+    kind: SegmentKind
+    start_ms: int
+    end_ms: int
+    text: str
+    has_keyframe: bool
+
+
+@dataclass(frozen=True)
+class SearchHit:
+    """One authorized result with its score, evidence and best video moments."""
+
+    asset: Asset
+    score: float
+    matched_fields: tuple[MatchedField, ...]
+    summary: str | None
+    segments: tuple[SegmentMatch, ...] = ()
+
+
+@dataclass(frozen=True)
+class QueryVector:
+    """The unit vector of a query and the profile it belongs to."""
+
+    profile: EmbeddingProfile
+    vector: list[float]
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    """A page of results and what the search applied."""
+
+    hits: list[SearchHit]
+    next_offset: int | None
+    mode: SearchMode
+    text: str
+    filters: SearchFilters
+    parsed: tuple[ParsedFilter, ...]
+
+
+def fuse(rankings: Sequence[Sequence[UUID]], k: int) -> list[tuple[UUID, float]]:
+    """Combine ranked lists with reciprocal rank fusion, best first."""
+    scores: dict[UUID, float] = defaultdict(float)
+    for ranking in rankings:
+        for position, asset_id in enumerate(ranking, start=1):
+            scores[asset_id] += 1.0 / (k + position)
+    return sorted(scores.items(), key=lambda item: (-item[1], str(item[0])))
+
+
+def _first_assets(segments: Sequence[SegmentMatch], limit: int) -> list[UUID]:
+    """Rank assets by their best matching segment."""
+    ranking = list(dict.fromkeys(segment.asset_id for segment in segments))
+    return ranking[:limit]
+
+
+def best_segments(
+    rankings: Sequence[Sequence[SegmentMatch]], k: int
+) -> dict[UUID, tuple[SegmentMatch, ...]]:
+    """Fuse segment rankings and keep the best few segments of each asset."""
+    found = {segment.id: segment for ranking in rankings for segment in ranking}
+    fused = fuse([[segment.id for segment in ranking] for ranking in rankings], k)
+    grouped: dict[UUID, list[SegmentMatch]] = defaultdict(list)
+    for segment_id, _ in fused:
+        segment = found[segment_id]
+        if len(grouped[segment.asset_id]) < MAX_HIT_SEGMENTS:
+            grouped[segment.asset_id].append(segment)
+    return {asset_id: tuple(segments) for asset_id, segments in grouped.items()}
+
+
+def asset_date() -> ColumnElement[datetime]:
+    """Return the date of an asset: capture time, else file time, else when it was added."""
+    return func.coalesce(Asset.captured_at, Asset.modified_at, Asset.created_at)
+
+
+def conditions(access: OrgAccess, filters: SearchFilters) -> list[ColumnElement[bool]]:
+    """Return the authorization and filter conditions that every search query applies."""
+    result: list[ColumnElement[bool]] = [
+        Asset.tenant_id == access.tenant_id,
+        asset_visible(access),
+        Asset.status.not_in(HIDDEN_STATUSES),
+    ]
+    if filters.media is not None:
+        result.append(Asset.media_type.like(f"{filters.media}/%"))
+    if filters.orientation is not None:
+        tolerance = func.greatest(Asset.width, Asset.height) * SQUARE_TOLERANCE
+        result.append(
+            {
+                Orientation.LANDSCAPE: Asset.width - Asset.height > tolerance,
+                Orientation.PORTRAIT: Asset.height - Asset.width > tolerance,
+                Orientation.SQUARE: func.abs(Asset.width - Asset.height) <= tolerance,
+            }[filters.orientation]
+        )
+    if filters.captured_from is not None:
+        result.append(asset_date() >= _start_of(filters.captured_from))
+    if filters.captured_to is not None and filters.captured_to < date.max:
+        result.append(asset_date() < _start_of(filters.captured_to + timedelta(days=1)))
+    if filters.source_ids:
+        result.append(Asset.source_id.in_(filters.source_ids))
+    if filters.collection_id is not None:
+        result.append(
+            exists().where(
+                CollectionAsset.tenant_id == Asset.tenant_id,
+                CollectionAsset.asset_id == Asset.id,
+                CollectionAsset.collection_id == filters.collection_id,
+            )
+        )
+    if filters.event_id is not None:
+        result.append(
+            exists().where(
+                EventAsset.tenant_id == Asset.tenant_id,
+                EventAsset.asset_id == Asset.id,
+                EventAsset.event_id == filters.event_id,
+            )
+        )
+    if filters.person_id is not None:
+        result.append(
+            exists().where(
+                AssetPerson.tenant_id == Asset.tenant_id,
+                AssetPerson.asset_id == Asset.id,
+                AssetPerson.person_id == filters.person_id,
+            )
+        )
+    if filters.favorites:
+        result.append(
+            exists().where(
+                Favorite.tenant_id == Asset.tenant_id,
+                Favorite.asset_id == Asset.id,
+                Favorite.user_id == access.user_id,
+            )
+        )
+    return result
+
+
+def _start_of(day: date) -> datetime:
+    """Return midnight UTC at the start of a day."""
+    return datetime.combine(day, time.min, UTC)
+
+
+def _parsed_names(parsed: ParsedQuery, applied: SearchFilters) -> tuple[ParsedFilter, ...]:
+    """Keep the names of parsed filters that the request did not replace."""
+    found = parsed.filters
+    kept = {
+        "media": found.media == applied.media,
+        "orientation": found.orientation == applied.orientation,
+        "captured": (found.captured_from, found.captured_to)
+        == (applied.captured_from, applied.captured_to),
+    }
+    return tuple(name for name in parsed.parsed if kept[name])
+
+
+def _any_words(text: str) -> str:
+    """Return the words of a query joined so that any one of them matches."""
+    words = [word.strip('"').lstrip("-") for word in text.split()]
+    return " or ".join(word for word in words if word and word.lower() != "or")
+
+
+class QueryEmbedder:
+    """Embed search text with the active profile, with a short cache and a time limit."""
+
+    def __init__(
+        self, gateway: AiGateway, redis: Redis, config: SearchConfig, profiles: Collection[str]
+    ) -> None:
+        self._gateway = gateway
+        self._redis = redis
+        self._timeout = config.query_timeout_seconds
+        self._ttl = config.query_cache_seconds
+        self._profiles = frozenset(profiles)
+
+    def serves(self, profile: EmbeddingProfile) -> bool:
+        """Return whether this process has a provider for the profile."""
+        return profile.name in self._profiles
+
+    async def vector(
+        self, tenant_id: UUID, profile: EmbeddingProfile, text: str
+    ) -> list[float] | None:
+        """Return the unit vector of a query, or None when the provider cannot answer."""
+        digest = hashlib.sha256(text.encode()).hexdigest()
+        key = f"search:query:{tenant_id}:{profile.id}:{digest}"
+        cached = await self._cached(key)
+        if cached is not None and len(cached) == profile.dimensions:
+            return cached
+        try:
+            embedded = await asyncio.wait_for(
+                self._gateway.embed(tenant_id, [text], purpose="search", profile=profile.name),
+                self._timeout,
+            )
+        except (DomainError, TimeoutError) as exc:
+            logger.warning("Semantic search is unavailable: %s", getattr(exc, "code", "timeout"))
+            return None
+        values = embedded.vectors[0]
+        norm = math.sqrt(sum(value * value for value in values))
+        if len(values) != profile.dimensions or not norm or not math.isfinite(norm):
+            return None
+        vector = [value / norm for value in values]
+        if self._ttl:
+            try:
+                await self._redis.set(key, array.array("f", vector).tobytes(), ex=self._ttl)
+            except RedisError:
+                logger.warning("The query cache is unavailable")
+        return vector
+
+    async def _cached(self, key: str) -> list[float] | None:
+        """Read a cached query vector; a cache failure only costs a provider call."""
+        try:
+            data = await self._redis.get(key)
+        except RedisError:
+            return None
+        values = array.array("f")
+        if not isinstance(data, bytes) or not data or len(data) % values.itemsize:
+            return None
+        values.frombytes(data)
+        return list(values)
+
+
+class SearchService:
+    """Hybrid search over the assets that a member may see."""
+
+    def __init__(self, config: SearchConfig, embedder: QueryEmbedder | None) -> None:
+        self._config = config
+        self._embedder = embedder
+
+    async def search(
+        self, db: AsyncSession, access: OrgAccess, request: SearchRequest
+    ) -> SearchResult:
+        """Return one page of results; filters and access apply before ranking."""
+        parsed = (
+            parse_query(request.query)
+            if request.parse_query
+            else ParsedQuery(normalize(request.query))
+        )
+        filters = parsed.filters.merged(request.filters)
+        names = _parsed_names(parsed, filters)
+        where = conditions(access, filters)
+        text = parsed.text
+        if not text or not await self._has_terms(db, text):
+            hits, more = await self._listing(db, access.tenant_id, where, request)
+            next_offset = request.offset + request.limit if more else None
+            return SearchResult(hits, next_offset, SearchMode.FILTERS, "", filters, names)
+        lexical, fields = await self._lexical(db, where, text)
+        spoken = await self._segment_lexical(db, where, text)
+        for segment in spoken:
+            kind = MatchedField.SCENE if segment.kind == SegmentKind.SCENE else MatchedField.SPEECH
+            _add_field(fields, segment.asset_id, kind)
+        rankings = [lexical, _first_assets(spoken, self._config.max_candidates)]
+        moments = [spoken]
+        query = await self._query_vector(db, access, text, request.profile)
+        if query is not None:
+            semantic = await self._semantic(db, where, query)
+            similar = await self._segment_semantic(db, where, query)
+            for asset_id in [*semantic, *(segment.asset_id for segment in similar)]:
+                _add_field(fields, asset_id, MatchedField.SEMANTIC)
+            rankings += [semantic, _first_assets(similar, self._config.max_candidates)]
+            moments.append(similar)
+        mode = SearchMode.KEYWORD if query is None else SearchMode.HYBRID
+        fused = fuse(rankings, self._config.rrf_k)
+        page = fused[request.offset : request.offset + request.limit]
+        more = len(fused) > request.offset + request.limit
+        segments = best_segments(moments, self._config.rrf_k)
+        hits = await self._hits(db, access.tenant_id, where, page, fields, segments)
+        next_offset = request.offset + request.limit if more else None
+        return SearchResult(hits, next_offset, mode, text, filters, names)
+
+    async def semantic_available(self, db: AsyncSession) -> bool:
+        """Return whether an active profile exists that this process can embed with."""
+        if self._embedder is None:
+            return False
+        profile = await active_profile(db)
+        return profile is not None and self._embedder.serves(profile)
+
+    @staticmethod
+    async def _has_terms(db: AsyncSession, text: str) -> bool:
+        """Return whether the text keeps any search word after stop words are removed."""
+        count = await db.scalar(
+            select(func.numnode(func.websearch_to_tsquery(_text_config(), text)))
+        )
+        return bool(count)
+
+    async def _lexical(
+        self, db: AsyncSession, where: list[ColumnElement[bool]], text: str
+    ) -> tuple[list[UUID], dict[UUID, tuple[MatchedField, ...]]]:
+        """Rank documents that contain every query word; note which fields hold any word."""
+        query = func.websearch_to_tsquery(_text_config(), text)
+        any_query = func.websearch_to_tsquery(_text_config(), _any_words(text))
+        rank = func.ts_rank_cd(SearchDocument.document, query)
+        rows = await db.execute(
+            select(
+                Asset.id,
+                SearchDocument.name.bool_op("@@")(any_query),
+                SearchDocument.folder.bool_op("@@")(any_query),
+                SearchDocument.content.bool_op("@@")(any_query),
+            )
+            .join(
+                SearchDocument,
+                (SearchDocument.tenant_id == Asset.tenant_id)
+                & (SearchDocument.asset_id == Asset.id),
+            )
+            .where(*where, SearchDocument.document.bool_op("@@")(query))
+            .order_by(rank.desc(), Asset.id)
+            .limit(self._config.max_candidates)
+        )
+        ranking: list[UUID] = []
+        fields: dict[UUID, tuple[MatchedField, ...]] = {}
+        for asset_id, in_name, in_folder, in_content in rows:
+            ranking.append(asset_id)
+            fields[asset_id] = tuple(
+                field
+                for field, matched in (
+                    (MatchedField.NAME, in_name),
+                    (MatchedField.FOLDER, in_folder),
+                    (MatchedField.DESCRIPTION, in_content),
+                )
+                if matched
+            )
+        return ranking, fields
+
+    async def _segment_lexical(
+        self, db: AsyncSession, where: list[ColumnElement[bool]], text: str
+    ) -> list[SegmentMatch]:
+        """Rank video segments whose text contains every query word."""
+        query = func.websearch_to_tsquery(_text_config(), text)
+        rank = func.ts_rank_cd(VideoSegment.document, query)
+        statement = (
+            _segment_select()
+            .where(*where, VideoSegment.document.bool_op("@@")(query))
+            .order_by(rank.desc(), VideoSegment.id)
+        )
+        return await self._segments(db, statement)
+
+    async def _query_vector(
+        self, db: AsyncSession, access: OrgAccess, text: str, profile_name: str | None
+    ) -> QueryVector | None:
+        """Embed the query, or return None when vectors are unavailable."""
+        if self._embedder is None:
+            return None
+        profile = await (named_profile(db, profile_name) if profile_name else active_profile(db))
+        if profile is None or not self._embedder.serves(profile):
+            return None
+        vector = await self._embedder.vector(access.tenant_id, profile, text)
+        return None if vector is None else QueryVector(profile, vector)
+
+    async def _semantic(
+        self, db: AsyncSession, where: list[ColumnElement[bool]], query: QueryVector
+    ) -> list[UUID]:
+        """Rank assets by vector similarity."""
+        distance = Embedding.vector.cosine_distance(query.vector)
+        rows = await db.scalars(
+            select(Asset.id)
+            .join(
+                Embedding,
+                (Embedding.tenant_id == Asset.tenant_id) & (Embedding.asset_id == Asset.id),
+            )
+            .where(
+                *where,
+                Embedding.profile_id == query.profile.id,
+                distance <= 1 - self._config.min_similarity,
+            )
+            .order_by(distance, Asset.id)
+            .limit(self._config.max_candidates)
+        )
+        return list(rows)
+
+    async def _segment_semantic(
+        self, db: AsyncSession, where: list[ColumnElement[bool]], query: QueryVector
+    ) -> list[SegmentMatch]:
+        """Rank video segments by vector similarity."""
+        distance = SegmentEmbedding.vector.cosine_distance(query.vector)
+        statement = (
+            _segment_select()
+            .join(
+                SegmentEmbedding,
+                (SegmentEmbedding.tenant_id == VideoSegment.tenant_id)
+                & (SegmentEmbedding.segment_id == VideoSegment.id),
+            )
+            .where(
+                *where,
+                SegmentEmbedding.profile_id == query.profile.id,
+                distance <= 1 - self._config.min_similarity,
+            )
+            .order_by(distance, VideoSegment.id)
+        )
+        return await self._segments(db, statement)
+
+    async def _segments(self, db: AsyncSession, statement: SegmentSelect) -> list[SegmentMatch]:
+        """Run a segment ranking with room for a few segments per candidate asset."""
+        rows = await db.execute(statement.limit(self._config.max_candidates * MAX_HIT_SEGMENTS))
+        return [
+            SegmentMatch(segment_id, asset_id, SegmentKind(kind), start, end, excerpt, keyframe)
+            for segment_id, asset_id, kind, start, end, excerpt, keyframe in rows
+        ]
+
+    @staticmethod
+    async def _listing(
+        db: AsyncSession,
+        tenant_id: UUID,
+        where: list[ColumnElement[bool]],
+        request: SearchRequest,
+    ) -> tuple[list[SearchHit], bool]:
+        """List assets that pass the filters, newest first."""
+        rows = list(
+            await db.scalars(
+                select(Asset)
+                .where(*where)
+                .order_by(asset_date().desc(), Asset.id.desc())
+                .offset(request.offset)
+                .limit(request.limit + 1)
+            )
+        )
+        page = rows[: request.limit]
+        summaries = await _summaries(db, tenant_id, [asset.id for asset in page])
+        hits = [SearchHit(asset, 0.0, (), summaries.get(asset.id)) for asset in page]
+        return hits, len(rows) > request.limit
+
+    @staticmethod
+    async def _hits(
+        db: AsyncSession,
+        tenant_id: UUID,
+        where: list[ColumnElement[bool]],
+        page: list[tuple[UUID, float]],
+        fields: dict[UUID, tuple[MatchedField, ...]],
+        segments: dict[UUID, tuple[SegmentMatch, ...]],
+    ) -> list[SearchHit]:
+        """Load the assets of a page in rank order; access is checked again."""
+        ids = [asset_id for asset_id, _ in page]
+        assets = {
+            asset.id: asset
+            for asset in await db.scalars(select(Asset).where(*where, Asset.id.in_(ids)))
+        }
+        summaries = await _summaries(db, tenant_id, ids)
+        return [
+            SearchHit(
+                assets[asset_id],
+                score,
+                fields.get(asset_id, ()),
+                summaries.get(asset_id),
+                segments.get(asset_id, ()),
+            )
+            for asset_id, score in page
+            if asset_id in assets
+        ]
+
+
+def _add_field(
+    fields: dict[UUID, tuple[MatchedField, ...]], asset_id: UUID, matched: MatchedField
+) -> None:
+    """Note one more kind of evidence for an asset."""
+    current = fields.get(asset_id, ())
+    if matched not in current:
+        fields[asset_id] = (*current, matched)
+
+
+def _segment_select() -> SegmentSelect:
+    """Select segment matches of the assets that the joined conditions allow."""
+    return select(
+        VideoSegment.id,
+        VideoSegment.asset_id,
+        VideoSegment.kind,
+        VideoSegment.start_ms,
+        VideoSegment.end_ms,
+        func.left(VideoSegment.text, EXCERPT_CHARS),
+        VideoSegment.keyframe_key.is_not(None),
+    ).join(Asset, (Asset.tenant_id == VideoSegment.tenant_id) & (Asset.id == VideoSegment.asset_id))
+
+
+def _text_config() -> ColumnElement[str]:
+    """Return the text search configuration of search documents."""
+    return cast(literal(TEXT_CONFIG), REGCONFIG)
+
+
+async def _summaries(db: AsyncSession, tenant_id: UUID, ids: Sequence[UUID]) -> dict[UUID, str]:
+    """Return the start of the human caption, else of the AI description, of each asset."""
+    if not ids:
+        return {}
+    rows = await db.execute(
+        select(Asset.id, func.coalesce(Asset.caption, Description.data["description"].astext))
+        .outerjoin(
+            Description,
+            (Description.tenant_id == Asset.tenant_id) & (Description.asset_id == Asset.id),
+        )
+        .where(Asset.tenant_id == tenant_id, Asset.id.in_(ids))
+    )
+    return {asset_id: text[:SUMMARY_CHARS] for asset_id, text in rows if text}

@@ -1,0 +1,37 @@
+[project]
+name = "framevory"
+version = "0.1.0"
+description = "Framevory domain modules shared by the API and workers."
+license = "AGPL-3.0-only"
+requires-python = ">=3.12"
+dependencies = [
+    "aiobotocore>=2.23",
+    "alembic>=1.16",
+    "argon2-cffi>=25.1",
+    "asyncpg>=0.30",
+    "av>=19.0",
+    "cryptography>=44",
+    "defusedxml>=0.7",
+    "httpx>=0.28",
+    "numpy>=2.3",
+    "pgvector>=0.5",
+    "pi-heif>=1.4",
+    "pillow>=13.0",
+    "pydantic>=2.10",
+    "pyjwt[crypto]>=2.10",
+    "pyyaml>=6.0",
+    "rawpy>=0.28",
+    "redis>=6.0",
+    "resvg-py>=0.5",
+    "sqlalchemy[asyncio]>=2.1",
+]
+
+[project.scripts]
+framevory-admin = "framevory.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/framevory"]

@@ -1,0 +1,18 @@
+x-backend-build: &backend-build
+  context: ../..
+  dockerfile: deploy/docker/backend.Dockerfile
+  target: runtime
+
+services:
+  caddy:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/web.Dockerfile
+  api:
+    build: *backend-build
+  worker:
+    build: *backend-build
+  scheduler:
+    build: *backend-build
+  migrate:
+    build: *backend-build
