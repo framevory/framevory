@@ -42,10 +42,14 @@ license inventory and CycloneDX SBOMs (`scripts/generate-sbom.sh`). The script a
 source archive of the release commit next to the bundle:
 
 ```bash
-scripts/release-bundle.sh --new-key /secure/release.pem   # once; keep the key offline
-scripts/release-bundle.sh --version 1.0.0 --registry ghcr.io/example/framevory \
+scripts/release-bundle.sh --version 1.0.0 --registry ghcr.io/framevory \
   --key /secure/release.pem
 ```
+
+The script refuses a key that does not belong to `deploy/release-key.pub`. Only the maintainer
+holds the private key. `--new-key` creates a key; a new key also needs a new
+`deploy/release-key.pub` and a new fingerprint in `SECURITY.md`, and installations refuse
+updates that it signs.
 
 Before a release:
 
