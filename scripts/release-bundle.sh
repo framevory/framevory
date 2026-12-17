@@ -11,12 +11,13 @@ readonly third_party=(POSTGRES REDIS RUSTFS RESTIC)
 usage() {
   cat <<'EOF'
 Usage: scripts/release-bundle.sh --version VERSION --registry PREFIX --key KEY [--out DIR]
-                                  [--allow-dirty] [--allow-other-key]
+                                  [--source-url URL] [--allow-dirty] [--allow-other-key]
 
   --version VERSION   Release version, for example 1.0.0
   --registry PREFIX   Image name prefix, for example ghcr.io/framevory
   --key KEY           Ed25519 private key (PEM) that signs SHA256SUMS
   --out DIR           Output folder (default: dist/release)
+  --source-url URL    Source repository, written to the image labels
   --allow-dirty       Accept uncommitted changes (tests only)
   --allow-other-key   Accept a key other than deploy/release-key.pub (tests only)
   --new-key KEY       Create an Ed25519 private key at KEY and stop
@@ -48,19 +49,22 @@ remote_digest() {
 build_and_push() {
   local name="$1" dockerfile="$2" reference="$registry/$1:$version"
   shift 2
-  docker build --file "$repo_root/deploy/docker/$dockerfile" --tag "$reference" "$@" "$repo_root" >&2
+  docker build --file "$repo_root/deploy/docker/$dockerfile" --tag "$reference" "${labels[@]}" "$@" \
+    "$repo_root" >&2
   docker push --quiet "$reference" >&2
   pushed_digest "$reference" || die "the registry did not report a digest for $reference"
 }
 
 main() {
-  local version="" registry="" key="" out="$repo_root/dist/release" dirty=false other_key=false
+  local version="" registry="" key="" out="$repo_root/dist/release" source_url="" dirty=false
+  local other_key=false
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --version) version="${2:?}"; shift ;;
       --registry) registry="${2:?}"; shift ;;
       --key) key="${2:?}"; shift ;;
       --out) out="${2:?}"; shift ;;
+      --source-url) source_url="${2:?}"; shift ;;
       --allow-dirty) dirty=true ;;
       --allow-other-key) other_key=true ;;
       --new-key)
@@ -83,6 +87,13 @@ main() {
   public="$(openssl pkey -in "$key" -pubout | tr -d '\r')"
   [[ "$other_key" == true || "$public" == "$(<"$published_key")" ]] ||
     die "--key does not belong to deploy/release-key.pub"
+
+  local -a labels=(
+    --label "org.opencontainers.image.version=$version"
+    --label "org.opencontainers.image.revision=$(git -C "$repo_root" rev-parse HEAD)"
+    --label "org.opencontainers.image.licenses=AGPL-3.0-only"
+  )
+  [[ -z "$source_url" ]] || labels+=(--label "org.opencontainers.image.source=$source_url")
 
   local bundle="$out/framevory-$version" backend web name
   rm -rf -- "${bundle:?}" "$bundle.tar.gz"

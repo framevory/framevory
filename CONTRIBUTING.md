@@ -36,32 +36,40 @@ It takes about 25 minutes on an 8-core machine. The work files stay in `dist/e2e
 
 ## Releases
 
-`scripts/release-bundle.sh` builds the images, pushes them, pins every image by digest and
-signs the bundle with an Ed25519 key. The bundle also holds the license, the third-party
-license inventory and CycloneDX SBOMs (`scripts/generate-sbom.sh`). The script also writes a
-source archive of the release commit next to the bundle:
+A version tag on `main` starts the release workflow (`.github/workflows/release.yml`). It runs
+all checks and the installer test, builds the images, pushes them to `ghcr.io/framevory`, pins
+every image by digest, signs the bundle and publishes a GitHub release with the bundle, the
+source archive and the public key. The bundle also holds the license, the third-party license
+inventory and CycloneDX SBOMs (`scripts/generate-sbom.sh`).
+
+To make a release:
+
+1. Set the version in `packages/backend/src/framevory/__init__.py`, in the `pyproject.toml`
+   files and in `apps/web/package.json`, then run `uv lock` and `npm install --package-lock-only`
+   in `apps/web`. `scripts/check-version.sh VERSION` checks every file.
+2. Move the `Unreleased` entries of `CHANGELOG.md` under `## [VERSION] - DATE`.
+3. Merge the release into `main`, then tag it and push the tag:
+
+   ```bash
+   git tag -a v1.0.0 -m "Framevory 1.0.0"
+   git push origin v1.0.0
+   ```
+
+A tag with a suffix, for example `v1.1.0-rc.1`, makes a pre-release. The workflow stops before it
+publishes anything when the tag is not on `main`, a version field differs, or `CHANGELOG.md` has
+no section for the version.
+
+The signing key is the secret `RELEASE_SIGNING_KEY` of the `release` environment, which only
+version tags can use. `scripts/release-bundle.sh` refuses a key that does not belong to
+`deploy/release-key.pub`. The script also runs on a computer with Docker:
 
 ```bash
 scripts/release-bundle.sh --version 1.0.0 --registry ghcr.io/framevory \
-  --key /secure/release.pem
+  --key /secure/release.pem --source-url https://github.com/framevory/framevory
 ```
 
-The script refuses a key that does not belong to `deploy/release-key.pub`. Only the maintainer
-holds the private key. `--new-key` creates a key; a new key also needs a new
-`deploy/release-key.pub` and a new fingerprint in `SECURITY.md`, and installations refuse
-updates that it signs.
-
-Before a release:
-
-1. Start from a clean checkout of `main` that contains the release.
-2. Run the checks: `scripts/check-backend.sh`, `scripts/check-web.sh`, `scripts/check-shell.sh`,
-   `scripts/check-dependencies.sh` and `scripts/check-licenses.sh`.
-3. Run the installer test: `bash tests/e2e/installer/run.sh`.
-4. Set the version in `packages/backend/src/framevory/__init__.py`, in the `pyproject.toml`
-   files and in `apps/web/package.json`.
-5. Move the `Unreleased` entries of `CHANGELOG.md` under the new version and its date.
-6. Tag the commit `vVERSION`, build the bundle, and publish the bundle, the source archive and
-   the public key.
+`--new-key` creates a key. A new key also needs a new `deploy/release-key.pub` and a new
+fingerprint in `SECURITY.md`, and installations refuse updates that it signs.
 
 ## Code style
 

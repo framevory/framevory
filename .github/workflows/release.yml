@@ -1,0 +1,116 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/check-version.sh
+      - scripts/release-bundle.sh
+      - scripts/release-notes.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/ci.yml
+
+  installer:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/installer-e2e.yml
+
+  release:
+    if: github.event_name == 'push'
+    needs: [checks, installer]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check the tag, the versions and the release notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$version" >>"$GITHUB_ENV"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main ||
+            { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+          scripts/check-version.sh "$version"
+          scripts/release-notes.sh "$version" >"$RUNNER_TEMP/notes.md"
+      - name: Sign in to the container registry
+        env:
+          TOKEN: ${{ github.token }}
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+      - name: Build, push and sign
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          key="$RUNNER_TEMP/release-key.pem"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$RELEASE_SIGNING_KEY" >"$key")
+          scripts/release-bundle.sh --version "$VERSION" --registry "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" \
+            --key "$key" --source-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+      - name: Check that the images are public
+        run: |
+          docker logout ghcr.io
+          for name in BACKEND WEB; do
+            image="$(sed -n "s/^FRAMEVORY_${name}_IMAGE=//p" "dist/release/framevory-$VERSION/release.env")"
+            docker buildx imagetools inspect "$image" >/dev/null ||
+              { echo "::error::$image needs a login; make the package public and run this job again"; exit 1; }
+          done
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=()
+          [[ "$VERSION" != *-* ]] || prerelease=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Framevory $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" "${prerelease[@]}" \
+            "dist/release/framevory-$VERSION.tar.gz" "dist/release/framevory-$VERSION-source.tar.gz" \
+            deploy/release-key.pub
+
+  dry-run:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      registry:
+        image: registry:3
+        ports:
+          - 5000:5000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the versions and the release notes
+        run: |
+          scripts/check-version.sh "$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' packages/backend/src/framevory/__init__.py)"
+          scripts/release-notes.sh Unreleased >/dev/null
+      - name: Build, push and sign with a test key
+        run: |
+          openssl genpkey -algorithm ed25519 -out "$RUNNER_TEMP/test-key.pem"
+          scripts/release-bundle.sh --version 0.0.0-dryrun --registry localhost:5000/framevory \
+            --key "$RUNNER_TEMP/test-key.pem" --allow-other-key --source-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+      - name: Verify the bundle and the pushed images
+        working-directory: dist/release/framevory-0.0.0-dryrun
+        run: |
+          openssl pkeyutl -verify -pubin -inkey release-key.pub -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
+          sha256sum --check --quiet SHA256SUMS
+          accept="application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json"
+          accept+=",application/vnd.docker.distribution.manifest.v2+json"
+          for name in BACKEND WEB; do
+            image="$(sed -n "s/^FRAMEVORY_${name}_IMAGE=localhost:5000\///p" release.env)"
+            curl -fsS -o /dev/null -H "Accept: $accept" "http://localhost:5000/v2/${image%@*}/manifests/${image#*@}"
+            docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' \
+              "localhost:5000/${image%@*}:0.0.0-dryrun" | grep -qx "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          done

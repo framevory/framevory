@@ -21,7 +21,8 @@ tested.
 
 ## Release bundle
 
-Each release is a signed bundle, `framevory-VERSION.tar.gz`. It contains:
+Each release is a signed bundle, `framevory-VERSION.tar.gz`, on the
+[releases page](https://github.com/framevory/framevory/releases). It contains:
 
 | File | Purpose |
 |---|---|
