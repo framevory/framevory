@@ -81,7 +81,7 @@ third_party_sources() {
     --show --showformat '${Package} ${Version} ${source:Package}\n' |
     sort >"$dir/debian-packages-backend.txt"
   debian_packages "$registry/web:$version" >"$dir/debian-packages-web.txt"
-  tar -C "$out" --owner=0 --group=0 --numeric-owner -cf "$dir.tar" "$name"
+  (cd "$out" && tar --owner=0 --group=0 --numeric-owner -cf "$name.tar" "$name")
   rm -rf -- "${dir:?}"
 }
 
@@ -159,7 +159,7 @@ main() {
       THIRD-PARTY-LICENSES.md sbom-python.cdx.json sbom-web.cdx.json >SHA256SUMS
     openssl pkeyutl -sign -inkey "$key" -rawin -in SHA256SUMS -out SHA256SUMS.sig
   )
-  tar -C "$out" --owner=0 --group=0 --numeric-owner -czf "$bundle.tar.gz" "framevory-$version"
+  (cd "$out" && tar --owner=0 --group=0 --numeric-owner -czf "framevory-$version.tar.gz" "framevory-$version")
   git -C "$repo_root" archive --format=tar.gz --prefix="framevory-$version-source/" \
     --output="$out/framevory-$version-source.tar.gz" HEAD
   echo "Bundle: $bundle.tar.gz"
