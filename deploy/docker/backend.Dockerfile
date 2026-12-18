@@ -41,6 +41,8 @@ RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
     --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-editable \
     && rm -rf packages apps \
     && install -d -o framevory -g framevory -m 0700 /var/tmp/framevory
+ARG FRAMEVORY_SOURCE_URL=""
+ENV FRAMEVORY_SOURCE_URL=$FRAMEVORY_SOURCE_URL
 USER framevory
 EXPOSE 8000
 CMD ["uvicorn", "framevory_api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
