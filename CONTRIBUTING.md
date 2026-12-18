@@ -39,8 +39,8 @@ It takes about 25 minutes on an 8-core machine. The work files stay in `dist/e2e
 A version tag on `main` starts the release workflow (`.github/workflows/release.yml`). It runs
 all checks and the installer test, builds the images, pushes them to `ghcr.io/framevory`, pins
 every image by digest, signs the bundle and publishes a GitHub release with the bundle, the
-source archive and the public key. The bundle also holds the license, the third-party license
-inventory and CycloneDX SBOMs (`scripts/generate-sbom.sh`).
+source archive, the third-party sources and the public key. The bundle also holds the license,
+the third-party license inventory and CycloneDX SBOMs (`scripts/generate-sbom.sh`).
 
 To make a release:
 
@@ -70,6 +70,21 @@ scripts/release-bundle.sh --version 1.0.0 --registry ghcr.io/framevory \
 
 `--new-key` creates a key. A new key also needs a new `deploy/release-key.pub` and a new
 fingerprint in `SECURITY.md`, and installations refuse updates that it signs.
+
+## Third-party notices
+
+`third_party/manifest.toml` lists the native libraries inside the Python wheels, their licenses
+and their source archives with SHA-256 sums, and the Caddy build of the web image. The images
+ship the notices of `third_party/notices/`. When a wheel with native code, Caddy or Go changes,
+update the manifest, then generate the notices again and check both images:
+
+```bash
+scripts/third-party.sh notices
+scripts/third-party.sh check framevory/backend:dev framevory/web:dev
+```
+
+The continuous integration pipeline and the release run the same check. The release also
+publishes the source archives of the manifest (`scripts/third-party.sh sources DIR`).
 
 ## Code style
 

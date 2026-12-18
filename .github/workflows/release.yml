@@ -11,6 +11,10 @@ on:
       - scripts/check-version.sh
       - scripts/release-bundle.sh
       - scripts/release-notes.sh
+      - scripts/third-party.sh
+      - scripts/third_party.py
+      - third_party/**
+      - deploy/docker/**
 
 permissions:
   contents: read
@@ -79,7 +83,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Framevory $VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md" "${prerelease[@]}" \
             "dist/release/framevory-$VERSION.tar.gz" "dist/release/framevory-$VERSION-source.tar.gz" \
-            deploy/release-key.pub
+            "dist/release/framevory-$VERSION-third-party-sources.tar" deploy/release-key.pub
 
   dry-run:
     if: github.event_name == 'pull_request'
@@ -114,3 +118,11 @@ jobs:
             docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' \
               "localhost:5000/${image%@*}:0.0.0-dryrun" | grep -qx "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           done
+      - name: Verify the third-party sources
+        working-directory: dist/release
+        run: |
+          tar -xf framevory-0.0.0-dryrun-third-party-sources.tar
+          cd framevory-0.0.0-dryrun-third-party-sources
+          sha256sum --check --quiet SHA256SUMS
+          grep -q '^libc6 ' debian-packages-backend.txt
+          grep -q '^base-files ' debian-packages-web.txt

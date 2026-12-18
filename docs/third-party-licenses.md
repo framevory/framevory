@@ -6,10 +6,27 @@ each package declares. `scripts/check-licenses.sh` writes it from `uv.lock` and
 
 Licenses outside this list need a review before a release: 0BSD, Apache-2.0, BSD-2-Clause, BSD-3-Clause, CC0-1.0, HPND, ISC, LGPL-2.1-or-later, LGPL-3.0-or-later, MIT, MIT-0, MIT-CMU, MPL-2.0, PSF-2.0, Unlicense, Zlib.
 
-Some Python wheels contain native libraries with their own licenses: `av` (FFmpeg with
-libx264 and libopus), `pi-heif` (libheif and libde265), `rawpy` (LibRaw). The container
-images also contain their base distribution, PostgreSQL with pgvector, Redis, RustFS, Caddy
-and restic. The project reviews these with counsel before a release.
+## Native libraries and images
+
+Some Python wheels contain native libraries with their own licenses. The most important are
+FFmpeg with the GPL-2.0-or-later encoders x264 and x265 in `av`, libheif and libde265
+(LGPL-3.0-or-later) in `pi-heif`, and LibRaw (LGPL-2.1) in `rawpy`. Framevory uses the GPL
+libraries under GPL-3.0-or-later, which is compatible with its AGPL-3.0-only license.
+`third_party/manifest.toml` lists these libraries, and CI checks the list against the
+images. The license texts are in the images:
+
+- backend: `/usr/share/doc/framevory/third-party-notices.txt`, the `*.dist-info/licenses`
+  folders of the Python packages, and `/usr/share/doc/*/copyright` for Debian packages
+- web: `/usr/share/doc/framevory/third-party-notices.txt` for Caddy and its Go modules,
+  and `/third-party-licenses.txt` of the web app for its npm packages
+
+Each release has the file `framevory-VERSION-third-party-sources.tar` with the source
+archives, patches and build scripts of the GPL and LGPL libraries, and the lists of Debian
+packages in both images.
+
+The Compose file also starts images that their publishers distribute: PostgreSQL with
+pgvector (PostgreSQL License), Redis (RSALv2, SSPLv1 or AGPLv3, at the user's choice),
+RustFS (Apache-2.0) and restic (BSD-2-Clause).
 
 ## Python packages
 
