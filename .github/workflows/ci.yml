@@ -41,6 +41,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/dev-stack.sh up --detach --build --wait --wait-timeout 300
       - run: scripts/smoke-test.sh http://127.0.0.1:8088
+      - run: scripts/third-party.sh check framevory/backend:dev framevory/web:dev
       - if: failure()
         run: scripts/dev-stack.sh logs --no-color --tail 200
       - if: always()
