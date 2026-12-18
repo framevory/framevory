@@ -514,3 +514,41 @@ license = "MIT"
 package = "uvloop"
 sdist = "uvloop"
 notices = ["vendor/libuv/LICENSE*"]
+
+# The web image: Caddy from the image in deploy/docker/web.Dockerfile, the Framevory health
+# check program, and the web app, whose npm notices the web build writes itself.
+
+[web]
+caddy = "2.11.9"
+go = "go1.27.3"
+# SHA-256 of the module list in the Caddy binary (go version -m).
+modules-sha256 = "497de9623e5e38b82b6811210f51c866b047e6c746bee411b9251cc0e3f6e430"
+preamble = """
+This file holds the license notices of Caddy and the Go modules and Go standard library
+inside it. Other notices in this image:
+- Framevory (AGPL-3.0-only): /usr/share/doc/framevory/LICENSE. The health check program
+  /usr/bin/healthcheck is part of Framevory and contains the Go standard library.
+- npm packages in the web app: /srv/third-party-licenses.txt, also served at
+  /third-party-licenses.txt
+- Debian packages of the base image: /usr/share/doc/*/copyright
+"""
+
+[[web.text]]
+name = "Go"
+version = "1.27.3"
+license = "BSD-3-Clause"
+package = "Caddy and /usr/bin/healthcheck"
+url = "https://raw.githubusercontent.com/golang/go/go1.27.3/LICENSE"
+sha256 = "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+filename = "LICENSE"
+text = true
+
+[[web.text]]
+name = "Go"
+version = "1.27.3"
+license = "patent grant"
+package = "Caddy and /usr/bin/healthcheck"
+url = "https://raw.githubusercontent.com/golang/go/go1.27.3/PATENTS"
+sha256 = "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+filename = "PATENTS"
+text = true
