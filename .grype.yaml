@@ -1,0 +1,6 @@
+# Grype settings for scripts/scan-images.sh.
+# Every accepted finding needs a rule with a reason; remove the rule when a fix ships.
+fail-on-severity: high
+only-fixed: true
+check-for-app-update: false
+ignore: []

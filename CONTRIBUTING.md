@@ -86,6 +86,27 @@ scripts/third-party.sh check framevory/backend:dev framevory/web:dev
 The continuous integration pipeline and the release run the same check. The release also
 publishes the source archives of the manifest (`scripts/third-party.sh sources DIR`).
 
+## Dependency updates and image scans
+
+Dependabot opens weekly pull requests against `develop` for the GitHub Actions, the base images
+in `deploy/docker`, the Caddy module, the Python packages and the web packages. It proposes a
+version only when the version is 7 days old. A pull request that changes a component of
+`third_party/manifest.toml`, for example Go, a Caddy module or a wheel with native code, fails
+the third-party check until you update the manifest and the notices on its branch.
+
+`scripts/scan-images.sh` scans images for known vulnerabilities with Grype:
+
+```bash
+scripts/scan-images.sh --services framevory/backend:dev framevory/web:dev
+```
+
+It fails on a high or critical vulnerability that a newer package version fixes. Update the
+package or the image. If a finding does not apply to Framevory, add an ignore rule with a
+reason to `.grype.yaml`. The web image builds Caddy from source (`deploy/docker/caddy`), so a
+new Go image or `go get MODULE@VERSION` followed by `go mod tidy` in that folder fixes a Go
+finding without a new Caddy release. The first scan downloads the Grype database (about
+270 MB) into the Docker volume `framevory-grype-db`.
+
 ## Code style
 
 - Write clean code: clear names, short functions, no dead or commented-out code.

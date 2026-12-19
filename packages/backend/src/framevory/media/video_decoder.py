@@ -272,7 +272,7 @@ class AudioChunks:
         self._index += 1
         output = av.open(self._files[self._index], mode="w", format="ogg")
         stream = output.add_stream("libopus", rate=AUDIO_RATE, layout="mono")
-        stream.bit_rate = AUDIO_BITRATE
+        stream.codec_context.bit_rate = AUDIO_BITRATE
         self._current = output, stream
         self._chunk_written = 0
         self._peak = 0
@@ -466,11 +466,12 @@ def proxy(request: ProxyRequest, source: BinaryIO, target: BinaryIO) -> ProxyRes
         width, height = proxy_size(_display_size(stream), request.short_side)
         with av.open(target, mode="w", format="mp4") as output:
             video = output.add_stream("libx264", rate=stream.average_rate or 30)
-            video.width, video.height, video.pix_fmt = width, height, "yuv420p"
             video.time_base = PROXY_TIME_BASE
-            video.codec_context.time_base = PROXY_TIME_BASE
-            video.codec_context.thread_count = CODEC_THREADS
-            video.options = {"crf": str(request.crf), "preset": "veryfast"}
+            codec = video.codec_context
+            codec.width, codec.height, codec.pix_fmt = width, height, "yuv420p"
+            codec.time_base = PROXY_TIME_BASE
+            codec.thread_count = CODEC_THREADS
+            codec.options = {"crf": str(request.crf), "preset": "veryfast"}
             if rotation:
                 video.set_display_rotation(rotation)
             encoder = ProxyAudio(output, audio_in, request) if audio_in is not None else None
@@ -497,7 +498,7 @@ class ProxyAudio:
         layout = "stereo" if (source.codec_context.channels or 1) >= 2 else "mono"
         self._output = output
         self._stream = output.add_stream("aac", rate=PROXY_AUDIO_RATE, layout=layout)
-        self._stream.bit_rate = request.audio_kbps * 1000
+        self._stream.codec_context.bit_rate = request.audio_kbps * 1000
         self._resampler = av.AudioResampler(format="fltp", layout=layout, rate=PROXY_AUDIO_RATE)
         self._samples = 0
         self._started = False
@@ -560,7 +561,8 @@ def _encode(
             pts = round(Fraction(time_ms, 1000) / PROXY_TIME_BASE)
             if pts <= last_pts:
                 continue
-            scaled = frame.reformat(width=video.width, height=video.height, format="yuv420p")
+            codec = video.codec_context
+            scaled = frame.reformat(width=codec.width, height=codec.height, format="yuv420p")
             scaled.pts, scaled.time_base = pts, PROXY_TIME_BASE
             last_pts = pts
             end_ms = time_ms + _frame_ms(frame, stream)

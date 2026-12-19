@@ -42,7 +42,7 @@ services:
       retries: 30
 
   redis:
-    image: redis:8.12.1-alpine
+    image: redis:8.12.2-alpine
     command: ["redis-server", "--requirepass", "test-redis-password", "--save", "", "--appendonly", "no"]
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "test-redis-password", "--no-auth-warning", "ping"]

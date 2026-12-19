@@ -56,8 +56,9 @@ def video(
         for key, value in (metadata or {}).items():
             output.metadata[key] = value
         stream = output.add_stream("libx264", rate=fps)
-        stream.width, stream.height, stream.pix_fmt = size[0], size[1], "yuv420p"
-        stream.options = {"preset": "ultrafast"}
+        codec = stream.codec_context
+        codec.width, codec.height, codec.pix_fmt = size[0], size[1], "yuv420p"
+        codec.options = {"preset": "ultrafast"}
         if rotation:
             stream.set_display_rotation(rotation)
         sound = output.add_stream("aac", rate=AUDIO_RATE, layout="mono") if audio else None
@@ -68,10 +69,10 @@ def video(
             output.mux(packet)
         if sound is not None and audio is not None:
             for frame in _audio(seconds, audio):
-                for packet in sound.encode(frame):
-                    output.mux(packet)
-            for packet in sound.encode(None):
-                output.mux(packet)
+                for audio_packet in sound.encode(frame):
+                    output.mux(audio_packet)
+            for audio_packet in sound.encode(None):
+                output.mux(audio_packet)
     return buffer.getvalue()
 
 
