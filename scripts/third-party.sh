@@ -4,7 +4,8 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && (pwd -W 2>/dev/null || pwd))"
 readonly repo_root
-readonly python_image="python:3.13.18-slim"
+# shellcheck source=scripts/tool-images.sh
+source "$(dirname "${BASH_SOURCE[0]}")/tool-images.sh"
 readonly image_notices="/usr/share/doc/framevory/third-party-notices.txt"
 export MSYS_NO_PATHCONV=1
 
@@ -45,11 +46,13 @@ run_python() {
 
 case "${1:-}" in
   notices)
-    caddy_image="$(sed -n 's/^FROM \(caddy:[^ ]*\) AS caddy$/\1/p' "$repo_root/deploy/docker/web.Dockerfile")"
-    [[ -n "$caddy_image" ]] || { echo "error: no Caddy image in web.Dockerfile" >&2; exit 1; }
+    go_image="framevory/web-go:notices"
+    docker build --quiet --target go --tag "$go_image" \
+      --file "$repo_root/deploy/docker/web.Dockerfile" "$repo_root" >/dev/null
     work="$(host_path "$(mktemp -d)")"
     trap 'rm -rf "$work"' EXIT
-    copy_files "$caddy_image" "$work" /usr/bin/caddy
+    copy_files "$go_image" "$work" /out/caddy
+    docker image rm "$go_image" >/dev/null
     run_python --volume "$work:/work:ro" "$python_image" \
       python scripts/third_party.py notices --cache /cache --caddy /work/caddy
     ;;
