@@ -52,27 +52,32 @@ compiled = [
 
 # Shared libraries in the *.libs folders of the wheels, without the auditwheel hash.
 libraries = [
-    "av.libs/libSvtAv1Enc.so.4.2.0",
+    "av.libs/libSvtAv1Enc.so.4.3.0",
     "av.libs/libXau.so.6.0.0",
     "av.libs/libasound.so.2.0.0",
-    "av.libs/libavcodec.so.63.1.102",
-    "av.libs/libavdevice.so.63.1.102",
-    "av.libs/libavfilter.so.12.1.102",
-    "av.libs/libavformat.so.63.1.102",
-    "av.libs/libavutil.so.61.1.102",
+    "av.libs/libavcodec.so.63.24.100",
+    "av.libs/libavdevice.so.63.5.100",
+    "av.libs/libavfilter.so.12.8.100",
+    "av.libs/libavformat.so.63.16.100",
+    "av.libs/libavutil.so.61.19.100",
     "av.libs/libdav1d.so.7.0.0",
     "av.libs/libdrm.so.2.4.0",
+    "av.libs/libfreetype.so.6.20.7",
+    "av.libs/libfribidi.so.0.4.0",
     "av.libs/libgmp.so.10.5.0",
-    "av.libs/libgnutls.so.30.42.0",
+    "av.libs/libgnutls.so.30.43.0",
+    "av.libs/libharfbuzz.so.0.61520.0",
     "av.libs/libhogweed.so.7.0",
     "av.libs/libnettle.so.9.0",
     "av.libs/libopus.so.0.11.1",
     "av.libs/libsharpyuv.so.0.1.2",
-    "av.libs/libswresample.so.7.1.102",
-    "av.libs/libswscale.so.10.1.102",
-    "av.libs/libunistring.so.5.2.1",
+    "av.libs/libswresample.so.7.6.100",
+    "av.libs/libswscale.so.10.5.100",
+    "av.libs/libtasn1.so.6.6.5",
+    "av.libs/libunibreak.so.8.0.1",
+    "av.libs/libunistring.so.5.2.2",
     "av.libs/libvmaf.so.3.2.0",
-    "av.libs/libvpl.so.2.16",
+    "av.libs/libvpl.so.2.17",
     "av.libs/libvpx.so.12.1.0",
     "av.libs/libwebp.so.7.2.0",
     "av.libs/libwebpmux.so.3.1.2",
@@ -111,7 +116,7 @@ libraries = [
 
 # Locked versions that this file describes.
 [backend.packages]
-av = "19.0.2"
+av = "19.1.0"
 cffi = "2.1.1"
 cryptography = "51.0.1"
 pi-heif = "1.4.0"
@@ -124,7 +129,7 @@ watchfiles = "1.3.0"
 
 # Versions that the libraries report in the image.
 [backend.runtime]
-ffmpeg-libavcodec = "63.1.102"
+ffmpeg-libavcodec = "63.24.100"
 libheif = "1.23.0"
 libde265 = "1.1.0"
 libraw = "0.22.2"
@@ -138,16 +143,16 @@ Cargo.lock files in their source archives, so it can also name crates for other 
 cryptography also contains OpenSSL, under the Apache-2.0 license in its own license files.
 """
 
-# av 19.0.2 uses the FFmpeg build pyav-ffmpeg 9.0.2-1 (PyAV scripts/ffmpeg-latest.json).
+# av 19.1.0 uses the FFmpeg build pyav-ffmpeg 9.1-2 (PyAV scripts/ffmpeg-latest.json).
 # Addresses and SHA-256 sums come from pyav-ffmpeg scripts/pkg.py at that tag.
 
 [[component]]
 name = "FFmpeg"
-version = "9.0.2"
+version = "9.1"
 license = "LGPL-3.0-or-later; GPL-3.0-or-later as linked with x264 and x265"
 package = "av"
-url = "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz"
-sha256 = "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e"
+url = "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz"
+sha256 = "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433"
 source = true
 comment = """
 pyav-ffmpeg patches FFmpeg's configure so that FFmpeg reports LGPL-3.0-or-later, but
@@ -157,11 +162,11 @@ GPL-3.0-or-later.
 
 [[component]]
 name = "x264"
-version = "b35605ace3ddf7c1a5d67a2eb553f034aef41d55"
+version = "0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee"
 license = "GPL-2.0-or-later"
 package = "av"
-url = "https://code.videolan.org/videolan/x264/-/archive/b35605ace3ddf7c1a5d67a2eb553f034aef41d55/x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.bz2"
-sha256 = "6eeb82934e69fd51e043bd8c5b0d152839638d1ce7aa4eea65a3fedcf83ff224"
+url = "https://code.videolan.org/videolan/x264/-/archive/0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee/x264-0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee.tar.bz2"
+sha256 = "f05c59f2e83d494c36307025dca2d3afc6b4d185f3a3453d06cc4fecd7094057"
 source = true
 
 [[component]]
@@ -174,25 +179,31 @@ sha256 = "83c53e4c8bbb8f1e33ed59e10a7d621d1d7801ca853910c3eb41f038b8ffb121"
 source = true
 
 [[component]]
-name = "lamer"
-version = "3.101.0 (3ffd14f5531e0e5078e31eba4b2fb6ccc277b843)"
+name = "bwlame"
+version = "4.1.0"
 license = "LGPL-2.0-or-later"
 package = "av"
-# pkg.py names tag v3.101.0 with SHA-256 81839b16... The repository is now called bwlame, so
-# GitHub names the archive folder differently; the tag still points to this commit of
-# 2026-07-09, which is older than the build of 2026-09-19.
-url = "https://github.com/basswood-io/lamer/archive/3ffd14f5531e0e5078e31eba4b2fb6ccc277b843.tar.gz"
-filename = "lamer-3ffd14f5531e0e5078e31eba4b2fb6ccc277b843.tar.gz"
-sha256 = "b9b255f8b58e99c052eb7cfc78daea096d967d08c080fe74455b212e00132995"
+url = "https://github.com/basswood-io/bwlame/archive/refs/tags/v4.1.0.tar.gz"
+filename = "bwlame-4.1.0.tar.gz"
+sha256 = "f07647a8db7cf511cb6a82e69483bc3c1ad87355995a74193801029c368cb45c"
 source = true
 
 [[component]]
 name = "GnuTLS"
-version = "3.8.13"
+version = "3.8.14"
 license = "LGPL-2.1-or-later"
 package = "av"
-url = "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz"
-sha256 = "ffed8ec1bf09c2426d4f14aae377de4753b53e537d685e604e99a8b16ca9c97e"
+url = "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.14.tar.xz"
+sha256 = "7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a"
+source = true
+
+[[component]]
+name = "libtasn1"
+version = "4.21.0"
+license = "LGPL-2.1-or-later"
+package = "av"
+url = "https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.21.0.tar.gz"
+sha256 = "1d8a444a223cc5464240777346e125de51d8e6abf0b8bac742ac84609167dc87"
 source = true
 
 [[component]]
@@ -215,20 +226,20 @@ source = true
 
 [[component]]
 name = "libunistring"
-version = "1.4.2"
+version = "1.5"
 license = "LGPL-3.0-or-later OR GPL-2.0-or-later"
 package = "av"
-url = "https://ftp.gnu.org/gnu/libunistring/libunistring-1.4.2.tar.gz"
-sha256 = "e82664b170064e62331962126b259d452d53b227bb4a93ab20040d846fec01d8"
+url = "https://ftp.gnu.org/gnu/libunistring/libunistring-1.5.tar.gz"
+sha256 = "5b0ecd46cbf225375f20ab4056197e66a7ac590e2684c069af407ae3383c9d81"
 source = true
 
 [[component]]
 name = "alsa-lib"
-version = "1.2.14"
+version = "1.2.16.1"
 license = "LGPL-2.1-or-later"
 package = "av"
-url = "https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.14.tar.bz2"
-sha256 = "be9c88a0b3604367dd74167a2b754a35e142f670292ae47a2fdef27a2ee97a32"
+url = "https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.16.1.tar.bz2"
+sha256 = "f740db7f488255944ffd4428416ee3390a96742856916433df468c281436480e"
 source = true
 
 [[component]]
@@ -242,20 +253,20 @@ source = true
 
 [[component]]
 name = "dav1d"
-version = "1.5.4"
+version = "1.5.5"
 license = "BSD-2-Clause"
 package = "av"
-url = "https://code.videolan.org/videolan/dav1d/-/archive/1.5.4/dav1d-1.5.4.tar.bz2"
-sha256 = "2abfb0c89212e6e4733a54e0ae509ec00a5b845a6360946f918806e14aedb011"
+url = "https://code.videolan.org/videolan/dav1d/-/archive/1.5.5/dav1d-1.5.5.tar.bz2"
+sha256 = "afc5378daba30eafd11d7b4f0ec863270d7b175f38393a2e1e0ff76f3a45c8b9"
 source = true
 
 [[component]]
 name = "SVT-AV1"
-version = "4.2.0"
+version = "4.3.0"
 license = "BSD-3-Clause-Clear AND BSD-2-Clause, with the AOMedia Patent License 1.0"
 package = "av"
-url = "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.2.0/SVT-AV1-v4.2.0.tar.bz2"
-sha256 = "512f2ea5649e3e76c2dddcc25c2556fb67a9582baaab207c9c96161c94659dad"
+url = "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.3.0/SVT-AV1-v4.3.0.tar.bz2"
+sha256 = "9223ce06e6172ad41357ed23b3b00f036e03794b86b0e20ea9ccb3f648b8955d"
 source = true
 
 [[component]]
@@ -266,15 +277,6 @@ package = "av"
 url = "https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz"
 filename = "vpx-1.17.0.tar.gz"
 sha256 = "1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a"
-source = true
-
-[[component]]
-name = "libpng"
-version = "1.6.58"
-license = "libpng-2.0"
-package = "av"
-url = "https://downloads.sourceforge.net/project/libpng/libpng16/1.6.58/libpng-1.6.58.tar.xz"
-sha256 = "28eb403f51f0f7405249132cecfe82ea5c0ef97f1b32c5a65828814ae0d34775"
 source = true
 
 [[component]]
@@ -299,51 +301,103 @@ source = true
 
 [[component]]
 name = "libvpl"
-version = "2.16.0"
+version = "2.17.0"
 license = "MIT"
 package = "av"
-url = "https://github.com/intel/libvpl/archive/refs/tags/v2.16.0.tar.gz"
-filename = "libvpl-2.16.0.tar.gz"
-sha256 = "d60931937426130ddad9f1975c010543f0da99e67edb1c6070656b7947f633b6"
+url = "https://github.com/intel/libvpl/archive/refs/tags/v2.17.0.tar.gz"
+filename = "libvpl-2.17.0.tar.gz"
+sha256 = "4de3e2faf1e8307fb282e4a43f443191810f6a6b0a484fffa7995ba1c814c6ec"
 source = true
 
 [[component]]
 name = "nv-codec-headers"
-version = "13.0.19.0"
+version = "13.0.19.1"
 license = "MIT"
 package = "av"
-url = "https://github.com/FFmpeg/nv-codec-headers/archive/refs/tags/n13.0.19.0.tar.gz"
-filename = "nv-codec-headers-13.0.19.0.tar.gz"
-sha256 = "86d15d1a7c0ac73a0eafdfc57bebfeba7da8264595bf531cf4d8db1c22940116"
+url = "https://github.com/FFmpeg/nv-codec-headers/archive/refs/tags/n13.0.19.1.tar.gz"
+filename = "nv-codec-headers-13.0.19.1.tar.gz"
+sha256 = "c293161bd92dac53f2f8fab08abcd4f96773c3644a57b23c2260b4be2311ab2f"
 source = true
 notices = ["include/ffnvcodec/dynlink_loader.h", "include/ffnvcodec/nvEncodeAPI.h"]
 header = true
 
 [[component]]
 name = "AMF headers"
-version = "1.5.2"
+version = "1.5.3"
 license = "MIT"
 package = "av"
-url = "https://github.com/GPUOpen-LibrariesAndSDKs/AMF/releases/download/v1.5.2/AMF-headers-v1.5.2.tar.gz"
-sha256 = "d3c12eb324edf05e214608b6a395a51dd95770ed9d45520185d6c3a206811c99"
+url = "https://github.com/GPUOpen-LibrariesAndSDKs/AMF/releases/download/v1.5.3/AMF-headers-v1.5.3.tar.gz"
+sha256 = "0f521ad98041f8001147cded4a660127f18b1c27a801a5cd691bda1fa48381be"
 source = true
 notices = ["AMF/core/Platform.h"]
 header = true
 
+# libass and its dependencies, linked into FFmpeg for subtitles.
+
+[[component]]
+name = "FreeType"
+version = "2.15.0"
+license = "FTL OR GPL-2.0-or-later"
+package = "av"
+url = "https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz"
+sha256 = "93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5"
+source = true
+notices = ["LICENSE.TXT", "docs/FTL.TXT"]
+comment = """
+Framevory uses FreeType under the FreeType License (FTL). This software is based in part on
+the work of the FreeType Team (https://freetype.org).
+"""
+
+[[component]]
+name = "FriBidi"
+version = "1.0.18"
+license = "LGPL-2.1-or-later"
+package = "av"
+url = "https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz"
+sha256 = "1de5e8073d035388b71d0b2d452b1da1f8caeea8a7702997b401fe1b6250727f"
+source = true
+
+[[component]]
+name = "HarfBuzz"
+version = "15.2.0"
+license = "MIT"
+package = "av"
+url = "https://github.com/harfbuzz/harfbuzz/releases/download/15.2.0/harfbuzz-15.2.0.tar.xz"
+sha256 = "e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb"
+source = true
+
+[[component]]
+name = "libunibreak"
+version = "8.0.1"
+license = "Zlib"
+package = "av"
+url = "https://github.com/adah1972/libunibreak/releases/download/libunibreak_8_0_1/libunibreak-8.0.1.tar.gz"
+sha256 = "ac0dcc96c395bc86ff7f86f6b91d8b45bc8c39db775f3f1e73f947a11520737b"
+source = true
+
+[[component]]
+name = "libass"
+version = "0.17.5"
+license = "ISC"
+package = "av"
+url = "https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz"
+sha256 = "2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc"
+source = true
+
 [[component]]
 name = "pyav-ffmpeg"
-version = "9.0.2-1"
+version = "9.1-2"
 license = "build scripts and patches of the FFmpeg build"
 package = "av"
-url = "https://github.com/PyAV-Org/pyav-ffmpeg/archive/refs/tags/9.0.2-1.tar.gz"
-filename = "pyav-ffmpeg-9.0.2-1.tar.gz"
-sha256 = "f1d1cce5b20eba71675c1c5efdd90105f79223d40abcad2cd12a0735a0379c2e"
+url = "https://github.com/PyAV-Org/pyav-ffmpeg/archive/refs/tags/9.1-2.tar.gz"
+filename = "pyav-ffmpeg-9.1-2.tar.gz"
+sha256 = "005fb9ca395f61159f79fe8ddb0d6483ba4ddbe3fba0bf9dcc7d1cc4e111cbb1"
 source = true
 notice = false
 
 [[component]]
 name = "PyAV"
-version = "19.0.2"
+version = "19.1.0"
 license = "BSD-3-Clause"
 package = "av"
 sdist = "av"
@@ -515,14 +569,14 @@ package = "uvloop"
 sdist = "uvloop"
 notices = ["vendor/libuv/LICENSE*"]
 
-# The web image: Caddy from the image in deploy/docker/web.Dockerfile, the Framevory health
-# check program, and the web app, whose npm notices the web build writes itself.
+# The web image: Caddy, built from deploy/docker/caddy in deploy/docker/web.Dockerfile, the
+# Framevory health check program, and the web app, whose npm notices the web build writes itself.
 
 [web]
 caddy = "2.11.9"
-go = "go1.27.3"
+go = "go1.27.5"
 # SHA-256 of the module list in the Caddy binary (go version -m).
-modules-sha256 = "497de9623e5e38b82b6811210f51c866b047e6c746bee411b9251cc0e3f6e430"
+modules-sha256 = "01398e675f746f3c71dd84d00416ceb3625ea25ff5658679fc44361b2febca7b"
 preamble = """
 This file holds the license notices of Caddy and the Go modules and Go standard library
 inside it. Other notices in this image:
@@ -535,20 +589,20 @@ inside it. Other notices in this image:
 
 [[web.text]]
 name = "Go"
-version = "1.27.3"
+version = "1.27.5"
 license = "BSD-3-Clause"
 package = "Caddy and /usr/bin/healthcheck"
-url = "https://raw.githubusercontent.com/golang/go/go1.27.3/LICENSE"
+url = "https://raw.githubusercontent.com/golang/go/go1.27.5/LICENSE"
 sha256 = "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
 filename = "LICENSE"
 text = true
 
 [[web.text]]
 name = "Go"
-version = "1.27.3"
+version = "1.27.5"
 license = "patent grant"
 package = "Caddy and /usr/bin/healthcheck"
-url = "https://raw.githubusercontent.com/golang/go/go1.27.3/PATENTS"
+url = "https://raw.githubusercontent.com/golang/go/go1.27.5/PATENTS"
 sha256 = "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
 filename = "PATENTS"
 text = true
