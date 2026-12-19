@@ -46,7 +46,7 @@ RustFS (Apache-2.0) and restic (BSD-2-Clause).
 | argon2-cffi-bindings | 26.2.0 | MIT |
 | asyncpg | 0.32.0 | Apache-2.0 |
 | attrs | 26.1.0 | MIT |
-| av | 19.0.2 | BSD-3-Clause |
+| av | 19.1.0 | BSD-3-Clause |
 | billiard | 4.3.2 | BSD-3-Clause |
 | botocore | 1.43.117 | Apache-2.0 |
 | celery | 5.7.0 | BSD-3-Clause |
