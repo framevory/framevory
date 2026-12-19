@@ -140,10 +140,38 @@ def fuse(rankings: Sequence[Sequence[UUID]], k: int) -> list[tuple[UUID, float]]
     return sorted(scores.items(), key=lambda item: (-item[1], str(item[0])))
 
 
-def _first_assets(segments: Sequence[SegmentMatch], limit: int) -> list[UUID]:
-    """Rank assets by their best matching segment."""
-    ranking = list(dict.fromkeys(segment.asset_id for segment in segments))
-    return ranking[:limit]
+def by_best_position(rankings: Sequence[Sequence[UUID]], limit: int) -> list[UUID]:
+    """Merge rankings of one retriever; each asset keeps its best position, earlier lists first."""
+    best: dict[UUID, tuple[int, int]] = {}
+    for index, ranking in enumerate(rankings):
+        for position, asset_id in enumerate(ranking):
+            best[asset_id] = min(best.get(asset_id, (position, index)), (position, index))
+    return sorted(best, key=lambda asset_id: best[asset_id])[:limit]
+
+
+def by_best_distance(rankings: Sequence[Sequence[tuple[UUID, float]]], limit: int) -> list[UUID]:
+    """Rank assets by their closest vector, of the asset itself or of one of its segments."""
+    best: dict[UUID, float] = {}
+    for ranking in rankings:
+        for asset_id, distance in ranking:
+            best[asset_id] = min(best.get(asset_id, distance), distance)
+    return sorted(best, key=lambda asset_id: (best[asset_id], str(asset_id)))[:limit]
+
+
+def hybrid_rankings(
+    lexical: Sequence[UUID],
+    spoken: Sequence[SegmentMatch],
+    semantic: Sequence[tuple[UUID, float]] | None,
+    similar: Sequence[tuple[SegmentMatch, float]],
+    limit: int,
+) -> list[list[UUID]]:
+    """Return one keyword and one vector ranking, so that video segments add no extra vote."""
+    videos = list(dict.fromkeys(segment.asset_id for segment in spoken))
+    words = by_best_position([lexical, videos], limit)
+    if semantic is None:
+        return [words]
+    moments = [(segment.asset_id, distance) for segment, distance in similar]
+    return [words, by_best_distance([semantic, moments], limit)]
 
 
 def best_segments(
@@ -334,17 +362,20 @@ class SearchService:
         for segment in spoken:
             kind = MatchedField.SCENE if segment.kind == SegmentKind.SCENE else MatchedField.SPEECH
             _add_field(fields, segment.asset_id, kind)
-        rankings = [lexical, _first_assets(spoken, self._config.max_candidates)]
         moments = [spoken]
+        semantic: list[tuple[UUID, float]] | None = None
+        similar: list[tuple[SegmentMatch, float]] = []
         query = await self._query_vector(db, access, text, request.profile)
         if query is not None:
             semantic = await self._semantic(db, where, query)
             similar = await self._segment_semantic(db, where, query)
-            for asset_id in [*semantic, *(segment.asset_id for segment in similar)]:
+            for asset_id, _ in semantic:
                 _add_field(fields, asset_id, MatchedField.SEMANTIC)
-            rankings += [semantic, _first_assets(similar, self._config.max_candidates)]
-            moments.append(similar)
+            for segment, _ in similar:
+                _add_field(fields, segment.asset_id, MatchedField.SEMANTIC)
+            moments.append([segment for segment, _ in similar])
         mode = SearchMode.KEYWORD if query is None else SearchMode.HYBRID
+        rankings = hybrid_rankings(lexical, spoken, semantic, similar, self._config.max_candidates)
         fused = fuse(rankings, self._config.rrf_k)
         page = fused[request.offset : request.offset + request.limit]
         more = len(fused) > request.offset + request.limit
@@ -433,11 +464,11 @@ class SearchService:
 
     async def _semantic(
         self, db: AsyncSession, where: list[ColumnElement[bool]], query: QueryVector
-    ) -> list[UUID]:
-        """Rank assets by vector similarity."""
+    ) -> list[tuple[UUID, float]]:
+        """Rank assets by vector similarity and return their cosine distances."""
         distance = Embedding.vector.cosine_distance(query.vector)
-        rows = await db.scalars(
-            select(Asset.id)
+        rows = await db.execute(
+            select(Asset.id, distance)
             .join(
                 Embedding,
                 (Embedding.tenant_id == Asset.tenant_id) & (Embedding.asset_id == Asset.id),
@@ -450,15 +481,16 @@ class SearchService:
             .order_by(distance, Asset.id)
             .limit(self._config.max_candidates)
         )
-        return list(rows)
+        return [(asset_id, float(gap)) for asset_id, gap in rows]
 
     async def _segment_semantic(
         self, db: AsyncSession, where: list[ColumnElement[bool]], query: QueryVector
-    ) -> list[SegmentMatch]:
-        """Rank video segments by vector similarity."""
+    ) -> list[tuple[SegmentMatch, float]]:
+        """Rank video segments by vector similarity and return their cosine distances."""
         distance = SegmentEmbedding.vector.cosine_distance(query.vector)
         statement = (
             _segment_select()
+            .add_columns(distance)
             .join(
                 SegmentEmbedding,
                 (SegmentEmbedding.tenant_id == VideoSegment.tenant_id)
@@ -470,16 +502,15 @@ class SearchService:
                 distance <= 1 - self._config.min_similarity,
             )
             .order_by(distance, VideoSegment.id)
+            .limit(self._config.max_candidates * MAX_HIT_SEGMENTS)
         )
-        return await self._segments(db, statement)
+        rows = await db.execute(statement)
+        return [(_segment_match(*row[:-1]), float(row[-1])) for row in rows]
 
     async def _segments(self, db: AsyncSession, statement: SegmentSelect) -> list[SegmentMatch]:
         """Run a segment ranking with room for a few segments per candidate asset."""
         rows = await db.execute(statement.limit(self._config.max_candidates * MAX_HIT_SEGMENTS))
-        return [
-            SegmentMatch(segment_id, asset_id, SegmentKind(kind), start, end, excerpt, keyframe)
-            for segment_id, asset_id, kind, start, end, excerpt, keyframe in rows
-        ]
+        return [_segment_match(*row) for row in rows]
 
     @staticmethod
     async def _listing(
@@ -552,6 +583,21 @@ def _segment_select() -> SegmentSelect:
         func.left(VideoSegment.text, EXCERPT_CHARS),
         VideoSegment.keyframe_key.is_not(None),
     ).join(Asset, (Asset.tenant_id == VideoSegment.tenant_id) & (Asset.id == VideoSegment.asset_id))
+
+
+def _segment_match(
+    segment_id: UUID,
+    asset_id: UUID,
+    kind: str,
+    start_ms: int,
+    end_ms: int,
+    excerpt: str,
+    has_keyframe: bool,
+) -> SegmentMatch:
+    """Build a segment match from the columns of the segment select."""
+    return SegmentMatch(
+        segment_id, asset_id, SegmentKind(kind), start_ms, end_ms, excerpt, has_keyframe
+    )
 
 
 def _text_config() -> ColumnElement[str]:
