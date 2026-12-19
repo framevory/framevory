@@ -52,7 +52,8 @@ for image in "${images[@]}"; do
   echo "== $image"
   docker image inspect "$image" >/dev/null 2>&1 || docker pull --quiet "$image" >/dev/null
   docker save --output "$work/image.tar" "$image"
-  if ! docker run --rm --cap-drop ALL --security-opt no-new-privileges \
+  # DAC_READ_SEARCH reads the archive that the calling user saved.
+  if ! docker run --rm --cap-drop ALL --cap-add DAC_READ_SEARCH --security-opt no-new-privileges \
     --env GRYPE_DB_AUTO_UPDATE --env GRYPE_DB_CACHE_DIR=/cache --volume framevory-grype-db:/cache \
     --volume "$work:/in:ro" \
     --volume "$repo_root/.grype.yaml:/grype.yaml:ro" \
