@@ -326,6 +326,11 @@ servers with that API. Transcription needs segment timestamps: the server must r
 Hosted providers need `secret_ref`. Self-hosted providers need `base_url`; `secret_ref` is
 optional for them.
 
+Ollama unloads a model when it needs the memory for another model. Then the next search waits
+until the embedding model loads again, and a search that waits longer than
+`search.query_timeout_seconds` uses only word matches. Give Ollama enough memory for the vision
+and the embedding model, and do not set `OLLAMA_MAX_LOADED_MODELS` lower than `2`.
+
 ### Task settings
 
 | Key | Default | Meaning |
@@ -406,14 +411,16 @@ curl -X POST http://localhost:8089/fake/files/studio -d '{"trashed": true}'
 ## `search`
 
 Search combines word matches with embedding similarity. Without an `embedding` task, or when
-the provider does not answer, search uses only word matches.
+the provider does not answer, search uses only word matches. Each method gives an asset one
+rank: a video ranks by its best match in its description or in one of its scenes, so a video
+gets no more weight than an image.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `min_similarity` | `0.3` | Lowest cosine similarity for a match by meaning. This value is not yet measured with real models; test it with `framevory-admin search evaluate`. |
+| `min_similarity` | `0.3` | Lowest cosine similarity for a match by meaning. The correct value depends on the embedding model: with `nomic-embed-text`, unrelated assets also pass `0.3`. If unrelated assets show in the results, increase the value and test it with `framevory-admin search evaluate`. |
 | `rrf_k` | `60` | Constant of reciprocal rank fusion. Larger values give lower ranks more weight. |
 | `max_candidates` | `200` | Results that each method keeps before fusion. |
-| `query_timeout_seconds` | `5` | Time to embed the search text. After it, search uses only word matches. |
+| `query_timeout_seconds` | `5` | Time that a search waits for the vector of its text. After it, the search uses only word matches. The provider call continues, so that a model that loads slowly becomes ready and the vector goes into the cache. |
 | `query_cache_seconds` | `600` | Time that Redis keeps the vector of a search text. `0` turns the cache off. |
 | `assistant.max_tool_rounds` | `3` | Searches that the assistant can make for one question. |
 | `assistant.max_results` | `12` | Results of each assistant search. |

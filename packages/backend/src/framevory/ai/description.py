@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 
 from framevory.ai.errors import AiProviderError
 
-VISION_PROMPT_VERSION = "vision-v1"
+VISION_PROMPT_VERSION = "vision-v2"
 MAX_CONTEXT_CHARS = 500
 
 VISION_SYSTEM_PROMPT = """\
@@ -23,7 +23,8 @@ Return only one JSON object with these keys:
 "description": a short paragraph,
 "objects", "actions", "tags", "colors": arrays of short strings,
 "setting": a string or null,
-"visible_text": an array of the text you can read in the image,
+"visible_text": an array of the text you can read in the image itself, never values from the \
+context block,
 "uncertainty": an array of strings,
 "language": the BCP 47 code of the language you wrote in.
 Write in {language}."""
@@ -113,6 +114,21 @@ def parse_description(text: str) -> ImageDescription:
             "The image description does not match the expected JSON schema",
             code="ai_invalid_output",
         ) from exc
+
+
+def without_context_echoes(
+    description: ImageDescription, context: ImageContext
+) -> ImageDescription:
+    """Remove visible text lines that only repeat a context value, such as the time of a scene."""
+    echoes = {
+        _clean(value).casefold()
+        for value in (context.file_name, context.folder, context.captured_at, context.video_time)
+        if value
+    }
+    kept = [line for line in description.visible_text if line.casefold() not in echoes]
+    if len(kept) == len(description.visible_text):
+        return description
+    return description.model_copy(update={"visible_text": kept})
 
 
 def description_text(description: ImageDescription) -> str:

@@ -19,6 +19,7 @@ from framevory.ai.description import (
     parse_description,
     vision_system_prompt,
     vision_user_prompt,
+    without_context_echoes,
 )
 from framevory.ai.errors import (
     AiInputError,
@@ -280,7 +281,9 @@ class AiGateway:
         ) -> tuple[ImageDescription, Usage]:
             """Ask for a description and validate it."""
             completion = await adapter.describe_image(endpoint, request)
-            return parse_description(completion.text), completion.usage
+            return without_context_echoes(
+                parse_description(completion.text), context
+            ), completion.usage
 
         description, served = await self._run(
             plan, tenant_id, purpose, idempotency_key, call, accepts
