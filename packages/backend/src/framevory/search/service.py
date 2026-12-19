@@ -8,6 +8,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
+from functools import partial
 from uuid import UUID
 
 from redis.asyncio import Redis
@@ -53,6 +54,7 @@ SQUARE_TOLERANCE = 0.02
 SUMMARY_CHARS = 300
 EXCERPT_CHARS = 200
 MAX_HIT_SEGMENTS = 3
+MAX_PENDING_QUERIES = 16
 TEXT_CONFIG = "english"
 
 
@@ -276,7 +278,11 @@ def _any_words(text: str) -> str:
 
 
 class QueryEmbedder:
-    """Embed search text with the active profile, with a short cache and a time limit."""
+    """Embed search text with the active profile, with a short cache and a time limit.
+
+    A call that passes the time limit keeps running, so that a slow model can finish loading
+    and its vector reaches the cache; equal queries share one call.
+    """
 
     def __init__(
         self, gateway: AiGateway, redis: Redis, config: SearchConfig, profiles: Collection[str]
@@ -286,6 +292,7 @@ class QueryEmbedder:
         self._timeout = config.query_timeout_seconds
         self._ttl = config.query_cache_seconds
         self._profiles = frozenset(profiles)
+        self._pending: dict[str, asyncio.Task[list[float] | None]] = {}
 
     def serves(self, profile: EmbeddingProfile) -> bool:
         """Return whether this process has a provider for the profile."""
@@ -294,19 +301,43 @@ class QueryEmbedder:
     async def vector(
         self, tenant_id: UUID, profile: EmbeddingProfile, text: str
     ) -> list[float] | None:
-        """Return the unit vector of a query, or None when the provider cannot answer."""
+        """Return the unit vector of a query, or None when the provider cannot answer in time."""
         digest = hashlib.sha256(text.encode()).hexdigest()
         key = f"search:query:{tenant_id}:{profile.id}:{digest}"
         cached = await self._cached(key)
         if cached is not None and len(cached) == profile.dimensions:
             return cached
+        task = self._pending.get(key)
+        if task is None:
+            if len(self._pending) >= MAX_PENDING_QUERIES:
+                logger.warning("Semantic search is unavailable: busy")
+                return None
+            task = asyncio.create_task(self._embed(tenant_id, profile, text, key))
+            self._pending[key] = task
+            task.add_done_callback(partial(self._finished, key))
         try:
-            embedded = await asyncio.wait_for(
-                self._gateway.embed(tenant_id, [text], purpose="search", profile=profile.name),
-                self._timeout,
+            return await asyncio.wait_for(asyncio.shield(task), self._timeout)
+        except TimeoutError:
+            logger.warning("Semantic search is unavailable: timeout")
+            return None
+
+    def _finished(self, key: str, task: asyncio.Task[list[float] | None]) -> None:
+        """Forget a finished call and log a failure that no search may have seen."""
+        if self._pending.get(key) is task:
+            del self._pending[key]
+        if not task.cancelled() and (error := task.exception()) is not None:
+            logger.warning("A query embedding failed: %s", type(error).__name__)
+
+    async def _embed(
+        self, tenant_id: UUID, profile: EmbeddingProfile, text: str, key: str
+    ) -> list[float] | None:
+        """Ask the provider for the query vector, normalize it and cache it."""
+        try:
+            embedded = await self._gateway.embed(
+                tenant_id, [text], purpose="search", profile=profile.name
             )
-        except (DomainError, TimeoutError) as exc:
-            logger.warning("Semantic search is unavailable: %s", getattr(exc, "code", "timeout"))
+        except DomainError as exc:
+            logger.warning("Semantic search is unavailable: %s", exc.code)
             return None
         values = embedded.vectors[0]
         norm = math.sqrt(sum(value * value for value in values))
