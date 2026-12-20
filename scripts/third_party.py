@@ -449,6 +449,17 @@ def runtime_facts() -> dict[str, Callable[[], str]]:
     }
 
 
+def ffmpeg_problems() -> list[str]:
+    """Refuse an FFmpeg build with nonfree parts, which nobody may distribute."""
+    import av._core
+
+    problems = []
+    for name, meta in sorted(av._core.library_meta.items()):
+        if "--enable-nonfree" in meta["configuration"] or "nonfree" in meta["license"]:
+            problems.append(f"{name} is built with nonfree parts and cannot be distributed")
+    return problems
+
+
 def check_environment(manifest: Table, manifest_sha: str, notices: Path) -> list[str]:
     """Compare the manifest and the notices file with the installed packages."""
     backend = manifest["backend"]
@@ -459,6 +470,7 @@ def check_environment(manifest: Table, manifest_sha: str, notices: Path) -> list
         installed = importlib.metadata.version(name)
         if installed != version:
             problems.append(f"{name} {installed} is installed, the manifest has {version}")
+    problems += ffmpeg_problems()
     probes = runtime_facts()
     for name, version in backend["runtime"].items():
         actual = probes[name]()

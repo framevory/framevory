@@ -24,9 +24,35 @@ Each release has the file `framevory-VERSION-third-party-sources.tar` with the s
 archives, patches and build scripts of the GPL and LGPL libraries, and the lists of Debian
 packages in both images.
 
+The LGPL libraries (FFmpeg and GnuTLS in `av`, libheif and libde265 in `pi-heif`, LibRaw in
+`rawpy`) are separate shared libraries, and you can replace them with modified versions.
+Nothing in the Framevory license stops you from changing the combined work or from reverse
+engineering it to debug such changes.
+
 The Compose file also starts images that their publishers distribute: PostgreSQL with
 pgvector (PostgreSQL License), Redis (RSALv2, SSPLv1 or AGPLv3, at the user's choice),
 RustFS (Apache-2.0) and restic (BSD-2-Clause).
+
+## Media codec patents
+
+Framevory contains software that encodes and decodes media formats such as H.264/AVC,
+H.265/HEVC, AAC and MP3: FFmpeg, x264 and x265 in `av`, and libde265 in `pi-heif`. Patents
+of other parties can cover some of these formats in some countries. Depending on the law and
+the use, a patent license or a royalty payment can be necessary. The open source licenses of
+Framevory and of these libraries do not grant all such patent rights. Users and distributors
+must check what applies to their use and their countries.
+
+The AMD AMF headers in `av` carry a notice from AMD: AMD gives no license for the media
+standards, and the user pays any royalties that apply. The backend notices file has the full
+text.
+
+## Redis
+
+Framevory uses Redis 8 as a separate service. The Compose file pulls the official image from
+Docker Hub, and the Framevory images do not contain the Redis server. Redis 8 is available
+under RSALv2, SSPLv1 or AGPLv3, and users can choose AGPLv3. The Redis repository at
+https://github.com/redis/redis has the source code and the license texts. Framevory talks to
+Redis over the network with the `redis` Python package (MIT).
 
 ## Python packages
 

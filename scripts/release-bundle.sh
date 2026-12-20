@@ -11,13 +11,16 @@ readonly third_party=(POSTGRES REDIS RUSTFS RESTIC)
 usage() {
   cat <<'EOF'
 Usage: scripts/release-bundle.sh --version VERSION --registry PREFIX --key KEY [--out DIR]
-                                  [--source-url URL] [--allow-dirty] [--allow-other-key]
+                                  [--source-url URL] [--source-link URL] [--allow-dirty]
+                                  [--allow-other-key]
 
   --version VERSION   Release version, for example 1.0.0
   --registry PREFIX   Image name prefix, for example ghcr.io/framevory
   --key KEY           Ed25519 private key (PEM) that signs SHA256SUMS
   --out DIR           Output folder (default: dist/release)
-  --source-url URL    Source repository, written to the image labels and shown in the web app
+  --source-url URL    Source repository, written to the image labels
+  --source-link URL   Page with the source code of this version, shown in the web app
+                      (default: --source-url)
   --allow-dirty       Accept uncommitted changes (tests only)
   --allow-other-key   Accept a key other than deploy/release-key.pub (tests only)
   --new-key KEY       Create an Ed25519 private key at KEY and stop
@@ -87,6 +90,7 @@ third_party_sources() {
 
 main() {
   local version="" registry="" key="" out="$repo_root/dist/release" source_url="" dirty=false
+  local source_link=""
   local other_key=false
   while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -95,6 +99,7 @@ main() {
       --key) key="${2:?}"; shift ;;
       --out) out="${2:?}"; shift ;;
       --source-url) source_url="${2:?}"; shift ;;
+      --source-link) source_link="${2:?}"; shift ;;
       --allow-dirty) dirty=true ;;
       --allow-other-key) other_key=true ;;
       --new-key)
@@ -123,11 +128,10 @@ main() {
     --label "org.opencontainers.image.revision=$(git -C "$repo_root" rev-parse HEAD)"
     --label "org.opencontainers.image.licenses=AGPL-3.0-only"
   )
+  [[ -z "$source_url" ]] || labels+=(--label "org.opencontainers.image.source=$source_url")
+  source_link="${source_link:-$source_url}"
   local -a source_arg=()
-  if [[ -n "$source_url" ]]; then
-    labels+=(--label "org.opencontainers.image.source=$source_url")
-    source_arg=(--build-arg "FRAMEVORY_SOURCE_URL=$source_url")
-  fi
+  [[ -z "$source_link" ]] || source_arg=(--build-arg "FRAMEVORY_SOURCE_URL=$source_link")
 
   local bundle="$out/framevory-$version" backend web name
   rm -rf -- "${bundle:?}" "$bundle.tar.gz"
