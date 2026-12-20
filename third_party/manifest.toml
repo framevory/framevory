@@ -18,6 +18,18 @@ Source code: each release on https://github.com/framevory/framevory/releases has
 framevory-VERSION-third-party-sources.tar. It holds the source archives, patches and build
 scripts of the GPL and LGPL components below, and the list of Debian source packages in this
 image. The Debian archive keeps every Debian source package at https://snapshot.debian.org/.
+
+The LGPL libraries below are separate shared libraries in the site-packages folders av.libs,
+pi_heif.libs and rawpy, and you can replace them with modified versions. Nothing in the
+Framevory license stops you from changing the combined work or from reverse engineering it
+to debug such changes.
+
+Media codec patents: FFmpeg, x264, x265 and libde265 encode and decode media formats such as
+H.264/AVC, H.265/HEVC, AAC and MP3. Patents of other parties can cover some of these formats
+in some countries. Depending on the law and the use, a patent license or a royalty payment
+can be necessary. The open source licenses of Framevory and of these libraries do not grant
+all such patent rights. Users and distributors must check what applies to their use and
+their countries.
 """
 
 # Distributions with native code. A new one needs a review of what its wheel bundles.

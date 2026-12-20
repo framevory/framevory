@@ -19,6 +19,10 @@ The installer can install Docker CE from Docker's apt repository and the tools `
 agree. Other Linux distributions can work with `--allow-unsupported-os`, but they are not
 tested.
 
+Framevory contains media codecs such as H.264, HEVC and AAC. Patents can cover them in some
+countries, and the open source licenses do not grant those patent rights. Before you install,
+read [Media codec patents](third-party-licenses.md#media-codec-patents).
+
 ## Release bundle
 
 Each release is a signed bundle, `framevory-VERSION.tar.gz`, on the
