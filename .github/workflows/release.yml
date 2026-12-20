@@ -66,7 +66,8 @@ jobs:
           trap 'rm -f "$key"' EXIT
           (umask 077 && printf '%s\n' "$RELEASE_SIGNING_KEY" >"$key")
           scripts/release-bundle.sh --version "$VERSION" --registry "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" \
-            --key "$key" --source-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+            --key "$key" --source-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --source-link "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
       - name: Check that the images are public
         run: |
           docker logout ghcr.io
@@ -105,7 +106,8 @@ jobs:
         run: |
           openssl genpkey -algorithm ed25519 -out "$RUNNER_TEMP/test-key.pem"
           scripts/release-bundle.sh --version 0.0.0-dryrun --registry localhost:5000/framevory \
-            --key "$RUNNER_TEMP/test-key.pem" --allow-other-key --source-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+            --key "$RUNNER_TEMP/test-key.pem" --allow-other-key --source-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --source-link "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v0.0.0-dryrun"
       - name: Verify the bundle and the pushed images
         working-directory: dist/release/framevory-0.0.0-dryrun
         run: |
@@ -119,6 +121,9 @@ jobs:
             docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' \
               "localhost:5000/${image%@*}:0.0.0-dryrun" | grep -qx "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           done
+          docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' \
+            localhost:5000/framevory/backend:0.0.0-dryrun |
+            grep -qx "FRAMEVORY_SOURCE_URL=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v0.0.0-dryrun"
       - name: Verify the third-party sources
         working-directory: dist/release
         run: |
