@@ -865,7 +865,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "celery", extras = ["redis"], specifier = ">=5.4" },
+    { name = "celery", extras = ["redis"], specifier = ">=5.7.0" },
     { name = "framevory", editable = "packages/backend" },
 ]
 
