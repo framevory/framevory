@@ -827,7 +827,7 @@ requires-dist = [
     { name = "pi-heif", specifier = ">=1.4" },
     { name = "pillow", specifier = ">=13.0" },
     { name = "pydantic", specifier = ">=2.10" },
-    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "rawpy", specifier = ">=0.28" },
     { name = "redis", specifier = ">=6.0" },
