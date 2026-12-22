@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -67,7 +68,9 @@ class AuthService:
             )
             raise
         user = await _find_login_user(db, email)
-        valid = self._passwords.verify(user.password_hash if user else None, password)
+        valid = await asyncio.to_thread(
+            self._passwords.verify, user.password_hash if user else None, password
+        )
         if user is None or not valid or user.status != UserStatus.ACTIVE:
             await self._limiter.register_failure([account_key, ip_key])
             await self._audit.record_now(
@@ -81,7 +84,7 @@ class AuthService:
             raise AuthenticationError(INVALID_CREDENTIALS, code="invalid_credentials")
         await self._limiter.reset(account_key)
         if user.password_hash and self._passwords.needs_rehash(user.password_hash):
-            user.password_hash = self._passwords.hash(password)
+            user.password_hash = await asyncio.to_thread(self._passwords.hash, password)
         user.last_login_at = self._clock()
         issued = await self._sessions.issue(db, user.id, AuthMethod.PASSWORD)
         await self._audit.record(
@@ -103,13 +106,13 @@ class AuthService:
         user = await db.get_one(User, principal.user_id)
         key = limiter_key("password-change", str(user.id))
         await self._limiter.ensure_allowed({key: self._security.login_failures_per_account})
-        if not self._passwords.verify(user.password_hash, current):
+        if not await asyncio.to_thread(self._passwords.verify, user.password_hash, current):
             await self._limiter.register_failure([key])
             await self._audit.record_now(
                 AuditEntry("auth.password_change", AuditResult.FAILURE, actor_user_id=user.id)
             )
             raise AuthenticationError("Current password is wrong", code="invalid_credentials")
-        user.password_hash = self._passwords.hash(new)
+        user.password_hash = await asyncio.to_thread(self._passwords.hash, new)
         await self._limiter.reset(key)
         await self._sessions.revoke_all(db, user.id, keep_session_id=principal.session_id)
         await self._audit.record(
@@ -152,7 +155,7 @@ class AuthService:
         if reset is None or reset.used_at is not None or reset.expires_at <= now:
             raise InvalidInputError("This reset link is invalid or expired", code="invalid_token")
         user = await db.get_one(User, reset.user_id)
-        user.password_hash = self._passwords.hash(new_password)
+        user.password_hash = await asyncio.to_thread(self._passwords.hash, new_password)
         reset.used_at = now
         await self._sessions.revoke_all(db, user.id)
         await self._audit.record(
