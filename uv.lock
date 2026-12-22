@@ -788,7 +788,7 @@ wheels = [
 
 [[package]]
 name = "framevory"
-version = "0.1.0"
+version = "0.1.0b1"
 source = { editable = "packages/backend" }
 dependencies = [
     { name = "aiobotocore" },
@@ -837,7 +837,7 @@ requires-dist = [
 
 [[package]]
 name = "framevory-api"
-version = "0.1.0"
+version = "0.1.0b1"
 source = { editable = "apps/api" }
 dependencies = [
     { name = "anyio" },
@@ -856,7 +856,7 @@ requires-dist = [
 
 [[package]]
 name = "framevory-worker"
-version = "0.1.0"
+version = "0.1.0b1"
 source = { editable = "apps/worker" }
 dependencies = [
     { name = "celery", extra = ["redis"] },
@@ -871,7 +871,7 @@ requires-dist = [
 
 [[package]]
 name = "framevory-workspace"
-version = "0.1.0"
+version = "0.1.0b1"
 source = { virtual = "." }
 dependencies = [
     { name = "framevory" },

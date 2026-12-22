@@ -6,7 +6,11 @@ This file lists the notable changes of each Framevory release. The format follow
 
 ## [Unreleased]
 
-The first release, 0.1.0, will contain these features.
+Changes after 0.1.0-beta.1 will appear here.
+
+## [0.1.0-beta.1] - 2026-12-23
+
+The first beta release contains these features.
 
 ### Added
 
