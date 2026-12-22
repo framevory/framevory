@@ -1,3 +1,4 @@
+import asyncio
 from uuid import UUID
 
 from fastapi import APIRouter, Response, status
@@ -113,9 +114,10 @@ async def _create_invited_user(
         raise InvalidInputError(
             "Choose a display name and password to create your account", code="account_required"
         )
+    password_hash = await asyncio.to_thread(passwords.hash, body.password)
     return await create_user(
         db,
         email=invitation.email,
         display_name=body.display_name,
-        password_hash=passwords.hash(body.password),
+        password_hash=password_hash,
     )

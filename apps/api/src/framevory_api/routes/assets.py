@@ -26,7 +26,7 @@ from framevory_api.storage_schemas import AssetOut, AssetPage
 router = APIRouter(prefix="/orgs/{org_id}/assets", tags=["assets"])
 
 API_PATH = "/api/v1"
-RANGE_PATTERN = re.compile(r"^bytes=(\d*)-(\d*)$")
+RANGE_PATTERN = re.compile(r"^bytes=(\d{0,19})-(\d{0,19})$")
 DOWNLOAD_HEADERS = {
     "Cache-Control": "private, no-store",
     "Content-Security-Policy": "default-src 'none'; sandbox",
