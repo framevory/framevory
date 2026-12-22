@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack
 from pathlib import Path
+from typing import Any
 
 import pytest
 import pytest_asyncio
@@ -94,6 +95,12 @@ async def client(new_client: ClientFactory) -> AsyncClient:
     return new_client()
 
 
+@pytest.fixture
+def ai_settings() -> dict[str, Any]:
+    """Return the AI settings of the search test application; a test can replace them."""
+    return SEARCH_AI_SETTINGS
+
+
 @pytest_asyncio.fixture
 async def search_app(
     config: FramevoryConfig,
@@ -101,6 +108,7 @@ async def search_app(
     migrated: None,
     redis: Redis,
     media_root: Path,
+    ai_settings: dict[str, Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> AsyncIterator[FastAPI]:
     """Run the API with hosted AI, a low similarity floor and a local root for alpha."""
@@ -110,7 +118,7 @@ async def search_app(
     )
     storage = config.storage.model_copy(update={"local_roots": (root,)})
     search = config.search.model_copy(update={"min_similarity": 0.2})
-    ai = AiConfig.model_validate(SEARCH_AI_SETTINGS)
+    ai = AiConfig.model_validate(ai_settings)
     app = create_app(
         config.model_copy(update={"storage": storage, "ai": ai, "search": search}), secrets
     )

@@ -27,6 +27,7 @@ from framevory.ai.ports import (
     VisionRequest,
 )
 
+LOCAL_ID = "call_"
 SCHEMA_KEYS = frozenset(
     {
         "type",
@@ -60,27 +61,36 @@ def _schema(value: Any) -> Any:
     return value
 
 
+def _with_id(body: dict[str, Any], call_id: str | None) -> dict[str, Any]:
+    """Add the call ID that Gemini gave; IDs that the adapter made are not sent."""
+    return {**body, "id": call_id} if call_id and not call_id.startswith(LOCAL_ID) else body
+
+
+def _call_part(call: ToolCall) -> dict[str, Any]:
+    """Return a function call as Gemini sent it; newer models refuse it without its signature."""
+    part = {"functionCall": _with_id({"name": call.name, "args": call.arguments}, call.id)}
+    return {**part, "thoughtSignature": call.signature} if call.signature else part
+
+
 def _contents(messages: Sequence[Message]) -> list[dict[str, Any]]:
-    """Convert gateway messages to Gemini contents with user and model roles."""
+    """Convert gateway messages to Gemini contents; results of parallel calls share one turn."""
     contents: list[dict[str, Any]] = []
+    previous = ""
     for message in messages:
         if message.role == "tool":
-            part = {
-                "functionResponse": {
-                    "name": message.tool_name or "",
-                    "response": {"content": message.content},
-                }
-            }
-            contents.append({"role": "user", "parts": [part]})
+            body = {"name": message.tool_name or "", "response": {"content": message.content}}
+            part = {"functionResponse": _with_id(body, message.tool_call_id)}
+            if previous == "tool":
+                contents[-1]["parts"].append(part)
+            else:
+                contents.append({"role": "user", "parts": [part]})
         elif message.role == "assistant":
             parts: list[dict[str, Any]] = [{"text": message.content}] if message.content else []
-            parts += [
-                {"functionCall": {"name": call.name, "args": call.arguments}}
-                for call in message.tool_calls
-            ]
+            parts += [_call_part(call) for call in message.tool_calls]
             contents.append({"role": "model", "parts": parts})
         else:
             contents.append({"role": "user", "parts": [{"text": message.content}]})
+        previous = message.role
     return contents
 
 
@@ -204,9 +214,10 @@ class GeminiAdapter(BaseAdapter):
             call_id = call.get("id")
             calls.append(
                 ToolCall(
-                    call_id if isinstance(call_id, str) else f"call_{index}",
+                    call_id if isinstance(call_id, str) else f"{LOCAL_ID}{index}",
                     name,
                     parse_arguments(call.get("args", {})),
+                    optional_str(part.get("thoughtSignature")),
                 )
             )
         return Generation(text, calls, usage)
