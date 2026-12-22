@@ -94,6 +94,10 @@ version only when the version is 7 days old. A pull request that changes a compo
 `third_party/manifest.toml`, for example Go, a Caddy module or a wheel with native code, fails
 the third-party check until you update the manifest and the notices on its branch.
 
+`scripts/check-dependencies.sh` fails on each known vulnerability in the Python and web packages.
+Update the package. If no fixed release exists and the finding does not apply to Framevory, add its
+ID with a reason to `accepted` in the script, and remove it when a fix ships.
+
 `scripts/scan-images.sh` scans images for known vulnerabilities with Grype:
 
 ```bash
