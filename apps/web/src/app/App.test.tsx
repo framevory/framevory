@@ -47,7 +47,7 @@ describe("entry routing", () => {
 });
 
 describe("sign-in", () => {
-  it("shows the version, the license and the source code link", async () => {
+  it("shows the version, the license, the source code and the third-party licenses", async () => {
     mockApi({
       "GET /api/v1/auth/oidc/providers": () => Response.json([]),
       "GET /api/v1/about": () =>
@@ -63,6 +63,10 @@ describe("sign-in", () => {
     expect(screen.getByRole("link", { name: "Source code" })).toHaveAttribute(
       "href",
       "https://code.example.com/framevory",
+    );
+    expect(screen.getByRole("link", { name: "Third-party licenses" })).toHaveAttribute(
+      "href",
+      "/third-party-licenses.txt",
     );
   });
 

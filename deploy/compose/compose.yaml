@@ -55,7 +55,7 @@ services:
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/healthz"]
+      test: ["CMD", "/usr/bin/healthcheck", "http://127.0.0.1:8090/healthz"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -180,7 +180,7 @@ services:
           memory: ${FRAMEVORY_POSTGRES_MEMORY:-1g}
 
   redis:
-    image: ${FRAMEVORY_REDIS_IMAGE:-redis:8.12.1-alpine}
+    image: ${FRAMEVORY_REDIS_IMAGE:-redis:8.12.2-alpine}
     restart: unless-stopped
     logging: *logging
     command:

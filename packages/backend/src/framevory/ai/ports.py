@@ -84,11 +84,12 @@ class Transcript:
 
 @dataclass(frozen=True)
 class ToolCall:
-    """A function call that a model asks for."""
+    """A function call that a model asks for; its provider gets an opaque signature back."""
 
     id: str
     name: str
     arguments: dict[str, Any]
+    signature: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)

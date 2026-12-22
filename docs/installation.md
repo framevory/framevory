@@ -19,9 +19,14 @@ The installer can install Docker CE from Docker's apt repository and the tools `
 agree. Other Linux distributions can work with `--allow-unsupported-os`, but they are not
 tested.
 
+Framevory contains media codecs such as H.264, HEVC and AAC. Patents can cover them in some
+countries, and the open source licenses do not grant those patent rights. Before you install,
+read [Media codec patents](third-party-licenses.md#media-codec-patents).
+
 ## Release bundle
 
-Each release is a signed bundle, `framevory-VERSION.tar.gz`. It contains:
+Each release is a signed bundle, `framevory-VERSION.tar.gz`, on the
+[releases page](https://github.com/framevory/framevory/releases). It contains:
 
 | File | Purpose |
 |---|---|
@@ -36,7 +41,15 @@ The installer checks the signature and the checksums before it changes the serve
 a bundle with a changed file, an extra file or a symbolic link. It keeps the public key of the
 first installation; updates must be signed with the same key.
 
-Compare the public key with the key that the project publishes before the first installation.
+Before the first installation, compare the key of the bundle with the
+[published release key](../SECURITY.md#release-signing-key):
+
+```bash
+openssl pkey -pubin -in framevory-1.0.0/release-key.pub -outform DER | sha256sum
+```
+
+The result must be the published fingerprint. The images of a release come from
+`ghcr.io/framevory` and are pinned by digest in `release.env`.
 
 ## Install
 

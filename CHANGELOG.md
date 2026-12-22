@@ -6,7 +6,11 @@ This file lists the notable changes of each Framevory release. The format follow
 
 ## [Unreleased]
 
-The first release, 0.1.0, will contain these features.
+Changes after 0.1.0-beta.1 will appear here.
+
+## [0.1.0-beta.1] - 2026-12-23
+
+The first beta release contains these features.
 
 ### Added
 
@@ -27,3 +31,9 @@ The first release, 0.1.0, will contain these features.
   encrypted backups, restore and restore drills.
 - Security checks on every API route, dependency audits, a third-party license inventory,
   SBOMs and a source archive with each release, and a source code link on every page.
+
+### Known limits
+
+- The OpenAI, Gemini, Anthropic and vLLM providers, the Google Drive and Microsoft 365
+  connectors and OpenID Connect sign-in are not tested with the real services yet. See
+  [provider tests](https://github.com/framevory/framevory/blob/develop/docs/provider-tests.md).

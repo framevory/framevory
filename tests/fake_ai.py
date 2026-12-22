@@ -153,6 +153,40 @@ class FakeProvider:
         return [body for body in bodies if (_image_color(body) is None) == (kind == "assistant")]
 
 
+class FakeGemini:
+    """Plays a Gemini 3 model: two searches at once, and no reply without its signature."""
+
+    signature = "c2lnbmF0dXJl"
+
+    def __init__(self, mock: respx.MockRouter, base_url: str, model: str) -> None:
+        url = f"{base_url}/models/{model}:generateContent"
+        self.route = mock.post(url).mock(side_effect=self._reply)
+
+    def _reply(self, request: httpx.Request) -> httpx.Response:
+        """Check the function calls since the last question, then search or answer."""
+        contents = json.loads(request.content)["contents"]
+        asked = max(index for index, turn in enumerate(contents) if "text" in turn["parts"][0])
+        for turn in contents[asked:]:
+            calls = [part for part in turn["parts"] if "functionCall" in part]
+            if calls and calls[0].get("thoughtSignature") != self.signature:
+                return httpx.Response(400, json={"error": {"message": "missing signature"}})
+        if len(contents) > asked + 1:
+            return self._turn([{"text": "Both searches are done."}])
+        question = contents[asked]["parts"][0]["text"]
+        call = {"name": "search_assets", "args": {"query": question}}
+        first = {"functionCall": {**call, "id": "a1"}, "thoughtSignature": self.signature}
+        return self._turn([first, {"functionCall": {**call, "id": "a2"}}])
+
+    @staticmethod
+    def _turn(parts: list[dict[str, Any]]) -> httpx.Response:
+        """Return one model turn."""
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": parts}}]})
+
+    def requests(self) -> list[list[dict[str, Any]]]:
+        """Return the contents of each request, in order."""
+        return [json.loads(call.request.content)["contents"] for call in self.route.calls]
+
+
 def embeddings_reply(request: httpx.Request) -> httpx.Response:
     """Embed each input text as a bag of words."""
     body = json.loads(request.content)

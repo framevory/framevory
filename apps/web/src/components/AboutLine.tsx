@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 
 import { api, unwrap } from "../lib/api/client";
 
-/** Show the version, the license and, when set, a link to the source code. */
+const LINK = "underline hover:text-neutral-700 dark:hover:text-neutral-200";
+
+/** Show the version, the license, the third-party licenses and, when set, the source code. */
 export function AboutLine({ className = "" }: { className?: string }) {
   const { t } = useTranslation();
   const about = useQuery({
@@ -20,16 +22,15 @@ export function AboutLine({ className = "" }: { className?: string }) {
       {source && (
         <>
           {" · "}
-          <a
-            href={source}
-            target="_blank"
-            rel="noreferrer"
-            className="underline hover:text-neutral-700 dark:hover:text-neutral-200"
-          >
+          <a href={source} target="_blank" rel="noreferrer" className={LINK}>
             {t("about.source")}
           </a>
         </>
       )}
+      {" · "}
+      <a href="/third-party-licenses.txt" target="_blank" rel="noreferrer" className={LINK}>
+        {t("about.thirdParty")}
+      </a>
     </p>
   );
 }

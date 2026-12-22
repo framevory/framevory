@@ -10,3 +10,4 @@ __pycache__/
 coverage/
 deploy/compose/secrets/
 deploy/compose/.env
+deploy/compose/*.local.yaml

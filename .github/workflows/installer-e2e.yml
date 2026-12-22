@@ -2,6 +2,7 @@ name: Installer end-to-end
 
 on:
   workflow_dispatch:
+  workflow_call:
   pull_request:
     paths:
       - deploy/install/**

@@ -37,5 +37,6 @@ To report a vulnerability, see [SECURITY.md](../SECURITY.md).
 |---|---|
 | `scripts/check-backend.sh` | Unit and integration tests. They include sweeps of all API routes: no route works without a session, a non-member gets `404` on every route of another organization, ids of another organization resolve nowhere, every change needs the CSRF header, and admin routes refuse other users. Another test runs flows with secrets and checks the logs. |
 | `scripts/check-dependencies.sh` | Known vulnerabilities in the locked Python and web packages (`pip-audit` and `npm audit`). CI runs it on each change and every week. |
+| `scripts/scan-images.sh` | Known vulnerabilities in the Framevory images and the PostgreSQL, Redis, RustFS and restic images (Grype). It fails on a high or critical vulnerability that a newer package version fixes. CI runs it on each change and every week: findings in the Framevory images stop the change, findings in the other images show in the report until their projects publish a fixed image. `.grype.yaml` lists the accepted findings, each with a reason. |
 | `scripts/check-web.sh` | Lint, types, tests and build of the web application. |
 | CI `secrets-scan` | Gitleaks on the full history. |

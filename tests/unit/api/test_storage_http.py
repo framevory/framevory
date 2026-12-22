@@ -20,10 +20,13 @@ from framevory_api.routes.uploads import parse_sha256_digest
         ("bytes=95-200", ByteRange(95, 99)),
         ("bytes=0-1,5-6", None),
         ("items=0-1", None),
+        ("bytes=0-" + "9" * 6000, None),
+        ("bytes=" + "9" * 6000 + "-", None),
+        ("bytes=-" + "9" * 6000, None),
     ],
 )
 def test_single_byte_ranges(header: str | None, expected: ByteRange | None) -> None:
-    """One byte range is honored; other forms return the whole file."""
+    """One byte range is honored; other forms, over-long numbers included, return the whole file."""
     assert parse_range(header, 100) == expected
 
 

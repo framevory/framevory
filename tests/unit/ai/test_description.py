@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from framevory.ai.description import (
@@ -5,6 +7,7 @@ from framevory.ai.description import (
     parse_description,
     vision_system_prompt,
     vision_user_prompt,
+    without_context_echoes,
 )
 from framevory.ai.errors import AiProviderError
 
@@ -52,3 +55,14 @@ def test_empty_context_and_language() -> None:
     """Without metadata the block says none; the language is part of the instructions."""
     assert "<context>\nnone\n</context>" in vision_user_prompt(ImageContext())
     assert vision_system_prompt("Catalan").endswith("Write in Catalan.")
+
+
+def test_visible_text_drops_copies_of_the_context() -> None:
+    """Lines that only repeat a context value, such as the scene time, are not visible text."""
+    context = ImageContext(file_name="boat.mp4", video_time="0:00 to 0:05 of 0:10")
+    lines = ["0:00 to 0:05 of 0:10", "SAIL 42", "BOAT.MP4"]
+    described = parse_description(json.dumps({"description": "A boat.", "visible_text": lines}))
+    assert without_context_echoes(described, context).visible_text == ["SAIL 42"]
+    plain = parse_description('{"description": "A boat.", "visible_text": ["SAIL 42"]}')
+    assert without_context_echoes(plain, context) is plain
+    assert "never values from the context block" in vision_system_prompt()

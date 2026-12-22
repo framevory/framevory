@@ -87,7 +87,7 @@ build_bundles() {
     [[ -f "$WORK/keys/$name.pem" ]] || openssl genpkey -algorithm ed25519 -out "$WORK/keys/$name.pem"
   done
   bash "$repo_root/scripts/release-bundle.sh" --version 1.0.0 --registry "$REGISTRY" \
-    --key "$WORK/keys/release.pem" --out "$BUNDLES" --allow-dirty
+    --key "$WORK/keys/release.pem" --out "$BUNDLES" --allow-dirty --allow-other-key
   derive_bundle 1.1.0 "$WORK/keys/release.pem"
   derive_bundle 1.2.0 "$WORK/keys/release.pem" unhealthy
   derive_bundle 1.3.0 "$WORK/keys/other.pem"

@@ -6,10 +6,53 @@ each package declares. `scripts/check-licenses.sh` writes it from `uv.lock` and
 
 Licenses outside this list need a review before a release: 0BSD, Apache-2.0, BSD-2-Clause, BSD-3-Clause, CC0-1.0, HPND, ISC, LGPL-2.1-or-later, LGPL-3.0-or-later, MIT, MIT-0, MIT-CMU, MPL-2.0, PSF-2.0, Unlicense, Zlib.
 
-Some Python wheels contain native libraries with their own licenses: `av` (FFmpeg with
-libx264 and libopus), `pi-heif` (libheif and libde265), `rawpy` (LibRaw). The container
-images also contain their base distribution, PostgreSQL with pgvector, Redis, RustFS, Caddy
-and restic. The project reviews these with counsel before a release.
+## Native libraries and images
+
+Some Python wheels contain native libraries with their own licenses. The most important are
+FFmpeg with the GPL-2.0-or-later encoders x264 and x265 in `av`, libheif and libde265
+(LGPL-3.0-or-later) in `pi-heif`, and LibRaw (LGPL-2.1) in `rawpy`. Framevory uses the GPL
+libraries under GPL-3.0-or-later, which is compatible with its AGPL-3.0-only license.
+`third_party/manifest.toml` lists these libraries, and CI checks the list against the
+images. The license texts are in the images:
+
+- backend: `/usr/share/doc/framevory/third-party-notices.txt`, the `*.dist-info/licenses`
+  folders of the Python packages, and `/usr/share/doc/*/copyright` for Debian packages
+- web: `/usr/share/doc/framevory/third-party-notices.txt` for Caddy and its Go modules,
+  and `/third-party-licenses.txt` of the web app for its npm packages
+
+Each release has the file `framevory-VERSION-third-party-sources.tar` with the source
+archives, patches and build scripts of the GPL and LGPL libraries, and the lists of Debian
+packages in both images.
+
+The LGPL libraries (FFmpeg and GnuTLS in `av`, libheif and libde265 in `pi-heif`, LibRaw in
+`rawpy`) are separate shared libraries, and you can replace them with modified versions.
+Nothing in the Framevory license stops you from changing the combined work or from reverse
+engineering it to debug such changes.
+
+The Compose file also starts images that their publishers distribute: PostgreSQL with
+pgvector (PostgreSQL License), Redis (RSALv2, SSPLv1 or AGPLv3, at the user's choice),
+RustFS (Apache-2.0) and restic (BSD-2-Clause).
+
+## Media codec patents
+
+Framevory contains software that encodes and decodes media formats such as H.264/AVC,
+H.265/HEVC, AAC and MP3: FFmpeg, x264 and x265 in `av`, and libde265 in `pi-heif`. Patents
+of other parties can cover some of these formats in some countries. Depending on the law and
+the use, a patent license or a royalty payment can be necessary. The open source licenses of
+Framevory and of these libraries do not grant all such patent rights. Users and distributors
+must check what applies to their use and their countries.
+
+The AMD AMF headers in `av` carry a notice from AMD: AMD gives no license for the media
+standards, and the user pays any royalties that apply. The backend notices file has the full
+text.
+
+## Redis
+
+Framevory uses Redis 8 as a separate service. The Compose file pulls the official image from
+Docker Hub, and the Framevory images do not contain the Redis server. Redis 8 is available
+under RSALv2, SSPLv1 or AGPLv3, and users can choose AGPLv3. The Redis repository at
+https://github.com/redis/redis has the source code and the license texts. Framevory talks to
+Redis over the network with the `redis` Python package (MIT).
 
 ## Python packages
 
@@ -29,7 +72,7 @@ and restic. The project reviews these with counsel before a release.
 | argon2-cffi-bindings | 26.2.0 | MIT |
 | asyncpg | 0.32.0 | Apache-2.0 |
 | attrs | 26.1.0 | MIT |
-| av | 19.0.2 | BSD-3-Clause |
+| av | 19.1.0 | BSD-3-Clause |
 | billiard | 4.3.2 | BSD-3-Clause |
 | botocore | 1.43.117 | Apache-2.0 |
 | celery | 5.7.0 | BSD-3-Clause |

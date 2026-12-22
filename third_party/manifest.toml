@@ -1,0 +1,620 @@
+# Third-party code in the backend image that the Python package metadata does not describe.
+# scripts/third-party.sh writes notices/backend.txt and the release sources archive from this
+# file, and checks it against a built backend image. When a check fails, review the new
+# version (license, bundled libraries, source address), update this file and run
+# scripts/third-party.sh notices.
+
+[backend]
+preamble = """
+This file holds the license notices of code that the Python packages of this image contain
+but do not list in their own license files: native libraries in their wheels and statically
+linked Rust crates. Other notices in this image:
+- Framevory (AGPL-3.0-only): /usr/share/doc/framevory/LICENSE
+- Python packages: /opt/venv/lib/python3.13/site-packages/*.dist-info/licenses/
+- Python: /usr/local/lib/python3.13/LICENSE.txt
+- Debian packages: /usr/share/doc/*/copyright
+
+Source code: each release on https://github.com/framevory/framevory/releases has the file
+framevory-VERSION-third-party-sources.tar. It holds the source archives, patches and build
+scripts of the GPL and LGPL components below, and the list of Debian source packages in this
+image. The Debian archive keeps every Debian source package at https://snapshot.debian.org/.
+
+The LGPL libraries below are separate shared libraries in the site-packages folders av.libs,
+pi_heif.libs and rawpy, and you can replace them with modified versions. Nothing in the
+Framevory license stops you from changing the combined work or from reverse engineering it
+to debug such changes.
+
+Media codec patents: FFmpeg, x264, x265 and libde265 encode and decode media formats such as
+H.264/AVC, H.265/HEVC, AAC and MP3. Patents of other parties can cover some of these formats
+in some countries. Depending on the law and the use, a patent license or a royalty payment
+can be necessary. The open source licenses of Framevory and of these libraries do not grant
+all such patent rights. Users and distributors must check what applies to their use and
+their countries.
+"""
+
+# Distributions with native code. A new one needs a review of what its wheel bundles.
+compiled = [
+    "aiohttp",
+    "argon2-cffi-bindings",
+    "asyncpg",
+    "av",
+    "cffi",
+    "cryptography",
+    "frozenlist",
+    "greenlet",
+    "httptools",
+    "markupsafe",
+    "multidict",
+    "numpy",
+    "pi-heif",
+    "pillow",
+    "propcache",
+    "pydantic-core",
+    "pyyaml",
+    "rawpy",
+    "resvg-py",
+    "sqlalchemy",
+    "uvloop",
+    "watchfiles",
+    "wcwidth",
+    "websockets",
+    "wrapt",
+    "yarl",
+]
+
+# Shared libraries in the *.libs folders of the wheels, without the auditwheel hash.
+libraries = [
+    "av.libs/libSvtAv1Enc.so.4.3.0",
+    "av.libs/libXau.so.6.0.0",
+    "av.libs/libasound.so.2.0.0",
+    "av.libs/libavcodec.so.63.24.100",
+    "av.libs/libavdevice.so.63.5.100",
+    "av.libs/libavfilter.so.12.8.100",
+    "av.libs/libavformat.so.63.16.100",
+    "av.libs/libavutil.so.61.19.100",
+    "av.libs/libdav1d.so.7.0.0",
+    "av.libs/libdrm.so.2.4.0",
+    "av.libs/libfreetype.so.6.20.7",
+    "av.libs/libfribidi.so.0.4.0",
+    "av.libs/libgmp.so.10.5.0",
+    "av.libs/libgnutls.so.30.43.0",
+    "av.libs/libharfbuzz.so.0.61520.0",
+    "av.libs/libhogweed.so.7.0",
+    "av.libs/libnettle.so.9.0",
+    "av.libs/libopus.so.0.11.1",
+    "av.libs/libsharpyuv.so.0.1.2",
+    "av.libs/libswresample.so.7.6.100",
+    "av.libs/libswscale.so.10.5.100",
+    "av.libs/libtasn1.so.6.6.5",
+    "av.libs/libunibreak.so.8.0.1",
+    "av.libs/libunistring.so.5.2.2",
+    "av.libs/libvmaf.so.3.2.0",
+    "av.libs/libvpl.so.2.17",
+    "av.libs/libvpx.so.12.1.0",
+    "av.libs/libwebp.so.7.2.0",
+    "av.libs/libwebpmux.so.3.1.2",
+    "av.libs/libx264.so.165",
+    "av.libs/libx265.so.217",
+    "av.libs/libxcb-shape.so.0.0.0",
+    "av.libs/libxcb-shm.so.0.0.0",
+    "av.libs/libxcb-xfixes.so.0.0.0",
+    "av.libs/libxcb.so.1.1.0",
+    "numpy.libs/libscipy_openblas64_.so",
+    "pi_heif.libs/libde265.so.0.2.0",
+    "pi_heif.libs/libheif.so.1.23.0",
+    "pillow.libs/libXau.so.6.0.0",
+    "pillow.libs/libavif.so.16.4.2",
+    "pillow.libs/libbrotlicommon.so.1.2.0",
+    "pillow.libs/libbrotlidec.so.1.2.0",
+    "pillow.libs/libfreetype.so.6.20.6",
+    "pillow.libs/libharfbuzz.so.0.61450.0",
+    "pillow.libs/libjpeg.so.62.4.0",
+    "pillow.libs/liblcms2.so.2.0.19",
+    "pillow.libs/liblzma.so.5.8.4",
+    "pillow.libs/libopenjp2.so.2.5.4",
+    "pillow.libs/libpng16.so.16.58.0",
+    "pillow.libs/libsharpyuv.so.0.1.2",
+    "pillow.libs/libtiff.so.6.3.0",
+    "pillow.libs/libwebp.so.7.2.0",
+    "pillow.libs/libwebpdemux.so.2.0.17",
+    "pillow.libs/libwebpmux.so.3.1.2",
+    "pillow.libs/libxcb.so.1.1.0",
+    "pillow.libs/libzstd.so.1.5.7",
+    "rawpy.libs/libgomp.so.1.0.0",
+    "rawpy.libs/libjasper.so.7.0.0",
+    "rawpy.libs/libjpeg.so.8.3.2",
+    "rawpy.libs/liblcms2.so.2.0.10",
+]
+
+# Locked versions that this file describes.
+[backend.packages]
+av = "19.1.0"
+cffi = "2.1.1"
+cryptography = "51.0.1"
+pi-heif = "1.4.0"
+pydantic-core = "2.50.5"
+pyyaml = "6.0.4"
+rawpy = "0.28.0"
+resvg-py = "0.5.0"
+uvloop = "0.23.0"
+watchfiles = "1.3.0"
+
+# Versions that the libraries report in the image.
+[backend.runtime]
+ffmpeg-libavcodec = "63.24.100"
+libheif = "1.23.0"
+libde265 = "1.1.0"
+libraw = "0.22.2"
+libyaml = "0.2.6"
+
+[cargo]
+packages = ["cryptography", "pydantic-core", "resvg-py", "watchfiles"]
+comment = """
+The crates below are compiled into the packages named above. The list comes from the
+Cargo.lock files in their source archives, so it can also name crates for other platforms.
+cryptography also contains OpenSSL, under the Apache-2.0 license in its own license files.
+"""
+
+# av 19.1.0 uses the FFmpeg build pyav-ffmpeg 9.1-2 (PyAV scripts/ffmpeg-latest.json).
+# Addresses and SHA-256 sums come from pyav-ffmpeg scripts/pkg.py at that tag.
+
+[[component]]
+name = "FFmpeg"
+version = "9.1"
+license = "LGPL-3.0-or-later; GPL-3.0-or-later as linked with x264 and x265"
+package = "av"
+url = "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz"
+sha256 = "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433"
+source = true
+comment = """
+pyav-ffmpeg patches FFmpeg's configure so that FFmpeg reports LGPL-3.0-or-later, but
+libavcodec links x264 and x265 (GPL-2.0-or-later). Framevory uses these libraries under
+GPL-3.0-or-later.
+"""
+
+[[component]]
+name = "x264"
+version = "0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee"
+license = "GPL-2.0-or-later"
+package = "av"
+url = "https://code.videolan.org/videolan/x264/-/archive/0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee/x264-0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee.tar.bz2"
+sha256 = "f05c59f2e83d494c36307025dca2d3afc6b4d185f3a3453d06cc4fecd7094057"
+source = true
+
+[[component]]
+name = "x265"
+version = "4.3"
+license = "GPL-2.0-or-later"
+package = "av"
+url = "https://github.com/Multicorewareinc/x265/releases/download/4.3/x265_4.3.tar.gz"
+sha256 = "83c53e4c8bbb8f1e33ed59e10a7d621d1d7801ca853910c3eb41f038b8ffb121"
+source = true
+
+[[component]]
+name = "bwlame"
+version = "4.1.0"
+license = "LGPL-2.0-or-later"
+package = "av"
+url = "https://github.com/basswood-io/bwlame/archive/refs/tags/v4.1.0.tar.gz"
+filename = "bwlame-4.1.0.tar.gz"
+sha256 = "f07647a8db7cf511cb6a82e69483bc3c1ad87355995a74193801029c368cb45c"
+source = true
+
+[[component]]
+name = "GnuTLS"
+version = "3.8.14"
+license = "LGPL-2.1-or-later"
+package = "av"
+url = "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.14.tar.xz"
+sha256 = "7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a"
+source = true
+
+[[component]]
+name = "libtasn1"
+version = "4.21.0"
+license = "LGPL-2.1-or-later"
+package = "av"
+url = "https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.21.0.tar.gz"
+sha256 = "1d8a444a223cc5464240777346e125de51d8e6abf0b8bac742ac84609167dc87"
+source = true
+
+[[component]]
+name = "Nettle"
+version = "4.0"
+license = "LGPL-3.0-or-later OR GPL-2.0-or-later"
+package = "av"
+url = "https://ftp.gnu.org/gnu/nettle/nettle-4.0.tar.gz"
+sha256 = "3addbc00da01846b232fb3bc453538ea5468da43033f21bb345cb1e9073f5094"
+source = true
+
+[[component]]
+name = "GMP"
+version = "6.3.0"
+license = "LGPL-3.0-or-later OR GPL-2.0-or-later"
+package = "av"
+url = "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz"
+sha256 = "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898"
+source = true
+
+[[component]]
+name = "libunistring"
+version = "1.5"
+license = "LGPL-3.0-or-later OR GPL-2.0-or-later"
+package = "av"
+url = "https://ftp.gnu.org/gnu/libunistring/libunistring-1.5.tar.gz"
+sha256 = "5b0ecd46cbf225375f20ab4056197e66a7ac590e2684c069af407ae3383c9d81"
+source = true
+
+[[component]]
+name = "alsa-lib"
+version = "1.2.16.1"
+license = "LGPL-2.1-or-later"
+package = "av"
+url = "https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.16.1.tar.bz2"
+sha256 = "f740db7f488255944ffd4428416ee3390a96742856916433df468c281436480e"
+source = true
+
+[[component]]
+name = "Opus"
+version = "1.6.1"
+license = "BSD-3-Clause"
+package = "av"
+url = "https://ftp.osuosl.org/pub/xiph/releases/opus/opus-1.6.1.tar.gz"
+sha256 = "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1"
+source = true
+
+[[component]]
+name = "dav1d"
+version = "1.5.5"
+license = "BSD-2-Clause"
+package = "av"
+url = "https://code.videolan.org/videolan/dav1d/-/archive/1.5.5/dav1d-1.5.5.tar.bz2"
+sha256 = "afc5378daba30eafd11d7b4f0ec863270d7b175f38393a2e1e0ff76f3a45c8b9"
+source = true
+
+[[component]]
+name = "SVT-AV1"
+version = "4.3.0"
+license = "BSD-3-Clause-Clear AND BSD-2-Clause, with the AOMedia Patent License 1.0"
+package = "av"
+url = "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.3.0/SVT-AV1-v4.3.0.tar.bz2"
+sha256 = "9223ce06e6172ad41357ed23b3b00f036e03794b86b0e20ea9ccb3f648b8955d"
+source = true
+
+[[component]]
+name = "libvpx"
+version = "1.17.0"
+license = "BSD-3-Clause"
+package = "av"
+url = "https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz"
+filename = "vpx-1.17.0.tar.gz"
+sha256 = "1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a"
+source = true
+
+[[component]]
+name = "libwebp"
+version = "1.6.0"
+license = "BSD-3-Clause"
+package = "av"
+url = "https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz"
+filename = "webp-1.6.0.tar.gz"
+sha256 = "93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136"
+source = true
+
+[[component]]
+name = "libvmaf"
+version = "3.2.1"
+license = "BSD-2-Clause-Patent"
+package = "av"
+url = "https://github.com/Netflix/vmaf/archive/refs/tags/v3.2.1.tar.gz"
+filename = "vmaf-3.2.1.tar.gz"
+sha256 = "5df7386911bc15fd1ca783132528748d219768ae4fc5f8e0b61184f041648092"
+source = true
+
+[[component]]
+name = "libvpl"
+version = "2.17.0"
+license = "MIT"
+package = "av"
+url = "https://github.com/intel/libvpl/archive/refs/tags/v2.17.0.tar.gz"
+filename = "libvpl-2.17.0.tar.gz"
+sha256 = "4de3e2faf1e8307fb282e4a43f443191810f6a6b0a484fffa7995ba1c814c6ec"
+source = true
+
+[[component]]
+name = "nv-codec-headers"
+version = "13.0.19.1"
+license = "MIT"
+package = "av"
+url = "https://github.com/FFmpeg/nv-codec-headers/archive/refs/tags/n13.0.19.1.tar.gz"
+filename = "nv-codec-headers-13.0.19.1.tar.gz"
+sha256 = "c293161bd92dac53f2f8fab08abcd4f96773c3644a57b23c2260b4be2311ab2f"
+source = true
+notices = ["include/ffnvcodec/dynlink_loader.h", "include/ffnvcodec/nvEncodeAPI.h"]
+header = true
+
+[[component]]
+name = "AMF headers"
+version = "1.5.3"
+license = "MIT"
+package = "av"
+url = "https://github.com/GPUOpen-LibrariesAndSDKs/AMF/releases/download/v1.5.3/AMF-headers-v1.5.3.tar.gz"
+sha256 = "0f521ad98041f8001147cded4a660127f18b1c27a801a5cd691bda1fa48381be"
+source = true
+notices = ["AMF/core/Platform.h"]
+header = true
+
+# libass and its dependencies, linked into FFmpeg for subtitles.
+
+[[component]]
+name = "FreeType"
+version = "2.15.0"
+license = "FTL OR GPL-2.0-or-later"
+package = "av"
+url = "https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz"
+sha256 = "93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5"
+source = true
+notices = ["LICENSE.TXT", "docs/FTL.TXT"]
+comment = """
+Framevory uses FreeType under the FreeType License (FTL). This software is based in part on
+the work of the FreeType Team (https://freetype.org).
+"""
+
+[[component]]
+name = "FriBidi"
+version = "1.0.18"
+license = "LGPL-2.1-or-later"
+package = "av"
+url = "https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz"
+sha256 = "1de5e8073d035388b71d0b2d452b1da1f8caeea8a7702997b401fe1b6250727f"
+source = true
+
+[[component]]
+name = "HarfBuzz"
+version = "15.2.0"
+license = "MIT"
+package = "av"
+url = "https://github.com/harfbuzz/harfbuzz/releases/download/15.2.0/harfbuzz-15.2.0.tar.xz"
+sha256 = "e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb"
+source = true
+
+[[component]]
+name = "libunibreak"
+version = "8.0.1"
+license = "Zlib"
+package = "av"
+url = "https://github.com/adah1972/libunibreak/releases/download/libunibreak_8_0_1/libunibreak-8.0.1.tar.gz"
+sha256 = "ac0dcc96c395bc86ff7f86f6b91d8b45bc8c39db775f3f1e73f947a11520737b"
+source = true
+
+[[component]]
+name = "libass"
+version = "0.17.5"
+license = "ISC"
+package = "av"
+url = "https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz"
+sha256 = "2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc"
+source = true
+
+[[component]]
+name = "pyav-ffmpeg"
+version = "9.1-2"
+license = "build scripts and patches of the FFmpeg build"
+package = "av"
+url = "https://github.com/PyAV-Org/pyav-ffmpeg/archive/refs/tags/9.1-2.tar.gz"
+filename = "pyav-ffmpeg-9.1-2.tar.gz"
+sha256 = "005fb9ca395f61159f79fe8ddb0d6483ba4ddbe3fba0bf9dcc7d1cc4e111cbb1"
+source = true
+notice = false
+
+[[component]]
+name = "PyAV"
+version = "19.1.0"
+license = "BSD-3-Clause"
+package = "av"
+sdist = "av"
+source = true
+notice = false
+
+# The manylinux_2_28 build image (AlmaLinux 8) supplied these libraries to the av wheel.
+
+[[component]]
+name = "libxcb"
+version = "1.13.1"
+license = "X11"
+package = "av"
+url = "https://xcb.freedesktop.org/dist/libxcb-1.13.1.tar.bz2"
+sha256 = "a89fb7af7a11f43d2ce84a844a4b38df688c092bf4b67683aef179cdf2a647c4"
+
+[[component]]
+name = "libXau"
+version = "1.0.9"
+license = "MIT-open-group"
+package = "av"
+url = "https://www.x.org/releases/individual/lib/libXau-1.0.9.tar.bz2"
+sha256 = "ccf8cbf0dbf676faa2ea0a6d64bcc3b6746064722b606c8c52917ed00dcb73ec"
+
+[[component]]
+name = "libdrm"
+version = "2.4.115"
+license = "MIT"
+package = "av"
+url = "https://dri.freedesktop.org/libdrm/libdrm-2.4.115.tar.xz"
+sha256 = "554cfbfe0542bddb391b4e3e05bfbbfc3e282b955bd56218d21c0616481f65eb"
+notices = ["xf86drm.c"]
+header = true
+
+# pi-heif 1.4.0 builds these libraries with libheif/build_libs.py from its source archive.
+
+[[component]]
+name = "libheif"
+version = "1.23.0"
+license = "LGPL-3.0-or-later"
+package = "pi-heif"
+url = "https://github.com/strukturag/libheif/releases/download/v1.23.0/libheif-1.23.0.tar.gz"
+sha256 = "4c9182b18897617182eed12ab5eb9f9d855b3aa3a736d6bdb31abc034ec7d393"
+source = true
+
+[[component]]
+name = "libde265"
+version = "1.1.0"
+license = "LGPL-3.0-or-later"
+package = "pi-heif"
+url = "https://github.com/strukturag/libde265/releases/download/v1.1.0/libde265-1.1.0.tar.gz"
+sha256 = "afc19dd28e2fc523de5952bba5224ee1d28e286c72436d2843df126cca1181fd"
+source = true
+
+[[component]]
+name = "pi-heif"
+version = "1.4.0"
+license = "BSD-3-Clause"
+package = "pi-heif"
+sdist = "pi-heif"
+source = true
+notice = false
+
+# rawpy 0.28.0 builds LibRaw from its git submodules and the other libraries with
+# .github/scripts/build-linux.sh, which also gives their SHA-256 sums.
+
+[[component]]
+name = "LibRaw"
+version = "0.22.2 (b93f6e45c194f5df9b02a43b1af9a54b4f41f33f)"
+license = "LGPL-2.1-only OR CDDL-1.0; used under LGPL-2.1-only"
+package = "rawpy"
+url = "https://github.com/LibRaw/LibRaw/archive/b93f6e45c194f5df9b02a43b1af9a54b4f41f33f.tar.gz"
+filename = "LibRaw-b93f6e45c194f5df9b02a43b1af9a54b4f41f33f.tar.gz"
+sha256 = "95df0a1e14ada99595632ca4556082fe4653cf74ce21ebdfb2f1d8729cab323d"
+source = true
+
+[[component]]
+name = "LibRaw-cmake"
+version = "6e26c9e73677dc04f9eb236a97c6a4dc225ba7e8"
+license = "build scripts of LibRaw"
+package = "rawpy"
+url = "https://github.com/LibRaw/LibRaw-cmake/archive/6e26c9e73677dc04f9eb236a97c6a4dc225ba7e8.tar.gz"
+filename = "LibRaw-cmake-6e26c9e73677dc04f9eb236a97c6a4dc225ba7e8.tar.gz"
+sha256 = "d0ecc870bb395ca05d4de61314d092437bb37afac1e17131cc64c58e57369a11"
+source = true
+notice = false
+
+[[component]]
+name = "rawpy"
+version = "0.28.0"
+license = "MIT"
+package = "rawpy"
+url = "https://github.com/letmaik/rawpy/archive/refs/tags/v0.28.0.tar.gz"
+filename = "rawpy-v0.28.0.tar.gz"
+sha256 = "d98c41129615090c5147deafbd7ee58325a1f54e0ad85ddf812edcd63f8139d5"
+source = true
+notice = false
+
+[[component]]
+name = "Little CMS"
+version = "2.11"
+license = "MIT"
+package = "rawpy"
+url = "https://downloads.sourceforge.net/project/lcms/lcms/2.11/lcms2-2.11.tar.gz"
+sha256 = "dc49b9c8e4d7cdff376040571a722902b682a795bf92985a85b48854c270772e"
+
+[[component]]
+name = "libjpeg-turbo"
+version = "3.1.3"
+license = "IJG AND BSD-3-Clause AND Zlib"
+package = "rawpy"
+url = "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.3/libjpeg-turbo-3.1.3.tar.gz"
+sha256 = "075920b826834ac4ddf97661cc73491047855859affd671d52079c6867c1c6c0"
+notices = ["LICENSE.md", "README.ijg"]
+
+[[component]]
+name = "JasPer"
+version = "4.2.5"
+license = "JasPer-2.0"
+package = "rawpy"
+url = "https://github.com/jasper-software/jasper/archive/version-4.2.5.tar.gz"
+filename = "jasper-version-4.2.5.tar.gz"
+sha256 = "3f4b1df7cab7a3cc67b9f6e28c730372f030b54b0faa8548a9ee04ae83fffd44"
+
+[[component]]
+name = "libgomp"
+version = "GCC"
+license = "GPL-3.0-or-later WITH GCC-exception-3.1"
+package = "rawpy"
+url = "https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-14.2.0/COPYING.RUNTIME"
+filename = "COPYING.RUNTIME"
+sha256 = "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74"
+text = true
+
+[[component]]
+name = "GNU General Public License"
+version = "3"
+license = "GPL-3.0, the license that the libgomp exception applies to"
+package = "rawpy"
+url = "https://www.gnu.org/licenses/gpl-3.0.txt"
+sha256 = "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+text = true
+
+# Libraries that other wheels compile in statically.
+
+[[component]]
+name = "libyaml"
+version = "0.2.6"
+license = "MIT"
+package = "pyyaml"
+url = "https://github.com/yaml/libyaml/archive/refs/tags/0.2.6.tar.gz"
+filename = "libyaml-0.2.6.tar.gz"
+sha256 = "d872e14e3439245919bc0ec2793182e89b4dc6dcc156ef7db47fe3510dee8bc7"
+
+[[component]]
+name = "libffi"
+version = "3.4.6"
+license = "MIT"
+package = "cffi"
+url = "https://github.com/libffi/libffi/archive/v3.4.6.tar.gz"
+filename = "libffi-3.4.6.tar.gz"
+sha256 = "9ac790464c1eb2f5ab5809e978a1683e9393131aede72d1b0a0703771d3c6cda"
+
+[[component]]
+name = "libuv"
+version = "1.52.1"
+license = "MIT"
+package = "uvloop"
+sdist = "uvloop"
+notices = ["vendor/libuv/LICENSE*"]
+
+# The web image: Caddy, built from deploy/docker/caddy in deploy/docker/web.Dockerfile, the
+# Framevory health check program, and the web app, whose npm notices the web build writes itself.
+
+[web]
+caddy = "2.11.9"
+go = "go1.27.5"
+# SHA-256 of the module list in the Caddy binary (go version -m).
+modules-sha256 = "01398e675f746f3c71dd84d00416ceb3625ea25ff5658679fc44361b2febca7b"
+preamble = """
+This file holds the license notices of Caddy and the Go modules and Go standard library
+inside it. Other notices in this image:
+- Framevory (AGPL-3.0-only): /usr/share/doc/framevory/LICENSE. The health check program
+  /usr/bin/healthcheck is part of Framevory and contains the Go standard library.
+- npm packages in the web app: /srv/third-party-licenses.txt, also served at
+  /third-party-licenses.txt
+- Debian packages of the base image: /usr/share/doc/*/copyright
+"""
+
+[[web.text]]
+name = "Go"
+version = "1.27.5"
+license = "BSD-3-Clause"
+package = "Caddy and /usr/bin/healthcheck"
+url = "https://raw.githubusercontent.com/golang/go/go1.27.5/LICENSE"
+sha256 = "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+filename = "LICENSE"
+text = true
+
+[[web.text]]
+name = "Go"
+version = "1.27.5"
+license = "patent grant"
+package = "Caddy and /usr/bin/healthcheck"
+url = "https://raw.githubusercontent.com/golang/go/go1.27.5/PATENTS"
+sha256 = "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+filename = "PATENTS"
+text = true

@@ -36,28 +36,80 @@ It takes about 25 minutes on an 8-core machine. The work files stay in `dist/e2e
 
 ## Releases
 
-`scripts/release-bundle.sh` builds the images, pushes them, pins every image by digest and
-signs the bundle with an Ed25519 key. The bundle also holds the license, the third-party
-license inventory and CycloneDX SBOMs (`scripts/generate-sbom.sh`). The script also writes a
-source archive of the release commit next to the bundle:
+A version tag on `main` starts the release workflow (`.github/workflows/release.yml`). It runs
+all checks and the installer test, builds the images, pushes them to `ghcr.io/framevory`, pins
+every image by digest, signs the bundle and publishes a GitHub release with the bundle, the
+source archive, the third-party sources and the public key. The bundle also holds the license,
+the third-party license inventory and CycloneDX SBOMs (`scripts/generate-sbom.sh`).
+
+To make a release:
+
+1. Set the version in `packages/backend/src/framevory/__init__.py`, in the `pyproject.toml`
+   files and in `apps/web/package.json`, then run `uv lock` and `npm install --package-lock-only`
+   in `apps/web`. `scripts/check-version.sh VERSION` checks every file.
+2. Move the `Unreleased` entries of `CHANGELOG.md` under `## [VERSION] - DATE`.
+3. Merge the release into `main`, then tag it and push the tag:
+
+   ```bash
+   git tag -a v1.0.0 -m "Framevory 1.0.0"
+   git push origin v1.0.0
+   ```
+
+A tag with a suffix, for example `v1.1.0-rc.1`, makes a pre-release. The workflow stops before it
+publishes anything when the tag is not on `main`, a version field differs, or `CHANGELOG.md` has
+no section for the version.
+
+The signing key is the secret `RELEASE_SIGNING_KEY` of the `release` environment, which only
+version tags can use. `scripts/release-bundle.sh` refuses a key that does not belong to
+`deploy/release-key.pub`. The script also runs on a computer with Docker:
 
 ```bash
-scripts/release-bundle.sh --new-key /secure/release.pem   # once; keep the key offline
-scripts/release-bundle.sh --version 1.0.0 --registry ghcr.io/example/framevory \
-  --key /secure/release.pem
+scripts/release-bundle.sh --version 1.0.0 --registry ghcr.io/framevory \
+  --key /secure/release.pem --source-url https://github.com/framevory/framevory
 ```
 
-Before a release:
+`--new-key` creates a key. A new key also needs a new `deploy/release-key.pub` and a new
+fingerprint in `SECURITY.md`, and installations refuse updates that it signs.
 
-1. Start from a clean checkout of `main` that contains the release.
-2. Run the checks: `scripts/check-backend.sh`, `scripts/check-web.sh`, `scripts/check-shell.sh`,
-   `scripts/check-dependencies.sh` and `scripts/check-licenses.sh`.
-3. Run the installer test: `bash tests/e2e/installer/run.sh`.
-4. Set the version in `packages/backend/src/framevory/__init__.py`, in the `pyproject.toml`
-   files and in `apps/web/package.json`.
-5. Move the `Unreleased` entries of `CHANGELOG.md` under the new version and its date.
-6. Tag the commit `vVERSION`, build the bundle, and publish the bundle, the source archive and
-   the public key.
+## Third-party notices
+
+`third_party/manifest.toml` lists the native libraries inside the Python wheels, their licenses
+and their source archives with SHA-256 sums, and the Caddy build of the web image. The images
+ship the notices of `third_party/notices/`. When a wheel with native code, Caddy or Go changes,
+update the manifest, then generate the notices again and check both images:
+
+```bash
+scripts/third-party.sh notices
+scripts/third-party.sh check framevory/backend:dev framevory/web:dev
+```
+
+The continuous integration pipeline and the release run the same check. The release also
+publishes the source archives of the manifest (`scripts/third-party.sh sources DIR`).
+
+## Dependency updates and image scans
+
+Dependabot opens weekly pull requests against `develop` for the GitHub Actions, the base images
+in `deploy/docker`, the Caddy module, the Python packages and the web packages. It proposes a
+version only when the version is 7 days old. A pull request that changes a component of
+`third_party/manifest.toml`, for example Go, a Caddy module or a wheel with native code, fails
+the third-party check until you update the manifest and the notices on its branch.
+
+`scripts/check-dependencies.sh` fails on each known vulnerability in the Python and web packages.
+Update the package. If no fixed release exists and the finding does not apply to Framevory, add its
+ID with a reason to `accepted` in the script, and remove it when a fix ships.
+
+`scripts/scan-images.sh` scans images for known vulnerabilities with Grype:
+
+```bash
+scripts/scan-images.sh --services framevory/backend:dev framevory/web:dev
+```
+
+It fails on a high or critical vulnerability that a newer package version fixes. Update the
+package or the image. If a finding does not apply to Framevory, add an ignore rule with a
+reason to `.grype.yaml`. The web image builds Caddy from source (`deploy/docker/caddy`), so a
+new Go image or `go get MODULE@VERSION` followed by `go mod tidy` in that folder fixes a Go
+finding without a new Caddy release. The first scan downloads the Grype database (about
+270 MB) into the Docker volume `framevory-grype-db`.
 
 ## Code style
 

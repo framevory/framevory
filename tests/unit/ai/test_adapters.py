@@ -292,6 +292,44 @@ async def test_gemini_function_calls_and_schema_cleanup(http: httpx.AsyncClient)
 
 
 @respx.mock
+async def test_gemini_tool_round_returns_the_calls_as_sent(http: httpx.AsyncClient) -> None:
+    """The signature and the call IDs go back unchanged, and parallel results share one turn."""
+    base = "https://gemini.test/v1beta"
+    parts = [
+        {
+            "functionCall": {"name": "search_assets", "args": {"query": "x"}, "id": "a1"},
+            "thoughtSignature": "c2lnbmF0dXJl",
+        },
+        {"functionCall": {"name": "search_assets", "args": {"query": "y"}, "id": "a2"}},
+        {"functionCall": {"name": "search_assets", "args": {"query": "z"}}},
+    ]
+    route = respx.post(f"{base}/models/test-model:generateContent").respond(
+        json={"candidates": [{"content": {"parts": parts}}]}
+    )
+    adapter = build_adapters(http)[ProviderName.GEMINI]
+    target = endpoint(ProviderName.GEMINI, base)
+    question = Message("user", "Find x, y and z")
+    first = await adapter.generate(target, GenerateRequest("s", [question], [TOOL]))
+    assert "c2lnbmF0dXJl" not in repr(first)
+    results = [
+        Message("tool", f"result {call.arguments['query']}", (), call.id, call.name)
+        for call in first.tool_calls
+    ]
+    turn = Message("assistant", first.text, tuple(first.tool_calls))
+    await adapter.generate(target, GenerateRequest("s", [question, turn, *results], [TOOL]))
+    asked, calls, answers = sent(route)["contents"]
+    assert asked == {"role": "user", "parts": [{"text": "Find x, y and z"}]}
+    assert calls == {"role": "model", "parts": parts}
+    responses = [part["functionResponse"] for part in answers["parts"]]
+    assert [response.get("id") for response in responses] == ["a1", "a2", None]
+    assert [response["response"]["content"] for response in responses] == [
+        "result x",
+        "result y",
+        "result z",
+    ]
+
+
+@respx.mock
 async def test_gemini_blocked_prompt_is_a_refusal(http: httpx.AsyncClient) -> None:
     """A reply without candidates reports the block reason."""
     base = "https://gemini.test/v1beta"

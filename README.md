@@ -32,6 +32,19 @@ sudo framevory-VERSION/install.sh
 
 See [Installation](docs/installation.md) and [Operations](docs/operations.md).
 
+## Help wanted: provider tests
+
+Some integrations have only automatic tests with prepared answers or fake servers. Nobody has
+tested them with the real service yet:
+
+- **AI providers:** OpenAI, Gemini, Anthropic and vLLM
+- **Cloud folders:** Google Drive, OneDrive and SharePoint
+- **Sign-in:** OpenID Connect
+
+If you have an account with one of these services, please test it.
+[Provider tests](docs/provider-tests.md) shows the status, the steps and how to report your
+result.
+
 ## Development quick start
 
 Requirements: Docker Engine with Compose v2 and Bash.
@@ -57,6 +70,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and code style.
 - [Installation](docs/installation.md)
 - [Operations](docs/operations.md)
 - [Configuration](docs/configuration.md)
+- [Provider tests](docs/provider-tests.md)
 - [Administration](docs/administration.md)
 - [Provisioning API](docs/provisioning.md)
 - [API errors](docs/api-errors.md)
