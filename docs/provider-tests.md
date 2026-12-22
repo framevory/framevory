@@ -20,7 +20,7 @@ cannot show how the real service behaves.
 | Ollama | Tested on 2026-12-19 with Ollama 0.40.24, `qwen3-vl:2b-instruct` and `nomic-embed-text`: descriptions, embeddings, search and the assistant. The test found search and assistant problems. They are fixed, but the fixes are not tested with a real model yet. |
 | OpenRouter, with the `openai` provider and a `base_url` | Partly tested on 2026-12-19: `framevory-admin ai check` passed for embeddings and the assistant. Image descriptions are not tested, because the free models were not available. |
 | OpenAI | **Not tested.** This includes transcription. |
-| Gemini | **Not tested.** Known problem: the assistant does not work with Gemini 3 models, because Framevory does not send back their [thought signatures](https://ai.google.dev/gemini-api/docs/generate-content/thought-signatures). |
+| Gemini | **Not tested.** Test the assistant with a model of Gemini 3 or later: these models need their [thought signatures](https://ai.google.dev/gemini-api/docs/generate-content/thought-signatures) back after a search. Framevory sends them back, but only a fake server has checked it. |
 | Anthropic | **Not tested.** |
 | vLLM | **Not tested.** This includes transcription. |
 
