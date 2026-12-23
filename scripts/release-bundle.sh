@@ -57,9 +57,17 @@ build_image() {
 }
 
 push_image() {
-  local reference="$registry/$1:$version"
-  docker push --quiet "$reference" >&2
-  pushed_digest "$reference" || die "the registry did not report a digest for $reference"
+  # Retry: a first push to a new ghcr.io package can report "unknown blob" until
+  # the registry registers the uploaded blobs; the next attempt then succeeds.
+  local reference="$registry/$1:$version" attempt digest=""
+  for attempt in 1 2 3 4; do
+    if docker push --quiet "$reference" >&2 && digest="$(pushed_digest "$reference")"; then
+      printf '%s\n' "$digest"
+      return 0
+    fi
+    [[ "$attempt" -eq 4 ]] || sleep $((attempt * 3))
+  done
+  die "the registry did not report a digest for $reference"
 }
 
 debian_packages() {
