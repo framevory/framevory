@@ -30,6 +30,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import REGCONFIG
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from framevory.ai.gateway import AiGateway
 from framevory.assets.access import asset_visible
@@ -63,7 +64,7 @@ logger = logging.getLogger(__name__)
 
 type SegmentSelect = Select[UUID, UUID, str, int, int, str, bool]
 type TextMatch = tuple[ColumnElement[bool], ColumnElement[float]]
-type TextMatcher = Callable[[ColumnElement[str], str], TextMatch]
+type TextMatcher = Callable[[InstrumentedAttribute[str], str], TextMatch]
 
 HIDDEN_STATUSES = (AssetStatus.DELETED, AssetStatus.MISSING)
 SQUARE_TOLERANCE = 0.02
@@ -492,9 +493,7 @@ class SearchService:
     ) -> list[SegmentMatch]:
         """Rank video segments whose text matches the query text."""
         matches, rank = matcher(VideoSegment.document, text)
-        statement = (
-            _segment_select().where(*where, matches).order_by(rank.desc(), VideoSegment.id)
-        )
+        statement = _segment_select().where(*where, matches).order_by(rank.desc(), VideoSegment.id)
         return await self._segments(db, statement)
 
     async def _query_vector(
@@ -659,19 +658,16 @@ def _terms(text: str) -> tuple[list[str], list[str]]:
     return wanted[:MAX_PARTIAL_TERMS], [term[1:] for term in terms if term.startswith("-")]
 
 
-def _every_term(document: ColumnElement[str], text: str) -> TextMatch:
+def _every_term(document: InstrumentedAttribute[str], text: str) -> TextMatch:
     """Match documents that hold every query term, and rank them by term density."""
     query = func.websearch_to_tsquery(_text_config(), text)
     return document.bool_op("@@")(query), func.ts_rank_cd(document, query)
 
 
-def _some_terms(document: ColumnElement[str], text: str) -> TextMatch:
+def _some_terms(document: InstrumentedAttribute[str], text: str) -> TextMatch:
     """Match documents that hold any query term; terms that few documents hold weigh more."""
     wanted, excluded = (
-        [
-            document.bool_op("@@")(func.websearch_to_tsquery(_text_config(), term))
-            for term in terms
-        ]
+        [document.bool_op("@@")(func.websearch_to_tsquery(_text_config(), term)) for term in terms]
         for terms in _terms(text)
     )
     total = cast(func.count().over(), Float)
