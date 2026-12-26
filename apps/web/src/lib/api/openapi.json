@@ -5535,6 +5535,37 @@
         "title": "UploadOut",
         "type": "object"
       },
+      "UploadPage": {
+        "additionalProperties": false,
+        "description": "A page of the member's uploads with the cursor for the next one.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UploadRecordOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "UploadPage",
+        "type": "object"
+      },
       "UploadPartOut": {
         "additionalProperties": false,
         "description": "A part the server stored.",
@@ -5553,6 +5584,67 @@
           "size"
         ],
         "title": "UploadPartOut",
+        "type": "object"
+      },
+      "UploadRecordOut": {
+        "additionalProperties": false,
+        "description": "An upload in the member's history; the asset is set while the member can open it.",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UploadStatus"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "size",
+          "status",
+          "error_code",
+          "asset_id",
+          "created_at"
+        ],
+        "title": "UploadRecordOut",
         "type": "object"
       },
       "UploadStatus": {
@@ -12762,6 +12854,77 @@
       }
     },
     "/api/v1/orgs/{org_id}/uploads": {
+      "get": {
+        "description": "List the member's own uploads, newest first.",
+        "operationId": "list_uploads_api_v1_orgs__org_id__uploads_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Uploads",
+        "tags": [
+          "uploads"
+        ]
+      },
       "post": {
         "description": "Start a resumable upload; the same idempotency key returns the same upload.",
         "operationId": "create_upload_api_v1_orgs__org_id__uploads_post",

@@ -3,7 +3,7 @@ import binascii
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Path, Request, status
+from fastapi import APIRouter, Header, Path, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from framevory.common.errors import InvalidInputError
@@ -11,7 +11,13 @@ from framevory.uploads.models import Upload, UploadStatus
 from framevory.uploads.service import UploadRequest
 from framevory_api.deps import Db, Member, ServicesDep
 from framevory_api.services import Services
-from framevory_api.storage_schemas import UploadCreate, UploadOut, UploadPartOut
+from framevory_api.storage_schemas import (
+    UploadCreate,
+    UploadOut,
+    UploadPage,
+    UploadPartOut,
+    UploadRecordOut,
+)
 
 router = APIRouter(prefix="/orgs/{org_id}/uploads", tags=["uploads"])
 
@@ -79,6 +85,34 @@ async def create_upload(
         ),
     )
     return await _upload_out(services, db, upload)
+
+
+@router.get("")
+async def list_uploads(
+    access: Member,
+    services: ServicesDep,
+    db: Db,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    cursor: UUID | None = None,
+) -> UploadPage:
+    """List the member's own uploads, newest first."""
+    records = await services.uploads.history(db, access, limit=limit + 1, before=cursor)
+    page = records[:limit]
+    return UploadPage(
+        items=[
+            UploadRecordOut(
+                id=upload.id,
+                name=upload.name,
+                size=upload.size,
+                status=UploadStatus(upload.status),
+                error_code=upload.error_code,
+                asset_id=asset_id,
+                created_at=upload.created_at,
+            )
+            for upload, asset_id in page
+        ],
+        next_cursor=page[-1][0].id if len(records) > limit else None,
+    )
 
 
 @router.get("/{upload_id}")

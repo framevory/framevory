@@ -2123,7 +2123,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Uploads
+         * @description List the member's own uploads, newest first.
+         */
+        get: operations["list_uploads_api_v1_orgs__org_id__uploads_get"];
         put?: never;
         /**
          * Create Upload
@@ -4755,6 +4759,16 @@ export interface components {
             status: components["schemas"]["UploadStatus"];
         };
         /**
+         * UploadPage
+         * @description A page of the member's uploads with the cursor for the next one.
+         */
+        UploadPage: {
+            /** Items */
+            items: components["schemas"]["UploadRecordOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
          * UploadPartOut
          * @description A part the server stored.
          */
@@ -4763,6 +4777,31 @@ export interface components {
             number: number;
             /** Size */
             size: number;
+        };
+        /**
+         * UploadRecordOut
+         * @description An upload in the member's history; the asset is set while the member can open it.
+         */
+        UploadRecordOut: {
+            /** Asset Id */
+            asset_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+            status: components["schemas"]["UploadStatus"];
         };
         /**
          * UploadStatus
@@ -9088,6 +9127,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_uploads_api_v1_orgs__org_id__uploads_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadPage"];
+                };
             };
             /** @description Validation Error */
             422: {
