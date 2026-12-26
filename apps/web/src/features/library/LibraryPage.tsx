@@ -7,11 +7,10 @@ import { api, unwrap } from "../../lib/api/client";
 import type { Organization } from "../../lib/session";
 import { SearchBox } from "../search/SearchBox";
 import { UploadButtons } from "../uploads/UploadButtons";
-import { UploadList } from "../uploads/UploadList";
 import { AssetFeed, PAGE_SIZE } from "./AssetFeed";
 import { OrgPage } from "./OrgPage";
 
-/** The organization's library: uploads and every asset, newest first. */
+/** The organization's library: every asset, newest first. */
 export function LibraryPage() {
   const { orgSlug } = useParams({ from: "/app/$orgSlug/library" });
   return (
@@ -19,7 +18,7 @@ export function LibraryPage() {
   );
 }
 
-/** Header with the upload button, the upload queue and the assets. */
+/** Header with the upload button, the search box and the assets. */
 function Library({ organization }: { organization: Organization }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -39,7 +38,6 @@ function Library({ organization }: { organization: Organization }) {
             })
           }
         />
-        <UploadList orgId={organization.id} />
         <AssetFeed
           organization={organization}
           queryKey={["assets", organization.id, "all"]}

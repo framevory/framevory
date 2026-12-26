@@ -1,12 +1,25 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
-import { assetOut, mockApi, ORGANIZATION, USER } from "../../test/mockApi";
+import { assetOut, mockApi, ORGANIZATION, problem, USER } from "../../test/mockApi";
 import { expectAccessible } from "../../test/axe";
 
 const ASSETS = `/api/v1/orgs/${ORGANIZATION.id}/assets`;
+const UPLOADS = `/api/v1/orgs/${ORGANIZATION.id}/uploads`;
+const UPLOAD = {
+  id: "0190a000-0000-7000-8000-0000000000aa",
+  name: "beach.jpg",
+  size: 5,
+  status: "open",
+  part_size: 8388608,
+  part_count: 1,
+  received_parts: [],
+  asset_id: null,
+  error_code: null,
+  expires_at: "2026-12-09T10:00:00Z",
+};
 
 /** Render the library of the test organization with a role. */
 function renderLibrary(
@@ -22,6 +35,14 @@ function renderLibrary(
   });
   render(<App history={createMemoryHistory({ initialEntries: ["/app/studio/library"] })} />);
   return calls;
+}
+
+/** Choose one photo with the upload button. */
+async function choosePhoto() {
+  const file = new File(["hello"], "beach.jpg", { type: "image/jpeg" });
+  fireEvent.change(await screen.findByLabelText("Choose files to upload"), {
+    target: { files: [file] },
+  });
 }
 
 describe("library", () => {
@@ -60,33 +81,34 @@ describe("library", () => {
     expect(screen.queryByRole("link", { name: "Sources" })).not.toBeInTheDocument();
   });
 
-  it("uploads a chosen file and shows when it is done", async () => {
-    const uploads = `/api/v1/orgs/${ORGANIZATION.id}/uploads`;
-    const upload = {
-      id: "0190a000-0000-7000-8000-0000000000aa",
-      name: "beach.jpg",
-      size: 5,
-      status: "open",
-      part_size: 8388608,
-      part_count: 1,
-      received_parts: [],
-      asset_id: null,
-      error_code: null,
-      expires_at: "2026-12-09T10:00:00Z",
-    };
+  it("uploads a chosen file and reloads the assets without a list of uploads", async () => {
     const calls = renderLibrary("editor", [], {
-      [`POST ${uploads}`]: () => Response.json(upload, { status: 201 }),
-      [`PUT ${uploads}/${upload.id}/parts/1`]: () => new Response(null, { status: 204 }),
-      [`POST ${uploads}/${upload.id}/complete`]: () =>
-        Response.json({ ...upload, status: "verifying" }, { status: 202 }),
-      [`GET ${uploads}/${upload.id}`]: () => Response.json({ ...upload, status: "completed" }),
+      [`POST ${UPLOADS}`]: () => Response.json(UPLOAD, { status: 201 }),
+      [`PUT ${UPLOADS}/${UPLOAD.id}/parts/1`]: () => new Response(null, { status: 204 }),
+      [`POST ${UPLOADS}/${UPLOAD.id}/complete`]: () =>
+        Response.json({ ...UPLOAD, status: "verifying" }, { status: 202 }),
+      [`GET ${UPLOADS}/${UPLOAD.id}`]: () => Response.json({ ...UPLOAD, status: "completed" }),
     });
-    const file = new File(["hello"], "beach.jpg", { type: "image/jpeg" });
-    fireEvent.change(await screen.findByLabelText("Choose files to upload"), {
-      target: { files: [file] },
+    const loads = () => calls.filter((request) => new URL(request.url).pathname === ASSETS).length;
+    await screen.findByText("Your library is empty");
+    expect(loads()).toBe(1);
+    await choosePhoto();
+    expect(screen.queryByRole("heading", { name: "Current uploads" })).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(loads()).toBe(2);
     });
-    expect(await screen.findByText("Uploaded")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Uploads" })).toBeInTheDocument();
     expect(calls.some((request) => request.method === "PUT")).toBe(true);
+    expect(screen.queryByText("beach.jpg")).not.toBeInTheDocument();
+  });
+
+  it("counts a failed upload on the sidebar link", async () => {
+    renderLibrary("editor", [], {
+      [`POST ${UPLOADS}`]: () => Response.json(UPLOAD, { status: 201 }),
+      [`PUT ${UPLOADS}/${UPLOAD.id}/parts/1`]: () => problem(422, "checksum_mismatch"),
+    });
+    await choosePhoto();
+    const count = await screen.findByText("1 failed upload");
+    expect(count.closest("a")).toHaveAttribute("href", "/app/studio/uploads");
+    await expectAccessible();
   });
 });

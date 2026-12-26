@@ -343,8 +343,7 @@
       "failed": "Failed",
       "missing": "Missing",
       "deleted": "Deleted"
-    },
-    "uploads": "Uploads"
+    }
   },
   "sources": {
     "title": "Sources of {{organization}}",
@@ -655,8 +654,22 @@
     "cited": "Cited assets"
   },
   "uploads": {
-    "intro": "Uploads continue while you use other pages of Framevory. If an upload stops, retry it to continue from the last part that arrived. Folder uploads keep the file names; the folder structure shows only in this list.",
-    "emptyTitle": "No uploads in this session",
+    "intro": "Uploads continue while you use other pages of Framevory. If an upload stops, retry it or choose the same file again to continue from the last part that arrived. Folder uploads keep the file names, not the folder structure.",
+    "current": "Current uploads",
+    "history": "History",
+    "started": "Started",
+    "statuses": {
+      "open": "Not finished",
+      "verifying": "Verifying",
+      "completed": "Uploaded",
+      "aborted": "Cancelled",
+      "expired": "Expired before it finished"
+    },
+    "activeCount_one": "{{count}} upload in progress",
+    "activeCount_other": "{{count}} uploads in progress",
+    "failedCount_one": "{{count}} failed upload",
+    "failedCount_other": "{{count}} failed uploads",
+    "emptyTitle": "No uploads yet",
     "empty": "Choose photos, videos or a whole folder to add them to the managed library.",
     "chooseFolder": "Choose a folder to upload",
     "folder": "Upload folder",
@@ -666,7 +679,7 @@
     "retry": "Retry",
     "retryName": "Retry upload of {{name}}",
     "progressOf": "Progress of {{name}}",
-    "clearFinished": "Clear finished",
+    "clearStopped": "Clear stopped uploads",
     "skipped_one": "Framevory skipped {{count}} file that is not a photo or a video.",
     "skipped_other": "Framevory skipped {{count}} files that are not photos or videos."
   },

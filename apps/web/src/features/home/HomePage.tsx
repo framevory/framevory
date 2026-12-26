@@ -17,7 +17,6 @@ import { AssetTile } from "../library/AssetTile";
 import { OrgPage } from "../library/OrgPage";
 import { SearchBox } from "../search/SearchBox";
 import { UploadButtons } from "../uploads/UploadButtons";
-import { UploadList } from "../uploads/UploadList";
 
 const MORE_LINK = "text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400";
 
@@ -96,7 +95,6 @@ function Home({ organization }: { organization: Organization }) {
             })
           }
         />
-        <UploadList orgId={organization.id} />
         {home.isPending && <Spinner label={t("common.loading")} />}
         {home.isError && <Alert>{errorMessage(home.error, t)}</Alert>}
         {home.data && (

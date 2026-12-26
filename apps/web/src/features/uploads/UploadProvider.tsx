@@ -20,6 +20,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
       new UploadQueue((orgId) => {
         void queryClient.invalidateQueries({ queryKey: ["assets", orgId] });
         void queryClient.invalidateQueries({ queryKey: ["home", orgId] });
+        return queryClient.invalidateQueries({ queryKey: ["uploads", orgId] });
       }),
   );
 
@@ -54,8 +55,8 @@ export function useUploads(orgId: string) {
     retry: (id: number) => {
       queue.retry(id);
     },
-    clearFinished: () => {
-      queue.clearFinished(orgId);
+    clearStopped: () => {
+      queue.clearStopped(orgId);
     },
   };
 }

@@ -12,9 +12,12 @@ This file lists the notable changes of each Framevory release. The format follow
   results show a percentage and a short reason, and files that do not fit do not show. This
   works in all languages and without an embedding model. Each new search sends a request to
   your AI provider; `search.matching.enabled: false` turns it off.
+- The **Uploads** page has a history of your own uploads, which stays after a page reload.
+- The sidebar shows how many uploads are in progress or failed.
 
 ### Changed
 
+- The **Home** and **Library** pages do not show the list of uploads any more.
 - Search understands aspect ratios such as 9:16 and 16:9 as orientation filters.
 - When nothing matches all the words of a search, the results are files that match some of the
   words, with the best matches first. Before, one unknown word made the result empty.

@@ -128,7 +128,7 @@ passwords, tokens or media.
 ## Sources and uploads
 
 Each organization has an **Uploads** source. Editors and admins upload files on the
-**Library** page. The browser sends a file in parts with a SHA-256 checksum for each part.
+**Home**, **Library** and **Uploads** pages. The browser sends a file in parts with a SHA-256 checksum for each part.
 If the connection stops, select the same file again and the upload continues. A file appears
 in the library only after the server checks its full checksum and its file type.
 
@@ -264,6 +264,12 @@ saves again. **Favorite** marks a file for you only.
 while you use other pages. **Cancel** stops an upload; **Retry** continues it from the last
 part that the server received. Framevory skips files in a folder that are not photos or
 videos. The managed library keeps file names only, not the folder structure.
+
+While files upload, a number next to **Uploads** in the sidebar shows how many are left. If
+uploads fail, the number is red and counts them. **Current uploads** shows the progress and
+the reason of a failure. **History** lists your own uploads with their state, also after you
+close the browser. The name of an upload opens its file while the file is in the library. If
+an upload is **Not finished**, choose the same file again in the same browser to continue it.
 
 ## Collections
 

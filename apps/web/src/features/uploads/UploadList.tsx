@@ -26,21 +26,21 @@ function statusText(item: UploadItem, t: ReturnType<typeof useTranslation>["t"])
   }
 }
 
-/** Uploads of the organization with progress, cancel and retry. */
+/** Files of this session that wait, upload or stopped, with cancel and retry. */
 export function UploadList({ orgId }: { orgId: string }) {
   const { t } = useTranslation();
   const uploads = useUploads(orgId);
   if (uploads.items.length === 0) return null;
-  const finished = uploads.items.some(
-    (item) => item.status !== "waiting" && item.status !== "running",
+  const stopped = uploads.items.some(
+    (item) => item.status === "failed" || item.status === "cancelled",
   );
   return (
     <Card
-      title={t("library.uploads")}
+      title={t("uploads.current")}
       actions={
-        finished && (
-          <Button variant="ghost" onClick={uploads.clearFinished}>
-            {t("uploads.clearFinished")}
+        stopped && (
+          <Button variant="ghost" onClick={uploads.clearStopped}>
+            {t("uploads.clearStopped")}
           </Button>
         )
       }

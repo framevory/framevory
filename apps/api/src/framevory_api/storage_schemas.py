@@ -181,6 +181,25 @@ class UploadOut(ApiModel):
     received_parts: list[int]
 
 
+class UploadRecordOut(ApiModel):
+    """An upload in the member's history; the asset is set while the member can open it."""
+
+    id: UUID
+    name: str
+    size: int
+    status: UploadStatus
+    error_code: str | None
+    asset_id: UUID | None
+    created_at: datetime
+
+
+class UploadPage(ApiModel):
+    """A page of the member's uploads with the cursor for the next one."""
+
+    items: list[UploadRecordOut]
+    next_cursor: UUID | None
+
+
 class UploadPartOut(ApiModel):
     """A part the server stored."""
 

@@ -6,10 +6,12 @@ from datetime import timedelta
 from pathlib import PurePosixPath
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from framevory.assets.access import asset_visible
+from framevory.assets.models import Asset, AssetStatus
 from framevory.audit.models import AuditResult
 from framevory.audit.service import AuditEntry, AuditLog
 from framevory.common.clock import utcnow
@@ -151,6 +153,33 @@ class UploadService:
         if upload is None:
             raise NotFoundError("Upload not found")
         return upload
+
+    async def history(
+        self, db: AsyncSession, access: OrgAccess, *, limit: int, before: UUID | None = None
+    ) -> Sequence[tuple[Upload, UUID | None]]:
+        """Return the member's own uploads, newest first before a cursor.
+
+        The second value is the asset of the upload while the member can open it.
+        """
+        statement = (
+            select(Upload, Asset.id)
+            .outerjoin(
+                Asset,
+                and_(
+                    Asset.tenant_id == Upload.tenant_id,
+                    Asset.id == Upload.asset_id,
+                    Asset.status != AssetStatus.DELETED,
+                    asset_visible(access),
+                ),
+            )
+            .where(Upload.tenant_id == access.tenant_id, Upload.created_by == access.user_id)
+            .order_by(Upload.id.desc())
+            .limit(limit)
+        )
+        if before is not None:
+            statement = statement.where(Upload.id < before)
+        rows = await db.execute(statement)
+        return [(upload, asset_id) for upload, asset_id in rows]
 
     async def parts(self, db: AsyncSession, upload: Upload) -> Sequence[UploadPart]:
         """Return the parts stored so far, in order."""
