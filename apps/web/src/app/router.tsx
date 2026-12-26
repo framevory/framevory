@@ -5,6 +5,7 @@ import {
   Navigate,
   Outlet,
   type RouterHistory,
+  useMatches,
   useParams,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -69,28 +70,23 @@ function pickString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-/** Wrap a page so that it needs a session and shows inside the app shell. */
-function signedIn(Page: () => ReactNode) {
-  return function SignedInPage() {
-    return (
-      <RequireSession>
-        <Page />
-      </RequireSession>
-    );
-  };
-}
+type Audience = "member" | "instanceAdmin";
 
-/** Wrap a page so that only instance admins see it. */
-function instanceAdmin(Page: () => ReactNode) {
-  return function InstanceAdminPage() {
-    return (
-      <RequireSession>
+/** Keep one app shell for all signed-in pages, so that a page change does not reset the sidebar. */
+function Layout(): ReactNode {
+  const audience = useMatches({ select: (matches) => matches.at(-1)?.staticData.audience });
+  if (!audience) return <Outlet />;
+  return (
+    <RequireSession>
+      {audience === "instanceAdmin" ? (
         <RequireInstanceAdmin>
-          <Page />
+          <Outlet />
         </RequireInstanceAdmin>
-      </RequireSession>
-    );
-  };
+      ) : (
+        <Outlet />
+      )}
+    </RequireSession>
+  );
 }
 
 /** Send the address of an organization to its home page. */
@@ -99,11 +95,16 @@ function OrgRedirect() {
   return <Navigate to="/app/$orgSlug/home" params={{ orgSlug }} replace />;
 }
 
-const rootRoute = createRootRoute({ component: Outlet });
+const rootRoute = createRootRoute({ component: Layout });
 
-/** Create a child of the root route. */
-function page<P extends string>(path: P, component: () => ReactNode) {
-  return createRoute({ getParentRoute: () => rootRoute, path, component });
+/** Create a child of the root route; an audience puts the page inside the app shell. */
+function page<P extends string>(path: P, component: () => ReactNode, audience?: Audience) {
+  return createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    component,
+    staticData: { audience },
+  });
 }
 
 const routes = [
@@ -122,36 +123,39 @@ const routes = [
   page("/reset-password", ResetPasswordPage),
   page("/s", SharePage),
   page("/app/$orgSlug", OrgRedirect),
-  page("/app/$orgSlug/home", signedIn(HomePage)),
-  page("/app/$orgSlug/library", signedIn(LibraryPage)),
+  page("/app/$orgSlug/home", HomePage, "member"),
+  page("/app/$orgSlug/library", LibraryPage, "member"),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/app/$orgSlug/assets/$assetId",
     validateSearch: assetSearch,
-    component: signedIn(AssetPage),
+    component: AssetPage,
+    staticData: { audience: "member" },
   }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/app/$orgSlug/search",
     validateSearch: searchParams,
-    component: signedIn(SearchPage),
+    component: SearchPage,
+    staticData: { audience: "member" },
   }),
-  page("/app/$orgSlug/collections", signedIn(CollectionsPage)),
-  page("/app/$orgSlug/collections/$collectionId", signedIn(CollectionPage)),
+  page("/app/$orgSlug/collections", CollectionsPage, "member"),
+  page("/app/$orgSlug/collections/$collectionId", CollectionPage, "member"),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/app/$orgSlug/events",
     validateSearch: eventsSearch,
-    component: signedIn(EventsPage),
+    component: EventsPage,
+    staticData: { audience: "member" },
   }),
-  page("/app/$orgSlug/events/$eventId", signedIn(EventPage)),
-  page("/app/$orgSlug/favorites", signedIn(FavoritesPage)),
-  page("/app/$orgSlug/people", signedIn(PeoplePage)),
-  page("/app/$orgSlug/people/$personId", signedIn(PersonPage)),
-  page("/app/$orgSlug/uploads", signedIn(UploadsPage)),
-  page("/app/$orgSlug/shared", signedIn(SharedPage)),
-  page("/app/$orgSlug/duplicates", signedIn(DuplicatesPage)),
-  page("/org-admin/$orgSlug/members", signedIn(MembersPage)),
+  page("/app/$orgSlug/events/$eventId", EventPage, "member"),
+  page("/app/$orgSlug/favorites", FavoritesPage, "member"),
+  page("/app/$orgSlug/people", PeoplePage, "member"),
+  page("/app/$orgSlug/people/$personId", PersonPage, "member"),
+  page("/app/$orgSlug/uploads", UploadsPage, "member"),
+  page("/app/$orgSlug/shared", SharedPage, "member"),
+  page("/app/$orgSlug/duplicates", DuplicatesPage, "member"),
+  page("/org-admin/$orgSlug/members", MembersPage, "member"),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/org-admin/$orgSlug/sources",
@@ -159,27 +163,29 @@ const routes = [
       connected: pickString(search.connected),
       connect_error: pickString(search.connect_error),
     }),
-    component: signedIn(SourcesPage),
+    component: SourcesPage,
+    staticData: { audience: "member" },
   }),
-  page("/org-admin/$orgSlug/policies", signedIn(PoliciesPage)),
-  page("/org-admin/$orgSlug/jobs", signedIn(JobsPage)),
-  page("/org-admin/$orgSlug/ai", signedIn(OrgAiPage)),
-  page("/org-admin/$orgSlug/usage", signedIn(UsagePage)),
-  page("/org-admin/$orgSlug/export", signedIn(ExportPage)),
-  page("/org-admin/$orgSlug/audit", signedIn(OrgAuditPage)),
-  page("/settings", signedIn(SettingsPage)),
+  page("/org-admin/$orgSlug/policies", PoliciesPage, "member"),
+  page("/org-admin/$orgSlug/jobs", JobsPage, "member"),
+  page("/org-admin/$orgSlug/ai", OrgAiPage, "member"),
+  page("/org-admin/$orgSlug/usage", UsagePage, "member"),
+  page("/org-admin/$orgSlug/export", ExportPage, "member"),
+  page("/org-admin/$orgSlug/audit", OrgAuditPage, "member"),
+  page("/settings", SettingsPage, "member"),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/settings/account",
     validateSearch: (search): AccountSearch => ({ linked: pickString(search.linked) }),
-    component: signedIn(AccountPage),
+    component: AccountPage,
+    staticData: { audience: "member" },
   }),
-  page("/admin/users", instanceAdmin(AdminUsersPage)),
-  page("/admin/organizations", instanceAdmin(AdminOrganizationsPage)),
-  page("/admin/providers", instanceAdmin(ProvidersPage)),
-  page("/admin/health", instanceAdmin(AdminHealthPage)),
-  page("/admin/jobs", instanceAdmin(AdminJobsPage)),
-  page("/admin/audit", instanceAdmin(AdminAuditPage)),
+  page("/admin/users", AdminUsersPage, "instanceAdmin"),
+  page("/admin/organizations", AdminOrganizationsPage, "instanceAdmin"),
+  page("/admin/providers", ProvidersPage, "instanceAdmin"),
+  page("/admin/health", AdminHealthPage, "instanceAdmin"),
+  page("/admin/jobs", AdminJobsPage, "instanceAdmin"),
+  page("/admin/audit", AdminAuditPage, "instanceAdmin"),
 ] as const;
 
 const routeTree = rootRoute.addChildren(routes);
@@ -192,5 +198,8 @@ export function createAppRouter(history?: RouterHistory) {
 declare module "@tanstack/react-router" {
   interface Register {
     router: ReturnType<typeof createAppRouter>;
+  }
+  interface StaticDataRouteOption {
+    audience?: Audience;
   }
 }
