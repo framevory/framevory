@@ -83,7 +83,8 @@ async def _alpha(clients: ClientFactory, make_user: MakeUser) -> tuple[AsyncClie
 
 async def _upload(app: FastAPI, client: AsyncClient, org_id: str, name: str, data: bytes) -> str:
     """Upload a file, run its jobs and return the asset id."""
-    upload = await upload_file(client, org_id, name, data, key=f"key-{name}")
+    key = f"upload-key-{name.replace('.', '-')}"
+    upload = await upload_file(client, org_id, name, data, key=key)
     await run_jobs(app)
     done = (await client.get(f"orgs/{org_id}/uploads/{upload['id']}")).json()
     assert done["status"] == "completed", done
