@@ -125,6 +125,9 @@ Each organization has an audit log for organization admins. Instance admins also
 instance audit log for sign-in, setup and account events. The audit log never stores
 passwords, tokens or media.
 
+The **Audit log** page of an organization also shows its recent background jobs. Select
+**Retry** on a failed job to run it again, or **All jobs** to open the full list.
+
 ## Sources and uploads
 
 Each organization has an **Uploads** source. Editors and admins upload files on the
@@ -187,9 +190,6 @@ If the service no longer accepts the access, the source shows an error and sched
 stop. Select **Reconnect** and sign in again with an account that can read the folder. When
 you delete a Google Drive source, Framevory also revokes its token. For a Microsoft 365
 source, remove the app consent in the Microsoft account if you no longer use it.
-
-The **Sources** page also lists recent background jobs. Select **Retry** on a failed job to
-run it again.
 
 ## Media indexing
 

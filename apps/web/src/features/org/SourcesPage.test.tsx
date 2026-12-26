@@ -44,7 +44,6 @@ function renderSources(
     [`GET ${ORG}/sources`]: () => Response.json([LOCAL]),
     [`GET ${ORG}/local-roots`]: () => Response.json([{ id: "media", display_name: "Media" }]),
     [`GET ${ORG}/groups`]: () => Response.json([GROUP]),
-    [`GET ${ORG}/jobs`]: () => Response.json({ items: [], next_cursor: null }),
     ...handlers,
   });
   render(<App history={createMemoryHistory({ initialEntries: [entry] })} />);
@@ -60,6 +59,9 @@ describe("sources", () => {
       screen.getByText("The folder does not exist or Framevory cannot read it."),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sources" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Recent background jobs" }),
+    ).not.toBeInTheDocument();
     await expectAccessible();
   });
 

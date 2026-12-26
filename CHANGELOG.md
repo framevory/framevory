@@ -18,6 +18,7 @@ This file lists the notable changes of each Framevory release. The format follow
 ### Changed
 
 - The **Home** and **Library** pages do not show the list of uploads any more.
+- The recent background jobs are on the **Audit log** page, not on the **Sources** page.
 - Search understands aspect ratios such as 9:16 and 16:9 as orientation filters.
 - When nothing matches all the words of a search, the results are files that match some of the
   words, with the best matches first. Before, one unknown word made the result empty.

@@ -32,6 +32,8 @@ import { AccessFields, orgPath, useRefresh } from "./sourceShared";
 
 type Source = Schemas["SourceOut"];
 
+const POLL_MS = 5000;
+
 const name = z.string().trim().min(1).max(200);
 const localSchema = z.object({
   name,
@@ -74,7 +76,6 @@ export function SourcesPage() {
         <AddCloudSource orgId={organization.id} />
         <AddLocalSource orgId={organization.id} />
         <AddS3Source orgId={organization.id} />
-        <JobList orgId={organization.id} />
       </div>
     </>
   );
@@ -94,6 +95,7 @@ function SourceList({ orgId }: { orgId: string }) {
   const sources = useQuery({
     queryKey: ["sources", orgId],
     queryFn: () => unwrap(api.GET("/api/v1/orgs/{org_id}/sources", orgPath(orgId))),
+    refetchInterval: POLL_MS,
   });
   const sourcePath = (source: Source) => ({
     params: { path: { org_id: orgId, source_id: source.id } },
@@ -375,66 +377,6 @@ function AddS3Source({ orgId }: { orgId: string }) {
           </Button>
         </div>
       </form>
-    </Card>
-  );
-}
-
-/** Recent background jobs with a retry for failed ones. */
-function JobList({ orgId }: { orgId: string }) {
-  const { t, i18n } = useTranslation();
-  const refresh = useRefresh(orgId);
-  const jobs = useQuery({
-    queryKey: ["jobs", orgId],
-    queryFn: () =>
-      unwrap(
-        api.GET("/api/v1/orgs/{org_id}/jobs", {
-          params: { path: { org_id: orgId }, query: { limit: 20 } },
-        }),
-      ),
-    refetchInterval: 5000,
-  });
-  const retry = useMutation({
-    mutationFn: (jobId: string) =>
-      unwrap(
-        api.POST("/api/v1/orgs/{org_id}/jobs/{job_id}/retry", {
-          params: { path: { org_id: orgId, job_id: jobId } },
-        }),
-      ),
-    onSettled: refresh,
-  });
-  return (
-    <Card title={t("jobs.title")}>
-      {retry.error && <Alert>{errorMessage(retry.error, t)}</Alert>}
-      {jobs.data?.items.length === 0 && (
-        <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("jobs.none")}</p>
-      )}
-      <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-        {jobs.data?.items.map((job) => (
-          <li key={job.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
-            <span className="min-w-0 flex-1 truncate">
-              {t(`jobs.kinds.${job.kind}`, { defaultValue: job.kind })}
-            </span>
-            <span className="text-neutral-500">
-              {formatDateTime(job.created_at, i18n.language)}
-            </span>
-            <span>
-              {t(`jobs.states.${job.state}`)}
-              {job.error_code &&
-                ` (${t(`errors.${job.error_code}`, { defaultValue: job.error_code })})`}
-            </span>
-            {job.state === "failed" && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  retry.mutate(job.id);
-                }}
-              >
-                {t("jobs.retry")}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
     </Card>
   );
 }
