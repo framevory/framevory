@@ -1,47 +1,20 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import {
-  Alert,
-  Button,
-  Card,
-  Field,
-  Input,
-  PageHeader,
-  Select,
-  Spinner,
-} from "../../components/ui";
-import { api, unwrap, type Schemas } from "../../lib/api/client";
+import { Alert, Button, Card, Field, Input, PageHeader, Spinner } from "../../components/ui";
+import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
-import { formatDateTime } from "../../lib/format";
 import { useOrganization } from "../../lib/session";
-import {
-  AddCloudSource,
-  cloudFolder,
-  ConnectResult,
-  isCloud,
-  openConsent,
-  UpstreamGroups,
-} from "./CloudSources";
+import { ConnectResult, UpstreamGroups } from "./CloudSources";
+import { ConnectionBadge } from "./ConnectionBadge";
+import { ExternalSources } from "./ExternalSources";
 import { AccessFields, orgPath, useRefresh } from "./sourceShared";
 
-type Source = Schemas["SourceOut"];
-
-const POLL_MS = 5000;
-
 const name = z.string().trim().min(1).max(200);
-const localSchema = z.object({
-  name,
-  root_id: z.string().min(1),
-  subpath: z.string().max(4096),
-  access: z.enum(["organization", "restricted"]),
-  group_ids: z.array(z.string()),
-});
 const s3Schema = z.object({
   name,
   endpoint: z.url(),
@@ -55,10 +28,9 @@ const s3Schema = z.object({
   group_ids: z.array(z.string()),
 });
 
-type LocalValues = z.infer<typeof localSchema>;
 type S3Values = z.infer<typeof s3Schema>;
 
-/** Sources of an organization: server folders and external buckets; admins only. */
+/** Upload storage and external sources of an organization; admins only. */
 export function SourcesPage() {
   const { t } = useTranslation();
   const { orgSlug } = useParams({ from: "/org-admin/$orgSlug/sources" });
@@ -71,222 +43,28 @@ export function SourcesPage() {
       <PageHeader title={t("sources.title", { organization: organization.name })} />
       <div className="space-y-6">
         <ConnectResult />
-        <SourceList orgId={organization.id} />
+        <StorageCard />
+        <ExternalSources orgId={organization.id} />
         <UpstreamGroups orgId={organization.id} />
-        <AddCloudSource orgId={organization.id} />
-        <AddLocalSource orgId={organization.id} />
         <AddS3Source orgId={organization.id} />
       </div>
     </>
   );
 }
 
-/** Return the actions of a source; cloud sources can be reconnected. */
-function actions(source: Source) {
-  const base = ["sync", "test", "pause", "delete"] as const;
-  return isCloud(source) ? (["reconnect", ...base] as const) : base;
-}
-
-/** Sources with their state and actions. */
-function SourceList({ orgId }: { orgId: string }) {
-  const { t, i18n } = useTranslation();
-  const refresh = useRefresh(orgId);
-  const [notice, setNotice] = useState<string>();
-  const sources = useQuery({
-    queryKey: ["sources", orgId],
-    queryFn: () => unwrap(api.GET("/api/v1/orgs/{org_id}/sources", orgPath(orgId))),
-    refetchInterval: POLL_MS,
-  });
-  const sourcePath = (source: Source) => ({
-    params: { path: { org_id: orgId, source_id: source.id } },
-  });
-  const action = useMutation({
-    mutationFn: async ({ kind, source }: { kind: string; source: Source }) => {
-      setNotice(undefined);
-      if (kind === "sync") {
-        await unwrap(
-          api.POST("/api/v1/orgs/{org_id}/sources/{source_id}/sync", sourcePath(source)),
-        );
-        setNotice(t("sources.syncQueued", { name: source.name }));
-      } else if (kind === "test") {
-        await unwrap(
-          api.POST("/api/v1/orgs/{org_id}/sources/{source_id}/test", sourcePath(source)),
-        );
-        setNotice(t("sources.testPassed", { name: source.name }));
-      } else if (kind === "reconnect") {
-        openConsent(
-          await unwrap(
-            api.POST("/api/v1/orgs/{org_id}/sources/{source_id}/reconnect", sourcePath(source)),
-          ),
-        );
-      } else if (kind === "pause") {
-        await unwrap(
-          api.PATCH("/api/v1/orgs/{org_id}/sources/{source_id}", {
-            ...sourcePath(source),
-            body: { paused: source.status !== "paused" },
-          }),
-        );
-      } else {
-        await unwrap(api.DELETE("/api/v1/orgs/{org_id}/sources/{source_id}", sourcePath(source)));
-      }
-    },
-    onSettled: refresh,
-  });
-
-  return (
-    <Card title={t("sources.list")}>
-      {action.error && <Alert>{errorMessage(action.error, t)}</Alert>}
-      {notice && <Alert tone="success">{notice}</Alert>}
-      {sources.isPending && <Spinner label={t("common.loading")} />}
-      {sources.data?.length === 0 && (
-        <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("sources.none")}</p>
-      )}
-      <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-        {sources.data?.map((source) => (
-          <li key={source.id} className="flex flex-wrap items-center gap-3 py-3">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{source.name}</p>
-              {isCloud(source) && (
-                <p className="truncate text-sm text-neutral-500">{cloudFolder(source)}</p>
-              )}
-              <p className="text-sm text-neutral-500">
-                {t(`sources.kinds.${source.kind}`)} · {t(`sources.statuses.${source.status}`)}
-                {source.access === "restricted" && ` · ${t("sources.restricted")}`}
-                {isCloud(source) &&
-                  source.permissions === "upstream" &&
-                  ` · ${t("sources.cloud.upstream")}`}
-                {source.last_sync_at &&
-                  ` · ${t("sources.lastSync", { time: formatDateTime(source.last_sync_at, i18n.language) })}`}
-              </p>
-              {source.last_error_code && (
-                <p className="text-sm text-red-600 dark:text-red-400">
-                  {t(`errors.${source.last_error_code}`, {
-                    defaultValue: t("sources.errorCode", { code: source.last_error_code }),
-                  })}
-                </p>
-              )}
-            </div>
-            {source.kind !== "managed" && (
-              <div className="flex flex-wrap gap-2">
-                {actions(source).map((kind) => (
-                  <Button
-                    key={kind}
-                    variant={kind === "delete" ? "danger" : "secondary"}
-                    busy={
-                      action.isPending &&
-                      action.variables.kind === kind &&
-                      action.variables.source.id === source.id
-                    }
-                    onClick={() => {
-                      if (
-                        kind !== "delete" ||
-                        confirm(t("sources.confirmDelete", { name: source.name }))
-                      ) {
-                        action.mutate({ kind, source });
-                      }
-                    }}
-                  >
-                    {kind === "pause" && source.status === "paused"
-                      ? t("sources.actions.resume")
-                      : t(`sources.actions.${kind}`)}
-                  </Button>
-                ))}
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
-/** Form that adds a folder of a configured server root. */
-function AddLocalSource({ orgId }: { orgId: string }) {
+/** Where uploads of the organization are stored. */
+function StorageCard() {
   const { t } = useTranslation();
-  const refresh = useRefresh(orgId);
-  const roots = useQuery({
-    queryKey: ["local-roots", orgId],
-    queryFn: () => unwrap(api.GET("/api/v1/orgs/{org_id}/local-roots", orgPath(orgId))),
-  });
-  const form = useForm<LocalValues>({
-    resolver: zodResolver(localSchema),
-    defaultValues: { name: "", root_id: "", subpath: "", access: "organization", group_ids: [] },
-  });
-  const create = useMutation({
-    mutationFn: (values: LocalValues) =>
-      unwrap(
-        api.POST("/api/v1/orgs/{org_id}/sources", {
-          ...orgPath(orgId),
-          body: { kind: "local", ...values },
-        }),
-      ),
-    onSuccess: () => {
-      form.reset();
-    },
-    onSettled: refresh,
-  });
-  const access = useWatch({ control: form.control, name: "access" });
-  if (roots.isPending) return null;
   return (
-    <Card title={t("sources.addLocal")}>
-      {roots.data?.length ? (
-        <form
-          noValidate
-          className="grid gap-4 sm:grid-cols-2"
-          onSubmit={(event) =>
-            void form.handleSubmit((values) => {
-              create.mutate(values);
-            })(event)
-          }
-        >
-          {create.error && (
-            <div className="sm:col-span-2">
-              <Alert>{errorMessage(create.error, t)}</Alert>
-            </div>
-          )}
-          <Field
-            label={t("sources.name")}
-            error={form.formState.errors.name && t("validation.required")}
-          >
-            {(id, describedBy) => (
-              <Input id={id} aria-describedby={describedBy} {...form.register("name")} />
-            )}
-          </Field>
-          <Field
-            label={t("sources.root")}
-            error={form.formState.errors.root_id && t("validation.required")}
-          >
-            {(id, describedBy) => (
-              <Select id={id} aria-describedby={describedBy} {...form.register("root_id")}>
-                <option value="">{t("sources.chooseRoot")}</option>
-                {roots.data.map((root) => (
-                  <option key={root.id} value={root.id}>
-                    {root.display_name}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label={t("sources.subpath")} hint={t("sources.subpathHint")}>
-            {(id, describedBy) => (
-              <Input id={id} aria-describedby={describedBy} {...form.register("subpath")} />
-            )}
-          </Field>
-          <AccessFields
-            orgId={orgId}
-            access={access}
-            accessField={form.register("access")}
-            groupField={form.register("group_ids")}
-          />
-          <div className="sm:col-span-2">
-            <Button type="submit" busy={create.isPending}>
-              {t("sources.add")}
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("sources.noRoots")}</p>
-      )}
+    <Card title={t("sources.storage")}>
+      <div className="flex flex-wrap items-center gap-3">
+        <h3 className="text-sm font-semibold">{t("sources.kinds.managed")}</h3>
+        <ConnectionBadge connected />
+        <p className="text-sm text-neutral-500">{t("sources.internalStorage")}</p>
+      </div>
+      <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-300">
+        {t("sources.storageHint")}
+      </p>
     </Card>
   );
 }

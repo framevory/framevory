@@ -31,6 +31,10 @@ const DRIVE = {
   last_error_code: "credentials_revoked",
 };
 const DESIGN = "group:google_drive:design@corp.test";
+const CONNECTORS = [
+  { provider: "google_drive", configured: false },
+  { provider: "microsoft", configured: true },
+];
 
 /** Render the sources page of the test organization. */
 function renderSources(
@@ -44,6 +48,7 @@ function renderSources(
     [`GET ${ORG}/sources`]: () => Response.json([LOCAL]),
     [`GET ${ORG}/local-roots`]: () => Response.json([{ id: "media", display_name: "Media" }]),
     [`GET ${ORG}/groups`]: () => Response.json([GROUP]),
+    [`GET ${ORG}/connectors`]: () => Response.json(CONNECTORS),
     ...handlers,
   });
   render(<App history={createMemoryHistory({ initialEntries: [entry] })} />);
@@ -54,7 +59,11 @@ describe("sources", () => {
   it("shows the state and the last error of each source", async () => {
     renderSources();
     expect(await screen.findByText("Archive")).toBeInTheDocument();
-    expect(screen.getByText(/Server folder · Error/)).toBeInTheDocument();
+    expect(kind("Uploads").getByText("Connected")).toBeInTheDocument();
+    expect(kind("Server folder").getByText("Connected")).toBeInTheDocument();
+    expect(kind("Server folder").getByText(/^Error/)).toBeInTheDocument();
+    expect(kind("Google Drive").getByText("Disconnected")).toBeInTheDocument();
+    expect(kind("Microsoft 365").getByText("Disconnected")).toBeInTheDocument();
     expect(
       screen.getByText("The folder does not exist or Framevory cannot read it."),
     ).toBeInTheDocument();
@@ -69,7 +78,7 @@ describe("sources", () => {
     const calls = renderSources({
       [`POST ${ORG}/sources`]: () => Response.json(LOCAL, { status: 201 }),
     });
-    const form = await findForm("Add a server folder");
+    const form = await openDialog("Add folder from Server folder");
     fireEvent.input(form.getByLabelText("Name"), { target: { value: "Events" } });
     fireEvent.change(form.getByLabelText("Media folder"), { target: { value: "media" } });
     fireEvent.input(form.getByLabelText("Subfolder"), { target: { value: "2026/events" } });
@@ -77,7 +86,7 @@ describe("sources", () => {
     fireEvent.click(await form.findByLabelText("Photographers"));
     fireEvent.click(form.getByRole("button", { name: "Add source" }));
     await waitFor(() => {
-      expect(calls.some((request) => request.method === "POST")).toBe(true);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     const create = calls.find((request) => request.method === "POST");
     expect(await create?.json()).toEqual({
@@ -110,13 +119,10 @@ describe("sources", () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { origin: window.location.origin, assign });
     const calls = renderSources({
-      [`GET ${ORG}/connectors`]: () =>
-        Response.json([{ provider: "google_drive" }, { provider: "microsoft" }]),
       [`POST ${ORG}/sources/connect`]: () =>
         Response.json({ authorize_url: "https://accounts.example.test/consent" }),
     });
-    const form = await findForm("Connect a cloud folder");
-    fireEvent.change(form.getByLabelText("Service"), { target: { value: "microsoft" } });
+    const form = await openDialog("Connect Microsoft 365");
     fireEvent.input(form.getByLabelText("Name"), { target: { value: "Projects" } });
     fireEvent.input(form.getByLabelText("Folder link"), {
       target: { value: "https://contoso.sharepoint.com/:f:/s/team/projects" },
@@ -137,6 +143,17 @@ describe("sources", () => {
     });
   });
 
+  it("says why a service without an app cannot be connected", async () => {
+    renderSources();
+    const dialog = await openDialog("Connect Google Drive");
+    expect(
+      dialog.getByText(
+        "This installation has no app for Google Drive yet. The instance operator must configure it first.",
+      ),
+    ).toBeInTheDocument();
+    expect(dialog.queryByRole("button", { name: "Connect" })).not.toBeInTheDocument();
+  });
+
   it("shows a cloud source, reconnects it and maps an upstream group", async () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { origin: window.location.origin, assign });
@@ -152,7 +169,7 @@ describe("sources", () => {
         Response.json({ authorize_url: "https://accounts.example.test/again" }),
     });
     expect(await screen.findByText("ada@example.com · Shoot 2026")).toBeInTheDocument();
-    expect(screen.getByText(/Google Drive · Error · Upstream permissions/)).toBeInTheDocument();
+    expect(screen.getByText("Error · Upstream permissions")).toBeInTheDocument();
     expect(
       screen.getByText(
         "The service no longer accepts the access of this source. Select Reconnect.",
@@ -187,6 +204,25 @@ describe("sources", () => {
     ).toBeInTheDocument();
   });
 });
+
+/** Return queries scoped to one storage or kind of source. */
+function kind(name: string) {
+  const heading = screen.getByRole("heading", { level: 3, name });
+  return within((heading.closest("li") ?? heading.closest("section")) as HTMLElement);
+}
+
+/** Open a dialog with a button and return queries scoped to it. */
+async function openDialog(button: string) {
+  const opener = await screen.findByRole("button", { name: button });
+  await waitFor(() => {
+    expect(opener).toBeEnabled();
+  });
+  fireEvent.click(opener);
+  await waitFor(() => {
+    expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
+  });
+  return within(screen.getByRole("dialog"));
+}
 
 /** Return queries scoped to the card with the given heading. */
 async function findForm(title: string) {

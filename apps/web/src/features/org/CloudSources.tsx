@@ -6,6 +6,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
+import { Dialog } from "../../components/Dialog";
 import { Alert, Button, Card, Field, Input, Select } from "../../components/ui";
 import { api, unwrap, type Schemas } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
@@ -18,7 +19,6 @@ type SourcePrincipal = Schemas["SourcePrincipalOut"];
 export const CLOUD_KINDS = ["google_drive", "microsoft"] as const;
 
 const cloudSchema = z.object({
-  provider: z.enum(CLOUD_KINDS),
   name: z.string().trim().min(1).max(200),
   folder_url: z.string().trim().min(1).max(2048),
   permissions: z.enum(["upstream", "source"]),
@@ -27,6 +27,7 @@ const cloudSchema = z.object({
 });
 
 type CloudValues = z.infer<typeof cloudSchema>;
+export type CloudKind = (typeof CLOUD_KINDS)[number];
 
 /** Tell whether a source reads a cloud drive. */
 export function isCloud(source: Source) {
@@ -61,108 +62,113 @@ export function ConnectResult() {
   return null;
 }
 
-/** Form that connects a Google Drive or Microsoft 365 folder; hidden without connectors. */
-export function AddCloudSource({ orgId }: { orgId: string }) {
+/** Dialog that connects a folder of a cloud service, or says that its app is missing. */
+export function CloudSourceDialog({
+  orgId,
+  provider,
+  configured,
+  onClose,
+}: {
+  orgId: string;
+  provider: CloudKind;
+  configured: boolean;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
-  const connectors = useQuery({
-    queryKey: ["connectors", orgId],
-    queryFn: () => unwrap(api.GET("/api/v1/orgs/{org_id}/connectors", orgPath(orgId))),
-  });
-  const providers = connectors.data?.map((connector) => connector.provider) ?? [];
+  const service = t(`sources.kinds.${provider}`);
+  return (
+    <Dialog title={t("sources.cloud.add", { service })} onClose={onClose}>
+      {configured ? (
+        <CloudSourceForm orgId={orgId} provider={provider} />
+      ) : (
+        <p className="text-sm text-neutral-600 dark:text-neutral-300">
+          {t("sources.cloud.noApp", { service })}
+        </p>
+      )}
+    </Dialog>
+  );
+}
+
+/** Folder, access and permissions of a new cloud source. */
+function CloudSourceForm({ orgId, provider }: { orgId: string; provider: CloudKind }) {
+  const { t } = useTranslation();
   const form = useForm<CloudValues>({
     resolver: zodResolver(cloudSchema),
-    values: {
-      provider:
-        providers.includes("microsoft") && !providers.includes("google_drive")
-          ? "microsoft"
-          : "google_drive",
+    defaultValues: {
       name: "",
       folder_url: "",
       permissions: "upstream",
       access: "organization",
       group_ids: [],
     },
-    resetOptions: { keepDirtyValues: true },
   });
   const connect = useMutation({
     mutationFn: (values: CloudValues) =>
       unwrap(
-        api.POST("/api/v1/orgs/{org_id}/sources/connect", { ...orgPath(orgId), body: values }),
+        api.POST("/api/v1/orgs/{org_id}/sources/connect", {
+          ...orgPath(orgId),
+          body: { provider, ...values },
+        }),
       ),
     onSuccess: openConsent,
   });
   const access = useWatch({ control: form.control, name: "access" });
-  const provider = useWatch({ control: form.control, name: "provider" });
-  if (providers.length === 0) return null;
   const errors = form.formState.errors;
   return (
-    <Card title={t("sources.cloud.add")}>
-      <form
-        noValidate
-        className="grid gap-4 sm:grid-cols-2"
-        onSubmit={(event) =>
-          void form.handleSubmit((values) => {
-            connect.mutate(values);
-          })(event)
-        }
-      >
-        {connect.error && (
-          <div className="sm:col-span-2">
-            <Alert>{errorMessage(connect.error, t)}</Alert>
-          </div>
-        )}
-        <Field label={t("sources.cloud.provider")}>
-          {(id) => (
-            <Select id={id} {...form.register("provider")}>
-              {providers.map((kind) => (
-                <option key={kind} value={kind}>
-                  {t(`sources.kinds.${kind}`)}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label={t("sources.name")} error={errors.name && t("validation.required")}>
-          {(id, describedBy) => (
-            <Input id={id} aria-describedby={describedBy} {...form.register("name")} />
-          )}
-        </Field>
-        <Field
-          label={t("sources.cloud.folder")}
-          hint={t(`sources.cloud.folderHint.${provider}`)}
-          error={errors.folder_url && t("validation.required")}
-        >
-          {(id, describedBy) => (
-            <Input
-              id={id}
-              type="url"
-              autoComplete="off"
-              aria-describedby={describedBy}
-              {...form.register("folder_url")}
-            />
-          )}
-        </Field>
-        <Field label={t("sources.cloud.permissions")} hint={t("sources.cloud.permissionsHint")}>
-          {(id, describedBy) => (
-            <Select id={id} aria-describedby={describedBy} {...form.register("permissions")}>
-              <option value="upstream">{t("sources.cloud.upstream")}</option>
-              <option value="source">{t("sources.cloud.sourceOnly")}</option>
-            </Select>
-          )}
-        </Field>
-        <AccessFields
-          orgId={orgId}
-          access={access}
-          accessField={form.register("access")}
-          groupField={form.register("group_ids")}
-        />
+    <form
+      noValidate
+      className="grid gap-4 sm:grid-cols-2"
+      onSubmit={(event) =>
+        void form.handleSubmit((values) => {
+          connect.mutate(values);
+        })(event)
+      }
+    >
+      {connect.error && (
         <div className="sm:col-span-2">
-          <Button type="submit" busy={connect.isPending}>
-            {t("sources.cloud.connect")}
-          </Button>
+          <Alert>{errorMessage(connect.error, t)}</Alert>
         </div>
-      </form>
-    </Card>
+      )}
+      <Field label={t("sources.name")} error={errors.name && t("validation.required")}>
+        {(id, describedBy) => (
+          <Input id={id} aria-describedby={describedBy} {...form.register("name")} />
+        )}
+      </Field>
+      <Field
+        label={t("sources.cloud.folder")}
+        hint={t(`sources.cloud.folderHint.${provider}`)}
+        error={errors.folder_url && t("validation.required")}
+      >
+        {(id, describedBy) => (
+          <Input
+            id={id}
+            type="url"
+            autoComplete="off"
+            aria-describedby={describedBy}
+            {...form.register("folder_url")}
+          />
+        )}
+      </Field>
+      <Field label={t("sources.cloud.permissions")} hint={t("sources.cloud.permissionsHint")}>
+        {(id, describedBy) => (
+          <Select id={id} aria-describedby={describedBy} {...form.register("permissions")}>
+            <option value="upstream">{t("sources.cloud.upstream")}</option>
+            <option value="source">{t("sources.cloud.sourceOnly")}</option>
+          </Select>
+        )}
+      </Field>
+      <AccessFields
+        orgId={orgId}
+        access={access}
+        accessField={form.register("access")}
+        groupField={form.register("group_ids")}
+      />
+      <div className="sm:col-span-2">
+        <Button type="submit" busy={connect.isPending}>
+          {t("sources.cloud.connect")}
+        </Button>
+      </div>
+    </form>
   );
 }
 
