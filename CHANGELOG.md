@@ -6,7 +6,11 @@ This file lists the notable changes of each Framevory release. The format follow
 
 ## [Unreleased]
 
-Changes after 0.1.0-beta.1 will appear here.
+### Changed
+
+- Search understands aspect ratios such as 9:16 and 16:9 as orientation filters.
+- When nothing matches all the words of a search, the results are files that match some of the
+  words, with the best matches first. Before, one unknown word made the result empty.
 
 ## [0.1.0-beta.1] - 2026-12-23
 

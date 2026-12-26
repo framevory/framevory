@@ -157,4 +157,32 @@ async def test_provider_failure_degrades_to_keyword_search(
     keyword = await search(viewer, alpha, "sandy beach")
     assert (keyword["mode"], names(keyword)) == ("keyword", ["beach-holiday.jpg"])
     assert keyword["hits"][0]["matched_fields"] == ["name", "description"]
-    assert names(await search(viewer, alpha, "red vehicle")) == []
+    assert names(await search(viewer, alpha, "red vehicle")) == ["IMG_0001.jpg"]
+    assert names(await search(viewer, alpha, "unknown xylophone")) == []
+
+
+async def test_some_words_match_when_no_asset_has_all_of_them(
+    search_app: FastAPI,
+    search_clients: ClientFactory,
+    make_user: MakeUser,
+    fake_provider: FakeProvider,
+) -> None:
+    """More and rarer words rank higher; exclusions, phrases and filters still apply."""
+    root, viewer, alpha = await alpha_members(search_clients, make_user)
+    await add_library(search_app, root, alpha)
+    for index, color in enumerate(("red", "blue"), start=10):
+        data = jpeg(scene(color, 240, 320))
+        await upload_file(root, alpha, f"cover-{color}.jpg", data, key=f"cover-{index:04d}")
+    await run_jobs(search_app)
+    fake_provider.embeddings.mock(return_value=Response(400, json={"error": {"message": "no"}}))
+
+    story = await search(viewer, alpha, "cover imatge in 9:16 about waves")
+    assert (story["mode"], story["query"]) == ("keyword", "cover imatge about waves")
+    assert story["filters"]["orientation"] == "portrait"
+    assert names(story) == ["cover-blue.jpg", "cover-red.jpg"]
+    assert story["hits"][0]["matched_fields"] == ["name", "description"]
+    rare = names(await search(viewer, alpha, "cover trees imatge"))
+    assert (rare[0], sorted(rare[1:])) == ("morning-walk.jpg", ["cover-blue.jpg", "cover-red.jpg"])
+    assert names(await search(viewer, alpha, "cover waves")) == ["cover-blue.jpg"]
+    assert names(await search(viewer, alpha, "cover imatge -waves")) == ["cover-red.jpg"]
+    assert names(await search(viewer, alpha, '"waves cover" imatge')) == []

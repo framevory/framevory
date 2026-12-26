@@ -411,9 +411,10 @@ curl -X POST http://localhost:8089/fake/files/studio -d '{"trashed": true}'
 ## `search`
 
 Search combines word matches with embedding similarity. Without an `embedding` task, or when
-the provider does not answer, search uses only word matches. Each method gives an asset one
-rank: a video ranks by its best match in its description or in one of its scenes, so a video
-gets no more weight than an image.
+the provider does not answer, search uses only word matches. When nothing matches all the
+words or the meaning, search returns assets that match some of the words. Each method gives
+an asset one rank: a video ranks by its best match in its description or in one of its
+scenes, so a video gets no more weight than an image.
 
 | Key | Default | Meaning |
 |---|---|---|

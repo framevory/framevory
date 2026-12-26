@@ -3,17 +3,31 @@ import asyncio
 import hashlib
 import logging
 import math
+import operator
+import re
 from collections import defaultdict
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
-from functools import partial
+from functools import partial, reduce
 from uuid import UUID
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import ColumnElement, Select, cast, exists, func, literal, select
+from sqlalchemy import (
+    ColumnElement,
+    Float,
+    Select,
+    and_,
+    case,
+    cast,
+    exists,
+    func,
+    literal,
+    or_,
+    select,
+)
 from sqlalchemy.dialects.postgresql import REGCONFIG
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,6 +62,8 @@ from framevory.search.query import (
 logger = logging.getLogger(__name__)
 
 type SegmentSelect = Select[UUID, UUID, str, int, int, str, bool]
+type TextMatch = tuple[ColumnElement[bool], ColumnElement[float]]
+type TextMatcher = Callable[[ColumnElement[str], str], TextMatch]
 
 HIDDEN_STATUSES = (AssetStatus.DELETED, AssetStatus.MISSING)
 SQUARE_TOLERANCE = 0.02
@@ -55,7 +71,9 @@ SUMMARY_CHARS = 300
 EXCERPT_CHARS = 200
 MAX_HIT_SEGMENTS = 3
 MAX_PENDING_QUERIES = 16
+MAX_PARTIAL_TERMS = 32
 TEXT_CONFIG = "english"
+TERM_RULE = re.compile(r'-?"[^"]*"|\S+')
 
 
 class SearchMode(StrEnum):
@@ -388,23 +406,25 @@ class SearchService:
             hits, more = await self._listing(db, access.tenant_id, where, request)
             next_offset = request.offset + request.limit if more else None
             return SearchResult(hits, next_offset, SearchMode.FILTERS, "", filters, names)
-        lexical, fields = await self._lexical(db, where, text)
-        spoken = await self._segment_lexical(db, where, text)
-        for segment in spoken:
-            kind = MatchedField.SCENE if segment.kind == SegmentKind.SCENE else MatchedField.SPEECH
-            _add_field(fields, segment.asset_id, kind)
-        moments = [spoken]
+        lexical, fields = await self._lexical(db, where, text, _every_term)
+        spoken = await self._segment_lexical(db, where, text, _every_term)
         semantic: list[tuple[UUID, float]] | None = None
         similar: list[tuple[SegmentMatch, float]] = []
         query = await self._query_vector(db, access, text, request.profile)
         if query is not None:
             semantic = await self._semantic(db, where, query)
             similar = await self._segment_semantic(db, where, query)
-            for asset_id, _ in semantic:
-                _add_field(fields, asset_id, MatchedField.SEMANTIC)
-            for segment, _ in similar:
-                _add_field(fields, segment.asset_id, MatchedField.SEMANTIC)
-            moments.append([segment for segment, _ in similar])
+        if not (lexical or spoken or semantic or similar) and len(_terms(text)[0]) > 1:
+            lexical, fields = await self._lexical(db, where, text, _some_terms)
+            spoken = await self._segment_lexical(db, where, text, _some_terms)
+        for segment in spoken:
+            kind = MatchedField.SCENE if segment.kind == SegmentKind.SCENE else MatchedField.SPEECH
+            _add_field(fields, segment.asset_id, kind)
+        for asset_id, _ in semantic or ():
+            _add_field(fields, asset_id, MatchedField.SEMANTIC)
+        for segment, _ in similar:
+            _add_field(fields, segment.asset_id, MatchedField.SEMANTIC)
+        moments = [spoken, [segment for segment, _ in similar]]
         mode = SearchMode.KEYWORD if query is None else SearchMode.HYBRID
         rankings = hybrid_rankings(lexical, spoken, semantic, similar, self._config.max_candidates)
         fused = fuse(rankings, self._config.rrf_k)
@@ -431,12 +451,11 @@ class SearchService:
         return bool(count)
 
     async def _lexical(
-        self, db: AsyncSession, where: list[ColumnElement[bool]], text: str
+        self, db: AsyncSession, where: list[ColumnElement[bool]], text: str, matcher: TextMatcher
     ) -> tuple[list[UUID], dict[UUID, tuple[MatchedField, ...]]]:
-        """Rank documents that contain every query word; note which fields hold any word."""
-        query = func.websearch_to_tsquery(_text_config(), text)
+        """Rank documents that match the query text; note which fields hold any word."""
         any_query = func.websearch_to_tsquery(_text_config(), _any_words(text))
-        rank = func.ts_rank_cd(SearchDocument.document, query)
+        matches, rank = matcher(SearchDocument.document, text)
         rows = await db.execute(
             select(
                 Asset.id,
@@ -449,7 +468,7 @@ class SearchService:
                 (SearchDocument.tenant_id == Asset.tenant_id)
                 & (SearchDocument.asset_id == Asset.id),
             )
-            .where(*where, SearchDocument.document.bool_op("@@")(query))
+            .where(*where, matches)
             .order_by(rank.desc(), Asset.id)
             .limit(self._config.max_candidates)
         )
@@ -469,15 +488,12 @@ class SearchService:
         return ranking, fields
 
     async def _segment_lexical(
-        self, db: AsyncSession, where: list[ColumnElement[bool]], text: str
+        self, db: AsyncSession, where: list[ColumnElement[bool]], text: str, matcher: TextMatcher
     ) -> list[SegmentMatch]:
-        """Rank video segments whose text contains every query word."""
-        query = func.websearch_to_tsquery(_text_config(), text)
-        rank = func.ts_rank_cd(VideoSegment.document, query)
+        """Rank video segments whose text matches the query text."""
+        matches, rank = matcher(VideoSegment.document, text)
         statement = (
-            _segment_select()
-            .where(*where, VideoSegment.document.bool_op("@@")(query))
-            .order_by(rank.desc(), VideoSegment.id)
+            _segment_select().where(*where, matches).order_by(rank.desc(), VideoSegment.id)
         )
         return await self._segments(db, statement)
 
@@ -634,6 +650,36 @@ def _segment_match(
 def _text_config() -> ColumnElement[str]:
     """Return the text search configuration of search documents."""
     return cast(literal(TEXT_CONFIG), REGCONFIG)
+
+
+def _terms(text: str) -> tuple[list[str], list[str]]:
+    """Return the words and quoted phrases that a query wants, and those that it excludes."""
+    terms = list(dict.fromkeys(TERM_RULE.findall(text.lower())))
+    wanted = [term for term in terms if not term.startswith("-")]
+    return wanted[:MAX_PARTIAL_TERMS], [term[1:] for term in terms if term.startswith("-")]
+
+
+def _every_term(document: ColumnElement[str], text: str) -> TextMatch:
+    """Match documents that hold every query term, and rank them by term density."""
+    query = func.websearch_to_tsquery(_text_config(), text)
+    return document.bool_op("@@")(query), func.ts_rank_cd(document, query)
+
+
+def _some_terms(document: ColumnElement[str], text: str) -> TextMatch:
+    """Match documents that hold any query term; terms that few documents hold weigh more."""
+    wanted, excluded = (
+        [
+            document.bool_op("@@")(func.websearch_to_tsquery(_text_config(), term))
+            for term in terms
+        ]
+        for terms in _terms(text)
+    )
+    total = cast(func.count().over(), Float)
+    weights = [
+        case((holds, func.ln(1 + total / func.count().filter(holds).over())), else_=0.0)
+        for holds in wanted
+    ]
+    return and_(or_(*wanted), *(~holds for holds in excluded)), reduce(operator.add, weights)
 
 
 async def _summaries(db: AsyncSession, tenant_id: UUID, ids: Sequence[UUID]) -> dict[UUID, str]:
