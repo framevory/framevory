@@ -43,6 +43,7 @@ class Archive:
     url: str
     sha256: str
     filename: str
+    mirror: str | None = None
 
 
 def main() -> None:
@@ -126,16 +127,31 @@ def archive_of(entry: Table, lock: dict[str, Table]) -> Archive:
             sys.exit(f"error: uv.lock has no SHA-256 for {entry['sdist']}")
         return Archive(sdist["url"], digest, PurePosixPath(sdist["url"]).name)
     filename = entry.get("filename") or PurePosixPath(entry["url"].split("?")[0]).name
-    return Archive(entry["url"], entry["sha256"], filename)
+    return Archive(entry["url"], entry["sha256"], filename, entry.get("mirror"))
+
+
+def open_https(url: str) -> Any:
+    """Open an HTTPS address."""
+    if not url.startswith("https://"):
+        sys.exit(f"error: {url} is not an HTTPS address")
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310
+    return urllib.request.urlopen(request, timeout=120)  # noqa: S310
 
 
 def fetch(url: str) -> bytes:
     """Download an HTTPS address."""
-    if not url.startswith("https://"):
-        sys.exit(f"error: {url} is not an HTTPS address")
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310
-    with urllib.request.urlopen(request, timeout=120) as response:  # noqa: S310
+    with open_https(url) as response:
         return bytes(response.read())
+
+
+def fetch_member(url: str, filename: str) -> bytes:
+    """Read one file from an uncompressed tar archive at an HTTPS address."""
+    with open_https(url) as response, tarfile.open(fileobj=response, mode="r|") as bundle:
+        for member in bundle:
+            handle = bundle.extractfile(member)
+            if handle is not None and PurePosixPath(member.name).name == filename:
+                return handle.read()
+    sys.exit(f"error: {url} does not contain {filename}")
 
 
 def download(archive: Archive, cache: Path) -> Path:
@@ -143,10 +159,12 @@ def download(archive: Archive, cache: Path) -> Path:
     path = cache / f"{archive.sha256[:16]}-{archive.filename}"
     if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == archive.sha256:
         return path
-    data = fetch(archive.url)
+    mirror = archive.mirror
+    data = fetch_member(mirror, archive.filename) if mirror else fetch(archive.url)
     actual = hashlib.sha256(data).hexdigest()
     if actual != archive.sha256:
-        sys.exit(f"error: {archive.url} has SHA-256 {actual}, expected {archive.sha256}")
+        origin = mirror or archive.url
+        sys.exit(f"error: {origin} has SHA-256 {actual}, expected {archive.sha256}")
     cache.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     return path
