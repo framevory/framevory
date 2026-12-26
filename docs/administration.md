@@ -330,10 +330,12 @@ secrets.
 
 Members search on the **Search** page or with the field above the library. Results contain
 only files of sources that the member can see. Framevory finds dates, orientation and file
-types in the words, for example "vertical photos from 2024", and shows them as filters.
+types in the words, for example "vertical photos from 2024", and shows them as filters. An
+aspect ratio such as 9:16 or 16:9 becomes the vertical, horizontal or square filter.
 Remove a filter to search again without it. The filters below the field replace filters
 that Framevory finds in the words. When search by meaning is not available, the page shows
-that it shows only word matches.
+that it shows only word matches. When no file contains all the words, the page shows files
+that contain some of them. Files that match more words, or rarer words, come first.
 
 When the `assistant` AI task is configured, the **Assistant** panel answers questions about
 the library. It searches with the permissions of the member and cites only files that its
