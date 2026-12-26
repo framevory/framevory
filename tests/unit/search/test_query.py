@@ -63,6 +63,32 @@ def test_orientation_phrases() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("query", "orientation", "text"),
+    [
+        ("cover image in 9:16 about mites", Orientation.PORTRAIT, "cover about mites"),
+        ("16x9 banner", Orientation.LANDSCAPE, "banner"),
+        ("logo in 1:1 format", Orientation.SQUARE, "logo"),
+        ("4:3 photos of the stand", Orientation.LANDSCAPE, "of the stand"),
+        ("story 4:5 aspect ratio", Orientation.PORTRAIT, "story"),
+        ("cover in 4:5 about mites", Orientation.PORTRAIT, "cover about mites"),
+    ],
+)
+def test_aspect_ratios(query: str, orientation: Orientation, text: str) -> None:
+    """An aspect ratio is an orientation filter and not a search word."""
+    parsed = parse_query(query)
+    assert (parsed.filters.orientation, parsed.text) == (orientation, text)
+
+
+@pytest.mark.parametrize(
+    "query", ["1:1 meeting", "3:2 victory", "train at 19:16", "clock at 9:16:30", "ref A16:9"]
+)
+def test_other_numbers_are_not_aspect_ratios(query: str) -> None:
+    """Scores, times and references stay search words."""
+    parsed = parse_query(query)
+    assert (parsed.filters.orientation, parsed.text) == (None, query)
+
+
 def test_mixed_media_words_set_no_media_filter() -> None:
     """A query that names photos and videos keeps both kinds."""
     parsed = parse_query("photos and videos of the launch")

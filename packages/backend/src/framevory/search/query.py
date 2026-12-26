@@ -148,6 +148,22 @@ ORIENTATIONS = {
     "portrait": Orientation.PORTRAIT,
     "square": Orientation.SQUARE,
 }
+RATIO_NOUN = r"(?:aspect\s+ratio|ratio|format|aspect)"
+RATIO_RULES: tuple[re.Pattern[str], ...] = (
+    re.compile(
+        rf"(?:\bin\s+)?(?<![\w:.])(?P<ratio>9[:x]16|16[:x]9|21:9)(?![\w:])(?:\s+{RATIO_NOUN}\b)?",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        rf"\bin\s+(?P<ratio>2:3|3:2|3:4|4:3|4:5|5:4)(?![\w:])(?:\s+{RATIO_NOUN}\b)?",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        rf"(?:\bin\s+)?(?<![\w:.])(?P<ratio>1:1|2:3|3:2|3:4|4:3|4:5|5:4)"
+        rf"(?:\s+{RATIO_NOUN}\b|(?=\s+(?:{IMAGE_WORDS}|{VIDEO_WORDS})\b))",
+        re.IGNORECASE,
+    ),
+)
 IMAGE_RULE = re.compile(rf"\b(?:{IMAGE_WORDS})\b", re.IGNORECASE)
 VIDEO_RULE = re.compile(rf"\b(?:{VIDEO_WORDS})\b", re.IGNORECASE)
 FILLER_RULE = re.compile(rf"\b(?:{'|'.join(FILLER)})\b", re.IGNORECASE)
@@ -172,6 +188,22 @@ def _dates(text: str) -> tuple[str, date | None, date | None]:
     return text, None, None
 
 
+def _orientation(text: str) -> tuple[str, Orientation | None]:
+    """Take the first orientation or aspect ratio out of the text."""
+    for rule in ORIENTATION_RULES + RATIO_RULES:
+        match = rule.search(text)
+        if match is None:
+            continue
+        cleaned = text[: match.start()] + " " + text[match.end() :]
+        if rule in ORIENTATION_RULES:
+            return cleaned, ORIENTATIONS[match["value"].lower()]
+        width, height = (int(side) for side in re.split("[:x]", match["ratio"].lower()))
+        if width == height:
+            return cleaned, Orientation.SQUARE
+        return cleaned, Orientation.LANDSCAPE if width > height else Orientation.PORTRAIT
+    return text, None
+
+
 def parse_query(query: str) -> ParsedQuery:
     """Find date, orientation and media filters in English search text."""
     text = normalize(query)
@@ -181,13 +213,10 @@ def parse_query(query: str) -> ParsedQuery:
     if start is not None or end is not None:
         filters = replace(filters, captured_from=start, captured_to=end)
         parsed.append("captured")
-    for rule in ORIENTATION_RULES:
-        match = rule.search(text)
-        if match is not None:
-            filters = replace(filters, orientation=ORIENTATIONS[match["value"].lower()])
-            parsed.append("orientation")
-            text = text[: match.start()] + " " + text[match.end() :]
-            break
+    text, orientation = _orientation(text)
+    if orientation is not None:
+        filters = replace(filters, orientation=orientation)
+        parsed.append("orientation")
     images, videos = IMAGE_RULE.search(text), VIDEO_RULE.search(text)
     if images and not videos:
         filters = replace(filters, media=MediaKind.IMAGE)
