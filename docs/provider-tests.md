@@ -170,8 +170,9 @@ Git ignores the files `deploy/compose/*.local.yaml` and the folder `deploy/compo
 5. Create the first admin with the link. Then do these checks on the **Sources** page, with a
    folder that contains test images and a subfolder:
 
-   - [ ] **Connect a cloud folder** opens the sign-in page of the service. After you accept,
-         Framevory shows the source, and the first sync finds all files.
+   - [ ] **Connect** next to the service opens a dialog, and its **Connect** button opens the
+         sign-in page. After you accept, Framevory shows the source, and the first sync finds
+         all files.
    - [ ] Rename a file, change a file, add a file and delete a file in the service. After
          **Sync**, the library shows the four changes.
    - [ ] With **Upstream permissions**, a member sees only the files that are shared with the

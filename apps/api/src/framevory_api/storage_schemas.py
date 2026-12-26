@@ -61,9 +61,10 @@ SourceCreate = Annotated[LocalSourceCreate | S3SourceCreate, Field(discriminator
 
 
 class ConnectorOut(ApiModel):
-    """A cloud provider that sources can connect to."""
+    """A cloud provider and whether this instance has an app to connect to it."""
 
     provider: SourceKind
+    configured: bool
 
 
 class CloudConnect(ApiModel):

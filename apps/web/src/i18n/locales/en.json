@@ -348,8 +348,17 @@
   },
   "sources": {
     "title": "Sources of {{organization}}",
-    "list": "Sources",
-    "none": "No sources yet.",
+    "storage": "Storage",
+    "storageHint": "All uploads go to this storage. Framevory never uploads files to the external sources.",
+    "internalStorage": "Internal S3",
+    "external": "External sources",
+    "externalHint": "Framevory only reads these sources. The original files stay there, and Framevory does not change or delete them.",
+    "connected": "Connected",
+    "disconnected": "Disconnected",
+    "connect": "Connect",
+    "connectTo": "Connect {{name}}",
+    "addFolder": "Add folder",
+    "addFolderTo": "Add folder from {{name}}",
     "kinds": {
       "managed": "Uploads",
       "local": "Server folder",
@@ -400,8 +409,8 @@
     "pathStyle": "Use path-style addresses",
     "add": "Add source",
     "cloud": {
-      "add": "Connect a cloud folder",
-      "provider": "Service",
+      "add": "Connect a {{service}} folder",
+      "noApp": "This installation has no app for {{service}} yet. The instance operator must configure it first.",
       "folder": "Folder link",
       "folderHint": {
         "google_drive": "Open the folder in Google Drive and copy the address, for example https://drive.google.com/drive/folders/1AbC.",

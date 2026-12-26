@@ -131,11 +131,14 @@ The **Audit log** page of an organization also shows its recent background jobs.
 ## Sources and uploads
 
 Each organization has an **Uploads** source. Editors and admins upload files on the
-**Home**, **Library** and **Uploads** pages. The browser sends a file in parts with a SHA-256 checksum for each part.
-If the connection stops, select the same file again and the upload continues. A file appears
-in the library only after the server checks its full checksum and its file type.
+**Home**, **Library** and **Uploads** pages. The browser sends a file in parts with a SHA-256
+checksum for each part. If the connection stops, select the same file again and the upload
+continues. A file appears in the library only after the server checks its full checksum and its
+file type.
 
-Organization admins manage other sources on the **Sources** page:
+Organization admins open the **Sources** page. **Storage** shows where uploads go. Uploads
+never go to an external source. **External sources** shows each kind of source as
+**Connected** or **Disconnected**. Select **Connect**, or **Add folder** for one more folder:
 
 | Source | What Framevory does |
 |---|---|
@@ -155,10 +158,9 @@ see all sources. Framevory encrypts the keys of S3 buckets and never shows them 
 ### Cloud folders
 
 The operator must first configure the Google or Microsoft app (see
-[configuration](configuration.md#connectors)). Then **Connect a cloud folder** shows on the
-**Sources** page:
+[configuration](configuration.md#connectors)). Then, on the **Sources** page:
 
-1. Select the service, type a name and paste the folder link.
+1. Select **Connect** next to the service, type a name and paste the folder link.
 2. Select who sees the files, and select **Connect**.
 3. Sign in to the service and accept read-only access. The service then returns you to
    the **Sources** page, and the first sync starts.
