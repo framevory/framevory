@@ -107,10 +107,35 @@ class SearchOut(ApiModel):
     parsed: list[ParsedFilter]
 
 
+class SearchMatchesBody(ApiModel):
+    """Search text and explicit filters to compare with the descriptions."""
+
+    query: str = Field(min_length=1, max_length=MAX_QUERY_LENGTH)
+    filters: SearchFiltersBody = Field(default_factory=SearchFiltersBody)
+    parse_query: bool = True
+
+
+class SearchMatchOut(ApiModel):
+    """A result with the percentage and the plain-text reason that the AI model gave."""
+
+    hit: SearchHitOut
+    percent: int
+    reason: str
+
+
+class SearchMatchesOut(ApiModel):
+    """The matches, best first; complete is true when the AI model compared every asset."""
+
+    matches: list[SearchMatchOut]
+    compared: list[UUID]
+    complete: bool
+
+
 class SearchFeaturesOut(ApiModel):
     """Which search features the organization can use now."""
 
     semantic: bool
+    matching: bool
     assistant: bool
 
 

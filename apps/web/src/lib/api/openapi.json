@@ -4212,6 +4212,10 @@
             "title": "Assistant",
             "type": "boolean"
           },
+          "matching": {
+            "title": "Matching",
+            "type": "boolean"
+          },
           "semantic": {
             "title": "Semantic",
             "type": "boolean"
@@ -4219,6 +4223,7 @@
         },
         "required": [
           "semantic",
+          "matching",
           "assistant"
         ],
         "title": "SearchFeaturesOut",
@@ -4377,6 +4382,87 @@
           "asset"
         ],
         "title": "SearchHitOut",
+        "type": "object"
+      },
+      "SearchMatchOut": {
+        "additionalProperties": false,
+        "description": "A result with the percentage and the plain-text reason that the AI model gave.",
+        "properties": {
+          "hit": {
+            "$ref": "#/components/schemas/SearchHitOut"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hit",
+          "percent",
+          "reason"
+        ],
+        "title": "SearchMatchOut",
+        "type": "object"
+      },
+      "SearchMatchesBody": {
+        "additionalProperties": false,
+        "description": "Search text and explicit filters to compare with the descriptions.",
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/SearchFiltersBody"
+          },
+          "parse_query": {
+            "default": true,
+            "title": "Parse Query",
+            "type": "boolean"
+          },
+          "query": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "SearchMatchesBody",
+        "type": "object"
+      },
+      "SearchMatchesOut": {
+        "additionalProperties": false,
+        "description": "The matches, best first; complete is true when the AI model compared every asset.",
+        "properties": {
+          "compared": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Compared",
+            "type": "array"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/SearchMatchOut"
+            },
+            "title": "Matches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "matches",
+          "compared",
+          "complete"
+        ],
+        "title": "SearchMatchesOut",
         "type": "object"
       },
       "SearchMode": {
@@ -11891,7 +11977,7 @@
     },
     "/api/v1/orgs/{org_id}/search/features": {
       "get": {
-        "description": "Report whether semantic search and the assistant are available.",
+        "description": "Report whether semantic search, AI matching and the assistant are available.",
         "operationId": "search_features_api_v1_orgs__org_id__search_features_get",
         "parameters": [
           {
@@ -11928,6 +12014,60 @@
           }
         },
         "summary": "Search Features",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/search/matches": {
+      "post": {
+        "description": "Let the AI model say how well the descriptions fit a search, in percent.",
+        "operationId": "search_matches_api_v1_orgs__org_id__search_matches_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchMatchesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchMatchesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Matches",
         "tags": [
           "search"
         ]

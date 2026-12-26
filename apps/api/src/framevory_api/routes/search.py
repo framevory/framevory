@@ -3,21 +3,27 @@ import json
 from uuid import UUID
 
 from fastapi import APIRouter
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from framevory.ai.registry import AiTask
 from framevory.common.errors import InvalidInputError, PermissionDeniedError
 from framevory.media.service import MediaService
+from framevory.orgs.access import OrgAccess, member_transaction
 from framevory.search.service import SearchHit, SearchRequest, SegmentMatch
-from framevory_api.deps import Db, Member, ServicesDep
+from framevory_api.deps import Db, DetachedMember, Member, ServicesDep
 from framevory_api.routes.assets import asset_out, keyframe_url
 from framevory_api.search_schemas import (
     SearchFeaturesOut,
     SearchFiltersBody,
     SearchHitOut,
+    SearchMatchesBody,
+    SearchMatchesOut,
+    SearchMatchOut,
     SearchOut,
     SearchRequestBody,
     SegmentMatchOut,
 )
+from framevory_api.services import Services
 
 router = APIRouter(prefix="/orgs/{org_id}/search", tags=["search"])
 
@@ -68,15 +74,22 @@ def hit_out(hit: SearchHit, versions: dict[tuple[UUID, str], str]) -> SearchHitO
     )
 
 
+async def _check_people_filter(
+    db: AsyncSession, access: OrgAccess, services: Services, filters: SearchFiltersBody
+) -> None:
+    """Refuse a person filter while the organization has people tags turned off."""
+    if filters.person_id is not None and not await services.people.enabled(db, access):
+        raise PermissionDeniedError(
+            "People tags are turned off in this organization", code="people_tags_disabled"
+        )
+
+
 @router.post("")
 async def search(
     body: SearchRequestBody, access: Member, services: ServicesDep, db: Db
 ) -> SearchOut:
     """Find the assets that match a query and filters, best first."""
-    if body.filters.person_id is not None and not await services.people.enabled(db, access):
-        raise PermissionDeniedError(
-            "People tags are turned off in this organization", code="people_tags_disabled"
-        )
+    await _check_people_filter(db, access, services, body.filters)
     result = await services.search.search(
         db,
         access,
@@ -101,10 +114,42 @@ async def search(
     )
 
 
+@router.post("/matches")
+async def search_matches(
+    body: SearchMatchesBody, access: DetachedMember, services: ServicesDep
+) -> SearchMatchesOut:
+    """Let the AI model say how well the descriptions fit a search, in percent."""
+    async with member_transaction(services.session_factory, access.user_id, access.tenant_id) as (
+        db,
+        current,
+    ):
+        await _check_people_filter(db, current, services, body.filters)
+    result = await services.matcher.match(
+        access, SearchRequest(body.query, body.filters.domain(), parse_query=body.parse_query)
+    )
+    async with member_transaction(services.session_factory, access.user_id, access.tenant_id) as (
+        db,
+        current,
+    ):
+        assets = [match.hit.asset for match in result.matches]
+        versions = await MediaService.current_derivatives(db, current.tenant_id, assets)
+    return SearchMatchesOut(
+        matches=[
+            SearchMatchOut(
+                hit=hit_out(match.hit, versions), percent=match.percent, reason=match.reason
+            )
+            for match in result.matches
+        ],
+        compared=result.compared,
+        complete=result.complete,
+    )
+
+
 @router.get("/features")
 async def search_features(access: Member, services: ServicesDep, db: Db) -> SearchFeaturesOut:
-    """Report whether semantic search and the assistant are available."""
+    """Report whether semantic search, AI matching and the assistant are available."""
     return SearchFeaturesOut(
         semantic=await services.search.semantic_available(db),
+        matching=await services.matcher.available(access.tenant_id),
         assistant=await services.ai.gateway.available(access.tenant_id, AiTask.ASSISTANT),
     )

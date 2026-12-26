@@ -195,7 +195,7 @@ class AiTaskConfig(AiEndpointConfig):
     max_retries: int = Field(default=2, ge=0, le=5)
     requests_per_minute: int | None = Field(default=None, ge=1, le=100_000)
     max_input_bytes: int = Field(default=20 * 1024**2, ge=1024, le=512 * 1024**2)
-    max_output_tokens: int = Field(default=1024, ge=16, le=65_536)
+    max_output_tokens: int = Field(default=4096, ge=16, le=65_536)
     pricing: AiPricing | None = None
     fallback: AiEndpointConfig | None = None
 
@@ -288,6 +288,15 @@ class AssistantConfig(StrictModel):
     retention_days: int = Field(default=30, ge=1, le=3650)
 
 
+class MatchingConfig(StrictModel):
+    """Comparison of a search with asset descriptions by the assistant model."""
+
+    enabled: bool = True
+    max_candidates: int = Field(default=30, ge=5, le=100)
+    min_percent: int = Field(default=40, ge=1, le=100)
+    timeout_seconds: float = Field(default=60.0, gt=0, le=600)
+
+
 class SearchConfig(StrictModel):
     """Ranking, relevance threshold and query embedding of hybrid search."""
 
@@ -296,6 +305,7 @@ class SearchConfig(StrictModel):
     max_candidates: int = Field(default=200, ge=10, le=2000)
     query_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
     query_cache_seconds: int = Field(default=600, ge=0, le=86_400)
+    matching: MatchingConfig = Field(default_factory=MatchingConfig)
     assistant: AssistantConfig = Field(default_factory=AssistantConfig)
 
 

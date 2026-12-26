@@ -147,7 +147,7 @@ async def test_provider_failure_degrades_to_keyword_search(
     root, viewer, alpha = await alpha_members(search_clients, make_user)
     await add_library(search_app, root, alpha)
     features = (await viewer.get(f"orgs/{alpha}/search/features")).json()
-    assert features == {"semantic": True, "assistant": True}
+    assert features == {"semantic": True, "matching": True, "assistant": True}
     calls = fake_provider.embeddings.call_count
     await search(viewer, alpha, "car")
     await search(root, alpha, "car")

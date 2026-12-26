@@ -4,7 +4,7 @@ import io
 import json
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
@@ -126,11 +126,39 @@ class FakeAssistant:
         return {"content": text + self.extra}
 
 
+@dataclass
+class FakeMatcher:
+    """Plays a model that knows related words and rates candidates by the wanted words they hold."""
+
+    words: list[str] = field(default_factory=list)
+    reply: str | None = None
+
+    def message(self, body: dict[str, Any]) -> dict[str, Any] | None:
+        """Answer a request for words or a comparison; return None for other requests."""
+        content = body["messages"][-1]["content"]
+        if not isinstance(content, str) or not content.startswith("Search: "):
+            return None
+        query, *lines = content.split("\n")
+        if not lines:
+            return {"content": json.dumps({"words": self.words})}
+        if self.reply is not None:
+            return {"content": self.reply}
+        wanted = {word for word in WORD.findall(query.lower())[1:] if len(word) > 3}
+        wanted = set(self.words) or wanted
+        matches = []
+        for candidate in map(json.loads, lines[1:]):
+            held = wanted & set(WORD.findall(json.dumps(candidate).lower()))
+            percent = 100 * len(held) / len(wanted) if wanted else 0
+            matches.append({"n": candidate["n"], "percent": percent, "reason": " ".join(held)})
+        return {"content": json.dumps({"matches": matches})}
+
+
 class FakeProvider:
     """A mocked OpenAI-compatible provider: scene vision, bag-of-words vectors, an assistant."""
 
     def __init__(self, mock: respx.MockRouter, base_url: str) -> None:
         self.assistant = FakeAssistant()
+        self.matcher = FakeMatcher()
         self.chat = mock.post(f"{base_url}/chat/completions").mock(side_effect=self._chat)
         self.embeddings = mock.post(f"{base_url}/embeddings").mock(side_effect=embeddings_reply)
 
@@ -138,7 +166,10 @@ class FakeProvider:
         """Answer a vision or an assistant request."""
         body = json.loads(request.content)
         color = _image_color(body)
-        message = _vision_message(color) if color else self.assistant.message(body)
+        if color:
+            message = _vision_message(color)
+        else:
+            message = self.matcher.message(body) or self.assistant.message(body)
         return httpx.Response(
             200,
             json={
