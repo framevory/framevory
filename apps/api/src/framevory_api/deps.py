@@ -85,6 +85,17 @@ async def org_access(org_id: UUID, principal: CurrentPrincipal, db: Db) -> OrgAc
 Member = Annotated[OrgAccess, Depends(org_access)]
 
 
+async def detached_member(org_id: UUID, request: Request, services: ServicesDep) -> OrgAccess:
+    """Check the membership in a short transaction, for routes that wait for an AI provider."""
+    async with services.session_factory() as db, db.begin():
+        principal = await optional_principal(request, services, db)
+        principal = await current_principal(await maybe_principal(request, principal))
+        return await org_access(org_id, principal, db)
+
+
+DetachedMember = Annotated[OrgAccess, Depends(detached_member)]
+
+
 async def instance_admin(principal: CurrentPrincipal, db: Db) -> Principal:
     """Require an instance admin and mark the transaction for instance-level access."""
     if not principal.is_instance_admin:

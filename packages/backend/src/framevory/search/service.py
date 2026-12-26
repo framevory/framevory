@@ -141,6 +141,32 @@ class QueryVector:
 
 
 @dataclass(frozen=True)
+class Interpretation:
+    """What a search asks for: its text, its filters and the filters found in the text."""
+
+    text: str
+    filters: SearchFilters
+    parsed: tuple[ParsedFilter, ...]
+
+
+@dataclass(frozen=True)
+class _WordMatches:
+    """Assets and video segments that match by words, best first."""
+
+    assets: list[UUID]
+    fields: dict[UUID, tuple[MatchedField, ...]]
+    segments: list[SegmentMatch]
+
+
+@dataclass(frozen=True)
+class _MeaningMatches:
+    """Assets and video segments that match by vector, with their distances."""
+
+    assets: list[tuple[UUID, float]]
+    segments: list[tuple[SegmentMatch, float]]
+
+
+@dataclass(frozen=True)
 class SearchResult:
     """A page of results and what the search applied."""
 
@@ -278,6 +304,15 @@ def _start_of(day: date) -> datetime:
     return datetime.combine(day, time.min, UTC)
 
 
+def interpret(request: SearchRequest) -> Interpretation:
+    """Take the filters out of the search text; filters of the request win."""
+    parsed = (
+        parse_query(request.query) if request.parse_query else ParsedQuery(normalize(request.query))
+    )
+    filters = parsed.filters.merged(request.filters)
+    return Interpretation(parsed.text, filters, _parsed_names(parsed, filters))
+
+
 def _parsed_names(parsed: ParsedQuery, applied: SearchFilters) -> tuple[ParsedFilter, ...]:
     """Keep the names of parsed filters that the request did not replace."""
     found = parsed.filters
@@ -394,47 +429,49 @@ class SearchService:
         self, db: AsyncSession, access: OrgAccess, request: SearchRequest
     ) -> SearchResult:
         """Return one page of results; filters and access apply before ranking."""
-        parsed = (
-            parse_query(request.query)
-            if request.parse_query
-            else ParsedQuery(normalize(request.query))
-        )
-        filters = parsed.filters.merged(request.filters)
-        names = _parsed_names(parsed, filters)
+        asked = interpret(request)
+        text, filters = asked.text, asked.filters
         where = conditions(access, filters)
-        text = parsed.text
         if not text or not await self._has_terms(db, text):
-            hits, more = await self._listing(db, access.tenant_id, where, request)
+            hits, more = await self._listing(
+                db, access.tenant_id, where, request.offset, request.limit
+            )
             next_offset = request.offset + request.limit if more else None
-            return SearchResult(hits, next_offset, SearchMode.FILTERS, "", filters, names)
-        lexical, fields = await self._lexical(db, where, text, _every_term)
-        spoken = await self._segment_lexical(db, where, text, _every_term)
-        semantic: list[tuple[UUID, float]] | None = None
-        similar: list[tuple[SegmentMatch, float]] = []
-        query = await self._query_vector(db, access, text, request.profile)
-        if query is not None:
-            semantic = await self._semantic(db, where, query)
-            similar = await self._segment_semantic(db, where, query)
-        if not (lexical or spoken or semantic or similar) and len(_terms(text)[0]) > 1:
-            lexical, fields = await self._lexical(db, where, text, _some_terms)
-            spoken = await self._segment_lexical(db, where, text, _some_terms)
-        for segment in spoken:
-            kind = MatchedField.SCENE if segment.kind == SegmentKind.SCENE else MatchedField.SPEECH
-            _add_field(fields, segment.asset_id, kind)
-        for asset_id, _ in semantic or ():
-            _add_field(fields, asset_id, MatchedField.SEMANTIC)
-        for segment, _ in similar:
-            _add_field(fields, segment.asset_id, MatchedField.SEMANTIC)
-        moments = [spoken, [segment for segment, _ in similar]]
-        mode = SearchMode.KEYWORD if query is None else SearchMode.HYBRID
-        rankings = hybrid_rankings(lexical, spoken, semantic, similar, self._config.max_candidates)
-        fused = fuse(rankings, self._config.rrf_k)
-        page = fused[request.offset : request.offset + request.limit]
-        more = len(fused) > request.offset + request.limit
-        segments = best_segments(moments, self._config.rrf_k)
-        hits = await self._hits(db, access.tenant_id, where, page, fields, segments)
+            return SearchResult(hits, next_offset, SearchMode.FILTERS, "", filters, asked.parsed)
+        words = await self._by_words(db, where, text, _every_term)
+        meaning = await self._by_meaning(db, access, where, text, request.profile)
+        found = words.assets or words.segments or (meaning and (meaning.assets or meaning.segments))
+        if not found and len(_terms(text)[0]) > 1:
+            words = await self._by_words(db, where, text, _some_terms)
+        ranked = self._ranked(words, meaning)
+        page = ranked[request.offset : request.offset + request.limit]
+        more = len(ranked) > request.offset + request.limit
+        hits = await self._matched_hits(db, access.tenant_id, where, page, words, meaning)
         next_offset = request.offset + request.limit if more else None
-        return SearchResult(hits, next_offset, mode, text, filters, names)
+        mode = SearchMode.KEYWORD if meaning is None else SearchMode.HYBRID
+        return SearchResult(hits, next_offset, mode, text, filters, asked.parsed)
+
+    async def newest(
+        self, db: AsyncSession, access: OrgAccess, filters: SearchFilters, limit: int
+    ) -> tuple[list[SearchHit], bool]:
+        """Return the newest assets that pass the filters, and whether there are more."""
+        return await self._listing(db, access.tenant_id, conditions(access, filters), 0, limit)
+
+    async def related(
+        self,
+        db: AsyncSession,
+        access: OrgAccess,
+        filters: SearchFilters,
+        text: str,
+        words: Sequence[str],
+        limit: int,
+    ) -> list[SearchHit]:
+        """Return the assets that are near to a text or hold any of its words or related words."""
+        where = conditions(access, filters)
+        found = await self._by_words(db, where, " ".join([text, *words]), _some_terms)
+        meaning = await self._by_meaning(db, access, where, text, None)
+        page = self._ranked(found, meaning)[:limit]
+        return await self._matched_hits(db, access.tenant_id, where, page, found, meaning)
 
     async def semantic_available(self, db: AsyncSession) -> bool:
         """Return whether an active profile exists that this process can embed with."""
@@ -450,6 +487,64 @@ class SearchService:
             select(func.numnode(func.websearch_to_tsquery(_text_config(), text)))
         )
         return bool(count)
+
+    async def _by_words(
+        self, db: AsyncSession, where: list[ColumnElement[bool]], text: str, matcher: TextMatcher
+    ) -> _WordMatches:
+        """Find assets and video segments by words, with the fields that hold them."""
+        assets, fields = await self._lexical(db, where, text, matcher)
+        segments = await self._segment_lexical(db, where, text, matcher)
+        for segment in segments:
+            kind = MatchedField.SCENE if segment.kind == SegmentKind.SCENE else MatchedField.SPEECH
+            _add_field(fields, segment.asset_id, kind)
+        return _WordMatches(assets, fields, segments)
+
+    async def _by_meaning(
+        self,
+        db: AsyncSession,
+        access: OrgAccess,
+        where: list[ColumnElement[bool]],
+        text: str,
+        profile_name: str | None,
+    ) -> _MeaningMatches | None:
+        """Find assets and video segments by vector, or return None without vectors."""
+        query = await self._query_vector(db, access, text, profile_name)
+        if query is None:
+            return None
+        return _MeaningMatches(
+            await self._semantic(db, where, query), await self._segment_semantic(db, where, query)
+        )
+
+    def _ranked(
+        self, words: _WordMatches, meaning: _MeaningMatches | None
+    ) -> list[tuple[UUID, float]]:
+        """Fuse the word and the vector ranking."""
+        rankings = hybrid_rankings(
+            words.assets,
+            words.segments,
+            None if meaning is None else meaning.assets,
+            () if meaning is None else meaning.segments,
+            self._config.max_candidates,
+        )
+        return fuse(rankings, self._config.rrf_k)
+
+    async def _matched_hits(
+        self,
+        db: AsyncSession,
+        tenant_id: UUID,
+        where: list[ColumnElement[bool]],
+        page: list[tuple[UUID, float]],
+        words: _WordMatches,
+        meaning: _MeaningMatches | None,
+    ) -> list[SearchHit]:
+        """Load the assets of a page with their evidence and their best video moments."""
+        fields = dict(words.fields)
+        similar = [] if meaning is None else [segment for segment, _ in meaning.segments]
+        near = [] if meaning is None else [asset_id for asset_id, _ in meaning.assets]
+        for asset_id in [*near, *(segment.asset_id for segment in similar)]:
+            _add_field(fields, asset_id, MatchedField.SEMANTIC)
+        segments = best_segments([words.segments, similar], self._config.rrf_k)
+        return await self._hits(db, tenant_id, where, page, fields, segments)
 
     async def _lexical(
         self, db: AsyncSession, where: list[ColumnElement[bool]], text: str, matcher: TextMatcher
@@ -563,7 +658,8 @@ class SearchService:
         db: AsyncSession,
         tenant_id: UUID,
         where: list[ColumnElement[bool]],
-        request: SearchRequest,
+        offset: int,
+        limit: int,
     ) -> tuple[list[SearchHit], bool]:
         """List assets that pass the filters, newest first."""
         rows = list(
@@ -571,14 +667,14 @@ class SearchService:
                 select(Asset)
                 .where(*where)
                 .order_by(asset_date().desc(), Asset.id.desc())
-                .offset(request.offset)
-                .limit(request.limit + 1)
+                .offset(offset)
+                .limit(limit + 1)
             )
         )
-        page = rows[: request.limit]
+        page = rows[:limit]
         summaries = await _summaries(db, tenant_id, [asset.id for asset in page])
         hits = [SearchHit(asset, 0.0, (), summaries.get(asset.id)) for asset in page]
-        return hits, len(rows) > request.limit
+        return hits, len(rows) > limit
 
     @staticmethod
     async def _hits(

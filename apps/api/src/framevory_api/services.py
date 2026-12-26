@@ -36,6 +36,7 @@ from framevory.provisioning.service import ProvisioningService
 from framevory.provisioning.tokens import ServiceTokenService
 from framevory.quotas.service import QuotaService
 from framevory.search.assistant import AssistantService
+from framevory.search.matching import SearchMatcher
 from framevory.search.service import QueryEmbedder, SearchService
 from framevory.shares.service import ShareService
 from framevory.shares.session import ShareSessionCodec
@@ -76,6 +77,7 @@ class Services:
     duplicates: DuplicateService
     ai: AiServices
     search: SearchService
+    matcher: SearchMatcher
     assistant: AssistantService
     policies: PolicyService
     favorites: FavoriteService
@@ -165,6 +167,9 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         duplicates=DuplicateService(audit),
         ai=ai,
         search=search,
+        matcher=SearchMatcher(
+            config.search, config.media.description_language, factory, ai.gateway, redis, search
+        ),
         assistant=AssistantService(config.search.assistant, ai.gateway, search),
         policies=policies,
         favorites=FavoriteService(assets),

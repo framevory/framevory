@@ -6,11 +6,20 @@ This file lists the notable changes of each Framevory release. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- The AI model of the assistant compares each search with the descriptions of the files. The
+  results show a percentage and a short reason, and files that do not fit do not show. This
+  works in all languages and without an embedding model. Each new search sends a request to
+  your AI provider; `search.matching.enabled: false` turns it off.
+
 ### Changed
 
 - Search understands aspect ratios such as 9:16 and 16:9 as orientation filters.
 - When nothing matches all the words of a search, the results are files that match some of the
   words, with the best matches first. Before, one unknown word made the result empty.
+- The default of `max_output_tokens` is 4096. Models that think before they answer use a part
+  of this limit.
 
 ### Fixed
 

@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { SearchX, X } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -27,7 +28,9 @@ import {
   isActive,
   MEDIA,
   ORIENTATIONS,
+  searchBody,
   type SearchHit,
+  type SearchMatches,
   type SearchOut,
   type SearchParams,
   withoutFilter,
@@ -35,6 +38,8 @@ import {
 import { SearchBox } from "./SearchBox";
 
 const PAGE_SIZE = 48;
+const MATCHES_FRESH_MS = 60_000;
+const GOOD_MATCH = 70; // percent
 const ROUTE = "/app/$orgSlug/search";
 
 type Translate = ReturnType<typeof useTranslation>["t"];
@@ -79,7 +84,13 @@ function Search({ organization, params }: { organization: Organization; params: 
             }}
           />
           <FilterBar params={params} onChange={show} />
-          <Results organization={organization} params={params} onChange={show} />
+          <Results
+            key={JSON.stringify(params)}
+            organization={organization}
+            params={params}
+            matching={features.data?.matching ?? false}
+            onChange={show}
+          />
         </div>
         {features.data?.assistant && <AssistantPanel organization={organization} />}
       </div>
@@ -168,14 +179,16 @@ function FilterBar({
   );
 }
 
-/** Results of the search in the address, page by page. */
+/** Results of the search in the address; percentages follow when the AI model compared them. */
 function Results({
   organization,
   params,
+  matching,
   onChange,
 }: {
   organization: Organization;
   params: SearchParams;
+  matching: boolean;
   onChange: (next: SearchParams) => void;
 }) {
   const { t } = useTranslation();
@@ -188,23 +201,28 @@ function Results({
       unwrap(
         api.POST("/api/v1/orgs/{org_id}/search", {
           params: { path: { org_id: organization.id } },
-          body: {
-            query: params.q ?? "",
-            filters: {
-              media: params.media,
-              orientation: params.orientation,
-              captured_from: params.from,
-              captured_to: params.to,
-              favorites: false,
-            },
-            parse_query: true,
-            limit: PAGE_SIZE,
-            cursor: pageParam,
-          },
+          body: { ...searchBody(params), limit: PAGE_SIZE, cursor: pageParam },
           signal,
         }),
       ),
     getNextPageParam: (page) => page.next_cursor ?? undefined,
+  });
+  const first = results.data?.pages[0];
+  const comparable = matching && first !== undefined && first.mode !== "filters";
+  const matches = useQuery({
+    queryKey: ["search-matches", organization.id, params],
+    enabled: comparable,
+    retry: false,
+    staleTime: MATCHES_FRESH_MS,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.POST("/api/v1/orgs/{org_id}/search/matches", {
+          params: { path: { org_id: organization.id } },
+          body: searchBody(params),
+          signal,
+        }),
+      ),
   });
   if (!active) {
     return (
@@ -215,9 +233,23 @@ function Results({
   }
   if (results.isPending) return <Spinner label={t("search.searching")} />;
   if (results.isError) return <Alert>{errorMessage(results.error, t)}</Alert>;
-  const first = results.data.pages[0];
   if (!first) return null;
-  const hits = results.data.pages.flatMap((page) => page.hits);
+  const comparing = comparable && matches.isPending;
+  const compared = new Set(matches.data?.compared);
+  const hits = results.data.pages
+    .flatMap((page) => page.hits)
+    .filter((hit) => !compared.has(hit.asset_id));
+  const more = results.hasNextPage && (
+    <div className="flex justify-center">
+      <Button
+        variant="secondary"
+        busy={results.isFetchingNextPage}
+        onClick={() => void results.fetchNextPage()}
+      >
+        {t("library.loadMore")}
+      </Button>
+    </div>
+  );
   return (
     <section aria-label={t("search.results")} className="space-y-4">
       <AppliedFilterChips
@@ -226,30 +258,123 @@ function Results({
           onChange(withoutFilter(first.query, first.filters, name));
         }}
       />
-      {first.mode === "keyword" && <Alert tone="info">{t("search.keywordMode")}</Alert>}
-      {hits.length === 0 ? (
-        <NoResults result={first} />
+      {first.mode === "keyword" && !comparable && (
+        <Alert tone="info">{t("search.keywordMode")}</Alert>
+      )}
+      {comparing && <Alert tone="info">{t("search.comparing")}</Alert>}
+      {matches.isError && (
+        <Alert tone="info">
+          {t("search.notCompared", { reason: errorMessage(matches.error, t) })}
+        </Alert>
+      )}
+      {matches.data ? (
+        <>
+          <Matches result={first} matches={matches.data} organization={organization} />
+          {(hits.length > 0 || results.hasNextPage) && (
+            <OtherResults>
+              <HitGrid hits={hits} organization={organization} label={t("search.others")} />
+              {more}
+            </OtherResults>
+          )}
+        </>
+      ) : (
+        <>
+          {hits.length > 0 && (
+            <HitGrid hits={hits} organization={organization} label={t("search.results")} />
+          )}
+          {hits.length === 0 && !comparing && <NoResults result={first} />}
+          {more}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Assets that fit the search, with the percentage and the reason of the AI model. */
+function Matches({
+  result,
+  matches,
+  organization,
+}: {
+  result: SearchOut;
+  matches: SearchMatches;
+  organization: Organization;
+}) {
+  const { t } = useTranslation();
+  const count = matches.compared.length;
+  return (
+    <>
+      <p className="text-sm text-neutral-600 dark:text-neutral-300">
+        {matches.complete
+          ? t("search.comparedAll", { count })
+          : t("search.comparedNear", { count })}{" "}
+        {t("search.matchingPrivacy")}
+      </p>
+      {matches.matches.length === 0 ? (
+        <NoResults result={result} />
       ) : (
         <AssetGrid
-          items={hits.map((hit) => ({ ...hit, id: hit.asset_id }))}
+          items={matches.matches.map((match) => ({ ...match, id: match.hit.asset_id }))}
           label={t("search.results")}
-          renderItem={(hit, focusable) => (
-            <HitTile hit={hit} organization={organization} focusable={focusable} />
+          renderItem={(match, focusable) => (
+            <HitTile
+              hit={match.hit}
+              percent={match.percent}
+              reason={match.reason}
+              organization={organization}
+              focusable={focusable}
+            />
           )}
         />
       )}
-      {results.hasNextPage && (
-        <div className="flex justify-center">
-          <Button
-            variant="secondary"
-            busy={results.isFetchingNextPage}
-            onClick={() => void results.fetchNextPage()}
-          >
-            {t("library.loadMore")}
-          </Button>
-        </div>
+    </>
+  );
+}
+
+/** Results that the AI model did not compare; they show on request. */
+function OtherResults({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  if (open) {
+    return (
+      <div className="space-y-4">
+        <h2 className="text-lg font-semibold">{t("search.others")}</h2>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <div className="flex justify-center">
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        {t("search.showOthers")}
+      </Button>
+    </div>
+  );
+}
+
+/** Grid of results without a percentage. */
+function HitGrid({
+  hits,
+  organization,
+  label,
+}: {
+  hits: SearchHit[];
+  organization: Organization;
+  label: string;
+}) {
+  return (
+    <AssetGrid
+      items={hits.map((hit) => ({ ...hit, id: hit.asset_id }))}
+      label={label}
+      renderItem={(hit, focusable) => (
+        <HitTile hit={hit} organization={organization} focusable={focusable} />
       )}
-    </section>
+    />
   );
 }
 
@@ -367,13 +492,40 @@ function Moments({
   );
 }
 
+/** Percentage of a match, with the reason below it. */
+function MatchScore({ percent, reason }: { percent: number; reason: string }) {
+  const { t } = useTranslation();
+  const tone =
+    percent >= GOOD_MATCH
+      ? "bg-green-50 text-green-800 ring-green-200 dark:bg-green-950 dark:text-green-200 dark:ring-green-900"
+      : "bg-neutral-100 text-neutral-700 ring-neutral-200 dark:bg-neutral-800 dark:text-neutral-200 dark:ring-neutral-700";
+  return (
+    <div className="mt-1 space-y-1 px-1 text-xs">
+      <p
+        className={`inline-block rounded-full px-2 py-0.5 font-semibold tabular-nums ring-1 ${tone}`}
+      >
+        {t("search.percent", { percent })}
+      </p>
+      {reason && (
+        <p className="line-clamp-3 text-neutral-600 dark:text-neutral-300" title={reason}>
+          {reason}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** One result with the evidence for why it matched. */
 function HitTile({
   hit,
+  percent,
+  reason = "",
   organization,
   focusable,
 }: {
   hit: SearchHit;
+  percent?: number;
+  reason?: string;
   organization: Organization;
   focusable: boolean;
 }) {
@@ -387,6 +539,7 @@ function HitTile({
       focusable={focusable}
       download={canDownload}
     >
+      {percent !== undefined && <MatchScore percent={percent} reason={reason} />}
       {fields.length > 0 && (
         <p className="truncate px-1 text-xs text-neutral-500">
           {t("search.matched", { fields: fields.join(", ") })}

@@ -24,6 +24,7 @@ SCENES = (
     ("A plate of pasta with tomatoes on a kitchen counter.", ["plate", "pasta"], ["food"]),
 )
 TOOL_NAME = "search_assets"
+SEARCH_PREFIX = "Search: "
 CITED_RESULTS = 3
 
 
@@ -68,10 +69,27 @@ def image_url(messages: list[dict[str, Any]]) -> str | None:
     return None
 
 
+def matching_turn(content: str) -> dict[str, Any]:
+    """Give the words of a search, or rate candidates by the share of its words that they hold."""
+    search, *lines = content.split("\n")
+    wanted = {word for word in WORD.findall(search.lower())[1:] if len(word) > 3}
+    if not lines:
+        return {"words": sorted(wanted)}
+    matches = []
+    for line in lines[1:]:
+        held = sorted(wanted & set(WORD.findall(line.lower())))
+        percent = round(100 * len(held) / len(wanted)) if wanted else 0
+        reason = f"The fake provider found: {', '.join(held)}."
+        matches.append({"n": json.loads(line)["n"], "percent": percent, "reason": reason})
+    return {"matches": matches}
+
+
 def assistant_turn(request: dict[str, Any]) -> dict[str, Any]:
     """Search once with the question, then cite the first results."""
     messages = request.get("messages", [])
     last = messages[-1] if messages else {}
+    if str(last.get("content")).startswith(SEARCH_PREFIX):
+        return {"role": "assistant", "content": json.dumps(matching_turn(last["content"]))}
     if request.get("tools") and last.get("role") == "user":
         call = {
             "id": f"call_{len(messages)}",

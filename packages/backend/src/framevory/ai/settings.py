@@ -44,7 +44,7 @@ class TaskLimits:
     max_retries: int = 2
     requests_per_minute: int | None = None
     max_input_bytes: int = 20 * 1024**2
-    max_output_tokens: int = 1024
+    max_output_tokens: int = 4096
 
     @classmethod
     def of(cls, settings: AiTaskConfig | None) -> "TaskLimits":

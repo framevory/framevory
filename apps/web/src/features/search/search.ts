@@ -2,6 +2,7 @@ import type { Schemas } from "../../lib/api/client";
 
 export type SearchOut = Schemas["SearchOut"];
 export type SearchHit = Schemas["SearchHitOut"];
+export type SearchMatches = Schemas["SearchMatchesOut"];
 export type AppliedFilters = Schemas["SearchFiltersBody"];
 export type FilterName = SearchOut["parsed"][number];
 
@@ -43,6 +44,21 @@ export function searchParams(search: Record<string, unknown>): SearchParams {
 /** Return true when the address asks for a search. */
 export function isActive(params: SearchParams): boolean {
   return Object.values(params).some((value) => value !== undefined);
+}
+
+/** Return the body fields that both search requests share. */
+export function searchBody(params: SearchParams) {
+  return {
+    query: params.q ?? "",
+    filters: {
+      media: params.media,
+      orientation: params.orientation,
+      captured_from: params.from,
+      captured_to: params.to,
+      favorites: false,
+    },
+    parse_query: true,
+  };
 }
 
 /** Repeat a search with what it applied, but without one filter. */

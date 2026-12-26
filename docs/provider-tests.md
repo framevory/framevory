@@ -21,7 +21,7 @@ cannot show how the real service behaves.
 | OpenRouter, with the `openai` provider and a `base_url` | Partly tested on 2026-12-19: `framevory-admin ai check` passed for embeddings and the assistant. Image descriptions are not tested, because the free models were not available. |
 | OpenAI | **Not tested.** This includes transcription. |
 | Gemini | **Not tested.** Test the assistant with a model of Gemini 3 or later: these models need their [thought signatures](https://ai.google.dev/gemini-api/docs/generate-content/thought-signatures) back after a search. Framevory sends them back, but only a fake server has checked it. |
-| Anthropic | **Not tested.** |
+| Anthropic | Partly tested on 2026-12-26 with `claude-sonnet-5-6`: `framevory-admin ai check`, image descriptions and the comparison of a search with the descriptions. The assistant with a question is not tested. |
 | vLLM | **Not tested.** This includes transcription. |
 
 ### Cloud folders and sign-in

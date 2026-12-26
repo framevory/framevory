@@ -1,8 +1,10 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from framevory.common.errors import NotFoundError, PermissionDeniedError
 from framevory.db.context import set_request_context
@@ -55,6 +57,16 @@ async def resolve_access(db: AsyncSession, user_id: UUID, tenant_id: UUID) -> Or
     await set_request_context(db, user_id=user_id, tenant_id=tenant_id)
     role, suspended_at = row
     return OrgAccess(tenant_id, user_id, Role(role), suspended_at is not None)
+
+
+@asynccontextmanager
+async def member_transaction(
+    session_factory: async_sessionmaker[AsyncSession], user_id: UUID, tenant_id: UUID
+) -> AsyncIterator[tuple[AsyncSession, OrgAccess]]:
+    """Open a short transaction for a member, for work that waits for a provider in between."""
+    async with session_factory() as db, db.begin():
+        await set_request_context(db, user_id=user_id)
+        yield db, await resolve_access(db, user_id, tenant_id)
 
 
 async def is_suspended(db: AsyncSession, tenant_id: UUID) -> bool:

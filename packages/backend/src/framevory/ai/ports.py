@@ -14,7 +14,7 @@ class Endpoint:
     base_url: str
     api_key: str | None = field(default=None, repr=False)
     timeout_seconds: float = 60.0
-    max_output_tokens: int = 1024
+    max_output_tokens: int = 4096
     dimensions: int | None = None
 
 

@@ -337,6 +337,16 @@ that Framevory finds in the words. When search by meaning is not available, the 
 that it shows only word matches. When no file contains all the words, the page shows files
 that contain some of them. Files that match more words, or rarer words, come first.
 
+When the `assistant` AI task is configured, the AI model also compares each search with the
+descriptions of the files. The page first shows the usual results. After some seconds it shows
+the files that fit, each with a percentage and a short reason, and leaves out the others. The
+model understands the search in any language and with typing errors, so this also works without
+an embedding model. In a large library the model compares only the nearest files, and a button
+shows the results without a percentage. Framevory sends the search and the names, dates, sizes
+and descriptions of the compared files to the AI provider. The model sees only files that the
+member may see. The percentage is an estimate of the model and can be wrong. To turn the
+comparison off, set `search.matching.enabled` to `false`.
+
 When the `assistant` AI task is configured, the **Assistant** panel answers questions about
 the library. It searches with the permissions of the member and cites only files that its
 searches returned and that the member can still see. The assistant sends the question and
