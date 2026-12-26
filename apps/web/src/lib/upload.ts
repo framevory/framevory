@@ -8,6 +8,7 @@ export type UploadState = Schemas["UploadOut"];
 export interface UploadProgress {
   phase: "hashing" | "sending" | "verifying";
   fraction: number;
+  uploadId?: string;
 }
 
 const HASH_CHUNK_BYTES = 8 * 1024 * 1024;
@@ -140,7 +141,7 @@ async function sendFile(
     resume = { key: newKey(), sha256: digest };
     localStorage.setItem(storageKey, JSON.stringify(resume));
   }
-  let upload = await unwrap(
+  const upload = await unwrap(
     api.POST("/api/v1/orgs/{org_id}/uploads", {
       params: { path: { org_id: orgId } },
       body: {
@@ -153,26 +154,28 @@ async function sendFile(
       signal,
     }),
   );
+  const uploadId = upload.id;
   if (upload.status === "open") {
     const received = new Set(upload.received_parts);
+    onProgress({ phase: "sending", fraction: received.size / upload.part_count, uploadId });
     for (let number = 1; number <= upload.part_count; number += 1) {
       if (!received.has(number)) {
         const start = (number - 1) * upload.part_size;
         const data = await file.slice(start, start + upload.part_size).arrayBuffer();
-        await sendPart(orgId, upload.id, number, data, signal);
+        await sendPart(orgId, uploadId, number, data, signal);
         received.add(number);
       }
-      onProgress({ phase: "sending", fraction: received.size / upload.part_count });
+      onProgress({ phase: "sending", fraction: received.size / upload.part_count, uploadId });
     }
-    upload = await unwrap(
+    await unwrap(
       api.POST("/api/v1/orgs/{org_id}/uploads/{upload_id}/complete", {
-        params: { path: { org_id: orgId, upload_id: upload.id } },
+        params: { path: { org_id: orgId, upload_id: uploadId } },
         signal,
       }),
     );
   }
-  onProgress({ phase: "verifying", fraction: 1 });
-  const result = await waitForVerification(orgId, upload.id, signal);
+  onProgress({ phase: "verifying", fraction: 1, uploadId });
+  const result = await waitForVerification(orgId, uploadId, signal);
   localStorage.removeItem(storageKey);
   return result;
 }
