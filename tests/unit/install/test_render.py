@@ -244,3 +244,55 @@ def test_backup_to_s3_needs_keys(folder: InstallDir) -> None:
     install(folder, backup={"enabled": True, "repository": "/srv/backups"})
 
     assert "s3_access_key_ref" not in config_of(folder)["backup"]
+
+
+def test_provider_apps_need_their_secret_once(folder: InstallDir) -> None:
+    """An app writes its secret to a file that only the API and the worker mount."""
+    google = {"client_id": "google-client"}
+    with pytest.raises(InstallError, match=r"connectors\.google_drive\.client_secret"):
+        render(answers(connectors={"google_drive": google}), folder)
+
+    install(folder, connectors={"google_drive": {**google, "client_secret": "google-secret"}})
+    install(folder, connectors={"google_drive": google})
+    install(folder)
+
+    name = "google_drive_client_secret"
+    assert folder.read_secret(name) == "google-secret"
+    config = parse_config(config_of(folder))
+    assert config.connectors.google_drive is not None
+    assert config.connectors.google_drive.client_secret_ref == name
+    assert "google-secret" not in folder.config_path.read_text(encoding="utf-8")
+    media = yaml.safe_load(folder.media_compose_path.read_text(encoding="utf-8"))
+    assert media == {
+        "secrets": {name: {"file": f"${{FRAMEVORY_SECRETS_DIR:-./secrets}}/{name}"}},
+        "services": {"api": {"secrets": [name]}, "worker": {"secrets": [name]}},
+    }
+
+    install(folder, connectors={})
+
+    assert "connectors" not in config_of(folder)
+    assert not folder.media_compose_path.exists()
+
+
+def test_operator_secret_of_an_app_is_kept(folder: InstallDir) -> None:
+    """An app that the operator configured keeps its secret name and its addresses."""
+    install(folder)
+    raw = config_of(folder)
+    raw["connectors"] = {
+        "microsoft": {
+            "client_id": "old-client",
+            "client_secret_ref": "my_entra_secret",
+            "graph_url": "https://graph.example.com/v1.0",
+        }
+    }
+    folder.config_path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+
+    install(folder, connectors={"microsoft": {"client_id": "new-client", "tenant": "contoso.com"}})
+
+    assert config_of(folder)["connectors"]["microsoft"] == {
+        "client_id": "new-client",
+        "client_secret_ref": "my_entra_secret",
+        "graph_url": "https://graph.example.com/v1.0",
+        "tenant": "contoso.com",
+    }
+    assert not folder.media_compose_path.exists()

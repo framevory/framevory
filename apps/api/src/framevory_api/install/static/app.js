@@ -1,6 +1,8 @@
 "use strict";
 
 const TOKEN_KEY = "framevory-setup-token";
+const CALLBACK_PATH = "/api/v1/connectors/oauth/callback";
+const CLOUD_DRIVES = ["google_drive", "microsoft"];
 const MESSAGES = {
   invalid_token: "The setup address is not valid. Copy it again from the terminal.",
   token_expired: "The setup address expired. Run the installer again.",
@@ -146,6 +148,19 @@ function ai() {
   return answers;
 }
 
+function connectors() {
+  const apps = {};
+  for (const name of CLOUD_DRIVES) {
+    if (!field(`${name}_enabled`).checked) continue;
+    apps[name] = compact({
+      client_id: value(`${name}_client_id`),
+      client_secret: value(`${name}_client_secret`),
+    });
+  }
+  if (apps.microsoft && value("microsoft_tenant")) apps.microsoft.tenant = value("microsoft_tenant");
+  return apps;
+}
+
 function backup() {
   if (!field("backup_enabled").checked) {
     return compact({ enabled: false, repository: state.data.defaults.backup?.repository ?? null });
@@ -176,6 +191,7 @@ function answers() {
     storage: storage(),
     local_folders: folders(),
     ai: ai(),
+    connectors: connectors(),
     worker_concurrency: value("worker_concurrency"),
     backup: backup(),
   });
@@ -215,6 +231,13 @@ function changed() {
   document.getElementById("backup-s3-fields").hidden = !remote;
   const embedding = document.querySelector('#ai-models input[data-task="embedding"]');
   document.getElementById("ai-dimensions-label").hidden = !embedding?.value.trim();
+  const drives = CLOUD_DRIVES.filter((name) => field(`${name}_enabled`).checked);
+  for (const name of CLOUD_DRIVES) {
+    document.getElementById(`${name}-fields`).hidden = !drives.includes(name);
+  }
+  document.getElementById("drives-redirect").hidden = drives.length === 0;
+  document.getElementById("redirect-uri").textContent =
+    (value("public_url") ?? "").replace(/\/+$/, "") + CALLBACK_PATH;
   document.querySelectorAll("#folders .folder legend").forEach((legend, index) => {
     legend.textContent = `Server folder ${index + 1}`;
   });
@@ -334,6 +357,13 @@ function fill() {
   for (const item of state.data.providers) select.append(new Option(item.label, item.name));
   select.value = currentAi.keep ? "keep" : (currentAi.provider ?? "none");
   renderModels();
+  for (const name of CLOUD_DRIVES) {
+    const app = defaults.connectors?.[name];
+    set(`${name}_enabled`, Boolean(app));
+    set(`${name}_client_id`, app?.client_id);
+    storedHint(`${name}_client_secret`, stored[`${name}_client_secret`]);
+  }
+  set("microsoft_tenant", defaults.connectors?.microsoft?.tenant ?? "organizations");
   set("worker_concurrency", defaults.worker_concurrency ?? 2);
   const currentBackup = defaults.backup ?? {};
   set("backup_enabled", currentBackup.enabled ?? true);

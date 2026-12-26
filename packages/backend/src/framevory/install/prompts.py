@@ -1,15 +1,18 @@
 import getpass
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import Any, Protocol
 
 from pydantic import AnyHttpUrl, BaseModel, TypeAdapter, ValidationError
 
 from framevory.ai.registry import PROVIDERS, AiTask, ProviderName
+from framevory.config.schema import DEFAULT_ENTRA_TENANT
 from framevory.install.answers import (
     MODEL_TASKS,
     AdminAnswers,
     AiAnswers,
     BackupAnswers,
+    ConnectorAnswers,
     InstallAnswers,
     LocalFolderAnswers,
     StorageAnswers,
@@ -30,6 +33,8 @@ PROVIDER_LABELS = {
     ProviderName.OLLAMA: "Ollama (self-hosted)",
     ProviderName.VLLM: "vLLM (self-hosted)",
 }
+CLOUD_LABELS = {"google_drive": "Google Drive", "microsoft": "OneDrive and SharePoint"}
+CALLBACK_PATH = "/api/v1/connectors/oauth/callback"
 
 
 class Console(Protocol):
@@ -257,6 +262,34 @@ class Questions:
         answers["models"] = chosen
         return answers
 
+    def connectors(self, public_url: str) -> dict[str, Any]:
+        """Ask for the OAuth apps of the cloud drives."""
+        current = self._defaults.get("connectors") or {}
+        self._console.say("\nCloud drives")
+        self._console.say(
+            "Framevory can read folders of Google Drive, OneDrive and SharePoint. Each service "
+            "needs an OAuth app that you register. You can add the apps later on the Sources "
+            f"page. The redirect address of the app is {public_url.rstrip('/')}{CALLBACK_PATH}"
+        )
+        answers: dict[str, Any] = {}
+        for provider, label in CLOUD_LABELS.items():
+            app = current.get(provider) or {}
+            if not self.yes(f"Set up {label}", bool(app)):
+                continue
+            client_id = self.text("Client ID", app.get("client_id"))
+            stored = self._stored.get(f"{provider}_client_secret", False)
+            answers[provider] = {
+                "client_id": client_id,
+                "client_secret": self.secret(
+                    "Client secret", stored and client_id == app.get("client_id")
+                ),
+            }
+            if provider == "microsoft":
+                answers[provider]["tenant"] = self.text(
+                    "Tenant", app.get("tenant", DEFAULT_ENTRA_TENANT)
+                )
+        return answers
+
     def backup(self) -> dict[str, Any]:
         """Ask for scheduled backups."""
         current = self._defaults.get("backup") or {}
@@ -305,6 +338,8 @@ class Questions:
             storage = self.section(self.storage, StorageAnswers)
             folders = self.folders(admin.slug if admin else None)
             ai = self.section(self.ai, AiAnswers)
+            ask_connectors = partial(self.connectors, str(instance["public_url"]))
+            connectors = self.section(ask_connectors, ConnectorAnswers)
             workers = self.text(
                 "\nFiles that one worker processes at the same time",
                 self._defaults.get("worker_concurrency", 2),
@@ -318,6 +353,7 @@ class Questions:
                         "storage": storage,
                         "local_folders": folders,
                         "ai": ai,
+                        "connectors": connectors,
                         "worker_concurrency": workers,
                         "backup": backup,
                         "admin": admin,

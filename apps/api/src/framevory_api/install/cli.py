@@ -12,7 +12,13 @@ from framevory.install.answers import MODEL_TASKS, InstallAnswers
 from framevory.install.checks import CheckResult, check_connections
 from framevory.install.defaults import current_defaults, stored_secrets
 from framevory.install.files import InstallDir, write_atomic
-from framevory.install.prompts import Console, Questions, TerminalConsole, errors_of
+from framevory.install.prompts import (
+    CLOUD_LABELS,
+    Console,
+    Questions,
+    TerminalConsole,
+    errors_of,
+)
 from framevory.install.render import InstallError, Rendered, apply, render
 
 EXIT_INVALID = 2
@@ -70,6 +76,9 @@ def summary(answers: InstallAnswers, console: Console) -> None:
     else:
         ai_text = f"{ai.provider} ({tasks})" if ai.provider else "none"
     folders = ", ".join(folder.host_path for folder in answers.local_folders)
+    drives = ", ".join(
+        label for name, label in CLOUD_LABELS.items() if getattr(answers.connectors, name, None)
+    )
     backup = answers.backup
     lines = [
         f"Name: {answers.instance_name}",
@@ -77,6 +86,7 @@ def summary(answers: InstallAnswers, console: Console) -> None:
         f"Storage: {'bundled RustFS' if storage.type == 'bundled' else storage.endpoint}",
         f"Server folders: {folders or 'none'}",
         f"AI: {ai_text}",
+        f"Cloud drives: {drives or 'none'}",
         f"Backups: {'on, ' + backup.schedule if backup.enabled else 'off'}",
     ]
     console.say("\nSummary")

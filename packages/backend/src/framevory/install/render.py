@@ -20,6 +20,10 @@ from framevory.install.files import (
 
 BUNDLED_ENDPOINT = "http://rustfs:9000"
 AI_SECRET = "ai_default"
+CONNECTOR_SECRETS = {
+    "google_drive": "google_drive_client_secret",
+    "microsoft": "microsoft_client_secret",
+}
 BACKUP_TARGET = "backup_target"
 BACKUP_PASSWORD = "backup_password"
 BACKUP_S3_ACCESS = "backup_s3_access_key"
@@ -150,6 +154,22 @@ def _storage(answers: InstallAnswers, current: dict[str, Any]) -> dict[str, Any]
     return {**current, "managed": managed, "local_roots": roots}
 
 
+def _connectors(answers: InstallAnswers, current: dict[str, Any]) -> dict[str, Any]:
+    """Build the provider apps and keep the addresses and the secret name of an earlier app."""
+    if answers.connectors is None:
+        return current
+    section = {key: value for key, value in current.items() if key not in CONNECTOR_SECRETS}
+    for provider, secret in CONNECTOR_SECRETS.items():
+        app = getattr(answers.connectors, provider)
+        if app is None:
+            continue
+        entry = {**(current.get(provider) or {}), **app.model_dump(exclude={"client_secret"})}
+        if app.client_secret is not None or "client_secret_ref" not in entry:
+            entry["client_secret_ref"] = secret
+        section[provider] = entry
+    return section
+
+
 def _backup(answers: InstallAnswers, current: dict[str, Any]) -> dict[str, Any]:
     """Build the backup section; repository and password stay in secrets."""
     backup = answers.backup
@@ -184,6 +204,9 @@ def render_config(
     raw["instance"] = instance
     raw["storage"] = _storage(answers, dict(raw.get("storage") or {}))
     raw["ai"] = _ai(answers, dict(raw.get("ai") or {}), notes)
+    connectors = _connectors(answers, dict(raw.pop("connectors", None) or {}))
+    if connectors:
+        raw["connectors"] = connectors
     raw["backup"] = _backup(answers, dict(raw.get("backup") or {}))
     raw = json.loads(json.dumps(raw))
     try:
@@ -211,9 +234,17 @@ def render_env(answers: InstallAnswers, current: dict[str, str]) -> dict[str, st
     }
 
 
-def render_media_compose(answers: InstallAnswers) -> str | None:
-    """Mount each local folder read-only into the API and the worker."""
-    if not answers.local_folders:
+def _connector_secrets(config: FramevoryConfig) -> list[str]:
+    """Return the secrets of provider apps that the installer stores."""
+    apps = (config.connectors.google_drive, config.connectors.microsoft)
+    names = {app.client_secret_ref for app in apps if app is not None}
+    return sorted(names & set(CONNECTOR_SECRETS.values()))
+
+
+def render_media_compose(answers: InstallAnswers, config: FramevoryConfig) -> str | None:
+    """Give the API and the worker the local folders, read-only, and the secrets of the apps."""
+    secrets = _connector_secrets(config)
+    if not answers.local_folders and not secrets:
         return None
     volumes = [
         {
@@ -224,9 +255,18 @@ def render_media_compose(answers: InstallAnswers) -> str | None:
         }
         for folder in answers.local_folders
     ]
-    services = {name: {"volumes": volumes} for name in MEDIA_SERVICES}
+    service: dict[str, Any] = {}
+    document: dict[str, Any] = {}
+    if volumes:
+        service["volumes"] = volumes
+    if secrets:
+        service["secrets"] = secrets
+        document["secrets"] = {
+            name: {"file": f"${{FRAMEVORY_SECRETS_DIR:-./secrets}}/{name}"} for name in secrets
+        }
+    document["services"] = {name: copy.deepcopy(service) for name in MEDIA_SERVICES}
     header = "# Written by the Framevory installer; run the installer again to change it.\n"
-    return header + yaml.safe_dump({"services": services}, sort_keys=False)
+    return header + yaml.safe_dump(document, sort_keys=False)
 
 
 def _required(name: str, value: str | None, folder: InstallDir, reason: str) -> dict[str, str]:
@@ -236,6 +276,22 @@ def _required(name: str, value: str | None, folder: InstallDir, reason: str) -> 
     if folder.has_secret(name):
         return {}
     raise InstallError(f"{reason} is required")
+
+
+def _app_secrets(answers: InstallAnswers, folder: InstallDir) -> dict[str, str]:
+    """Return the new secrets of provider apps; another secret name stays with the operator."""
+    given: dict[str, str] = {}
+    current = (folder.read_config() or {}).get("connectors") or {}
+    for provider, name in CONNECTOR_SECRETS.items():
+        app = getattr(answers.connectors, provider, None)
+        if app is None:
+            continue
+        secret = app.client_secret.get_secret_value() if app.client_secret else None
+        stored = (current.get(provider) or {}).get("client_secret_ref", name)
+        if secret or stored == name:
+            reason = f"connectors.{provider}.client_secret"
+            given |= _required(name, secret, folder, reason)
+    return given
 
 
 def render_secrets(
@@ -257,6 +313,7 @@ def render_secrets(
     if ai.provider is not None and PROVIDERS[ai.provider].requires_key:
         key = ai.api_key.get_secret_value() if ai.api_key else None
         given |= _required(AI_SECRET, key, folder, "ai.api_key")
+    given |= _app_secrets(answers, folder)
     backup = answers.backup
     if backup.repository is not None:
         given[BACKUP_TARGET] = REPOSITORY_MOUNT if backup.is_folder else backup.repository
@@ -281,7 +338,7 @@ def render(answers: InstallAnswers, folder: InstallDir) -> Rendered:
         config=config,
         config_text=header + yaml.safe_dump(raw, sort_keys=False, allow_unicode=True),
         env=render_env(answers, folder.read_env()),
-        media_compose=render_media_compose(answers),
+        media_compose=render_media_compose(answers, config),
         secrets=given,
         generated=generated,
         notes=notes,
