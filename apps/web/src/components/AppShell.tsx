@@ -30,6 +30,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { UploadBadge } from "../features/uploads/UploadBadge";
 import { usePolicies } from "../lib/policies";
 import { useOrganizations, useSession, useSignOut } from "../lib/session";
 import { AboutLine } from "./AboutLine";
@@ -186,6 +187,7 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
                   icon={<CloudUpload aria-hidden className={ICON} />}
                 >
                   {t("nav.uploads")}
+                  <UploadBadge orgId={current.id} />
                 </NavLink>
                 <NavLink
                   {...link}
