@@ -6,6 +6,7 @@ import { Alert, Button, Card, Spinner } from "../../components/ui";
 import { api, type Schemas, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
+import { useSession } from "../../lib/session";
 import {
   CLOUD_KINDS,
   type CloudKind,
@@ -15,6 +16,7 @@ import {
   openConsent,
 } from "./CloudSources";
 import { ConnectionBadge } from "./ConnectionBadge";
+import { ConnectorAppDialog } from "./ConnectorApp";
 import { LocalSourceDialog } from "./LocalSourceDialog";
 import { orgPath, useRefresh } from "./sourceShared";
 
@@ -35,6 +37,8 @@ export function ExternalSources({ orgId }: { orgId: string }) {
   const refresh = useRefresh(orgId);
   const [notice, setNotice] = useState<string>();
   const [adding, setAdding] = useState<(typeof KINDS)[number]>();
+  const [appOf, setAppOf] = useState<CloudKind>();
+  const isInstanceAdmin = useSession().data?.is_instance_admin ?? false;
   const sources = useQuery({
     queryKey: ["sources", orgId],
     queryFn: () => unwrap(api.GET("/api/v1/orgs/{org_id}/sources", orgPath(orgId))),
@@ -109,10 +113,21 @@ export function ExternalSources({ orgId }: { orgId: string }) {
                 <div className="flex flex-wrap items-center gap-3">
                   <h3 className="text-sm font-semibold">{name}</h3>
                   <ConnectionBadge connected={connected.length > 0} />
+                  <span className="ml-auto" />
+                  {isInstanceAdmin && kind !== "s3" && kind !== "local" && configured(kind) && (
+                    <Button
+                      variant="secondary"
+                      aria-label={t("sources.app.editOf", { name })}
+                      onClick={() => {
+                        setAppOf(kind);
+                      }}
+                    >
+                      {t("sources.app.edit")}
+                    </Button>
+                  )}
                   {kind !== "s3" && (
                     <Button
                       variant="secondary"
-                      className="ml-auto"
                       disabled={kind !== "local" && connectors.isPending}
                       aria-label={t(
                         connected.length > 0 ? "sources.addFolderTo" : "sources.connectTo",
@@ -156,6 +171,14 @@ export function ExternalSources({ orgId }: { orgId: string }) {
           provider={adding}
           configured={configured(adding)}
           onClose={close}
+        />
+      )}
+      {appOf && (
+        <ConnectorAppDialog
+          provider={appOf}
+          onClose={() => {
+            setAppOf(undefined);
+          }}
         />
       )}
     </Card>
