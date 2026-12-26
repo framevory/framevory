@@ -102,6 +102,8 @@ response does not show whether a resource exists in another organization.
 | 422 | `provider_refused` | The cloud provider refused a request. |
 | 422 | `endpoint_not_allowed` | Framevory does not connect to this address. See `storage.allow_private_endpoints`. |
 | 422 | `missing_credentials` | Give an access key and a secret key. |
+| 422 | `bucket_keys_required` | Give the keys of the bucket. Framevory has no stored keys for it. |
+| 422 | `upload_storage_refused` | Framevory cannot list, write, read and delete files in the bucket. |
 | 409 | `asset_missing` | The file is missing from its source. |
 | 422 | `credentials_unreadable` | The stored credentials cannot be decrypted. Enter them again. |
 | 422 | `not_supported` | The source does not support this action. |

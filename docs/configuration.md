@@ -96,7 +96,7 @@ storage:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `managed.endpoint` | `http://rustfs:9000` | S3-compatible storage for uploads. The Compose stack includes RustFS. |
+| `managed.endpoint` | `http://rustfs:9000` | S3-compatible storage for uploads, previews and exports. The Compose stack includes RustFS. Organization admins can select [another bucket for uploads](administration.md#storage-of-uploads). |
 | `managed.region` | `us-east-1` | Region of the managed bucket. |
 | `managed.bucket` | `framevory-media` | Bucket for uploads. Framevory creates it if it does not exist. |
 | `managed.path_style` | `true` | Use `<endpoint>/<bucket>` addresses. Set `false` for virtual-host addresses. |
@@ -106,7 +106,7 @@ storage:
 | `local_roots[].display_name` | required | Name that organization admins see. |
 | `local_roots[].path` | required | Absolute path inside the containers. |
 | `local_roots[].organizations` | none | Organization addresses that can use this folder. An organization that is not in the list cannot see the folder. |
-| `allow_private_endpoints` | `false` | Allow S3 sources on private and loopback addresses. Metadata and link-local addresses are always refused. |
+| `allow_private_endpoints` | `false` | Allow external S3 buckets on private and loopback addresses, for uploads and for sources. Metadata and link-local addresses are always refused. |
 | `max_upload_bytes` | 50 GiB | Largest file that a person can upload. |
 | `upload_ttl_hours` | `24` | An unfinished upload expires after this time and its parts are deleted. |
 | `deleted_retention_days` | `30` | Files of deleted uploads stay in storage for this time. Then Framevory removes them. |

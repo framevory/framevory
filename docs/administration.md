@@ -143,17 +143,53 @@ never go to an external source. **External sources** shows each kind of source a
 | Source | What Framevory does |
 |---|---|
 | Server folder | Reads a folder that the operator configured in `storage.local_roots`. |
-| S3 bucket | Reads objects from an S3-compatible bucket with an access key that you give. |
+| S3 bucket | Reads the photos and videos that were in a bucket before you used it for uploads. See [storage of uploads](#storage-of-uploads). |
 | Google Drive | Reads a folder in My Drive or in a shared drive, with read-only access. |
 | Microsoft 365 | Reads a OneDrive or SharePoint folder, with read-only access. |
 
-Framevory never writes to or deletes from server folders, external buckets and cloud drives.
+Framevory never writes to or deletes from an external source.
 **Sync** reads the source again: new files are added, and files that no longer exist are
 marked missing. **Test** checks that Framevory can read the source. A paused source is not
 read. Framevory also syncs each source on a schedule (`storage.sync_interval_minutes`).
 
 A source is available to all members, or only to the groups that you select. Admins always
 see all sources. Framevory encrypts the keys of S3 buckets and never shows them again.
+
+### Storage of uploads
+
+Select **Edit** next to **Uploads** to choose where the uploads of the organization go:
+
+- **Internal S3**: the storage of the Framevory server. This is the default.
+- **External S3**: your own bucket on S3 or on a self-hosted S3-compatible server.
+
+To use an external bucket:
+
+1. Type the endpoint, the bucket, the region and the keys, and select **Test and continue**.
+   Framevory lists the bucket, and writes, reads and deletes a small file.
+2. Select if Framevory moves the current uploads to the bucket.
+3. Select if Framevory adds the photos and videos that are already in the bucket, and who
+   sees them. They become an external source of the kind **S3 bucket**. Framevory reads them
+   and does not copy or change them.
+4. Select **Save**.
+
+Framevory keeps uploads below `framevory-uploads/<organization id>/` in the bucket. It does
+not write or delete other files of the bucket. The keys need permission to list the bucket,
+and to read, write and delete objects below `framevory-uploads/`.
+
+A move runs in the background, and files stay available. Framevory copies each file, compares
+its checksum, and then deletes the old copy after one hour. If you do not move the uploads,
+they stay in their storage and Framevory continues to read them there. You can move them
+later with **Edit**. Keep the old bucket and its keys until no uploads are in it.
+
+To change the keys of the bucket, select **Edit** and type both new keys. Leave them empty to
+keep the stored keys.
+
+- Previews, preview videos and exports always stay in the internal storage.
+- The storage limit of the organization also counts uploads in an external bucket.
+- Backups of Framevory do not contain an external bucket. See
+  [backups](operations.md#backups).
+- For a bucket on a private address, the instance admin sets
+  [`storage.allow_private_endpoints`](configuration.md).
 
 ### Cloud folders
 
