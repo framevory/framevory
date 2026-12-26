@@ -222,8 +222,8 @@ async def test_google_drive_folder_follows_changes_and_upstream_access(
     _google_tree(cloud.google)
     alice, alpha, (owner, colleague) = await _org(cloud, make_user)
     assert (await alice.get(f"orgs/{alpha}/connectors")).json() == [
-        {"provider": "google_drive"},
-        {"provider": "microsoft"},
+        {"provider": "google_drive", "configured": True},
+        {"provider": "microsoft", "configured": True},
     ]
     assert (await owner.get(f"orgs/{alpha}/connectors")).status_code == 403
     start = await alice.post(
@@ -457,12 +457,15 @@ async def test_connect_flow_is_single_use_and_bound_to_its_admin(
 async def test_unconfigured_connectors_are_refused(
     storage_client: ClientFactory, make_user: MakeUser
 ) -> None:
-    """Without an OAuth app the instance lists no provider and refuses to connect."""
+    """Without an OAuth app the providers are listed as not configured and refuse to connect."""
     await make_user("alice@example.com", admin=True)
     alice = storage_client()
     await sign_in(alice, "alice@example.com")
     alpha = await create_org(alice, "alpha")
-    assert (await alice.get(f"orgs/{alpha}/connectors")).json() == []
+    assert (await alice.get(f"orgs/{alpha}/connectors")).json() == [
+        {"provider": "google_drive", "configured": False},
+        {"provider": "microsoft", "configured": False},
+    ]
     refused = await alice.post(
         f"orgs/{alpha}/sources/connect",
         json={"provider": "microsoft", "name": "Projects", "folder_url": SHARE_LINK},

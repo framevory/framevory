@@ -1169,7 +1169,7 @@ export interface paths {
         };
         /**
          * List Connectors
-         * @description List the cloud providers this instance can connect to; admins only.
+         * @description List the cloud providers and whether each one has an app; admins only.
          */
         get: operations["list_connectors_api_v1_orgs__org_id__connectors_get"];
         put?: never;
@@ -3035,9 +3035,11 @@ export interface components {
         ConfiguredBy: "instance" | "organization";
         /**
          * ConnectorOut
-         * @description A cloud provider that sources can connect to.
+         * @description A cloud provider and whether this instance has an app to connect to it.
          */
         ConnectorOut: {
+            /** Configured */
+            configured: boolean;
             provider: components["schemas"]["SourceKind"];
         };
         /**

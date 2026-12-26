@@ -10,7 +10,7 @@ from framevory.common.errors import DomainError
 from framevory.connectors.oauth import ConnectFailedError
 from framevory.orgs.models import Role
 from framevory.sources.connect import ConnectRequest
-from framevory.sources.models import SourceKind
+from framevory.sources.models import CLOUD_KINDS, SourceKind
 from framevory_api.deps import Db, MaybePrincipal, Member, ServicesDep
 from framevory_api.services import Services
 from framevory_api.storage_schemas import (
@@ -32,9 +32,12 @@ def _callback_uri(services: Services) -> str:
 
 @router.get("/orgs/{org_id}/connectors")
 async def list_connectors(access: Member, services: ServicesDep) -> list[ConnectorOut]:
-    """List the cloud providers this instance can connect to; admins only."""
+    """List the cloud providers and whether each one has an app; admins only."""
     access.require(Role.ADMIN)
-    return [ConnectorOut(provider=kind) for kind in services.connectors.available()]
+    available = services.connectors.available()
+    return [
+        ConnectorOut(provider=kind, configured=kind in available) for kind in sorted(CLOUD_KINDS)
+    ]
 
 
 @router.post("/orgs/{org_id}/sources/connect")
