@@ -59,7 +59,7 @@ class CloudConnectService:
     ) -> str:
         """Check the request, keep it for ten minutes and return the provider consent URL."""
         access.require(Role.ADMIN)
-        self._connectors.provider(request.provider)
+        await self._connectors.provider(request.provider)
         await self._sources.check_new(db, access, request.name, request.group_ids)
         flow = ConnectFlow(
             tenant_id=str(access.tenant_id),
@@ -84,7 +84,7 @@ class CloudConnectService:
             raise ConnectFailedError(
                 "Only cloud sources can be reconnected", code="not_cloud_source"
             )
-        self._connectors.provider(source.kind)
+        await self._connectors.provider(source.kind)
         flow = ConnectFlow(
             tenant_id=str(access.tenant_id),
             user_id=str(access.user_id),
@@ -120,9 +120,11 @@ class CloudConnectService:
         redirect_uri: str,
     ) -> Source:
         """Exchange the code with the flow's verifier, then create or reconnect the source."""
-        oauth = self._connectors.provider(flow.provider).oauth
-        grant = await oauth.exchange(code, redirect_uri=redirect_uri, verifier=flow.verifier)
-        drive = self._connectors.granted_drive(flow.provider, grant)
+        provider = await self._connectors.provider(flow.provider)
+        grant = await provider.oauth.exchange(
+            code, redirect_uri=redirect_uri, verifier=flow.verifier
+        )
+        drive = self._connectors.granted_drive(provider, grant)
         refresh_token = grant.refresh_token or ""
         if flow.source_id is not None:
             return await self._sources.reconnect(
@@ -146,8 +148,8 @@ class CloudConnectService:
         """Store a flow under a new state value and build the consent URL."""
         state = secrets.token_urlsafe(32)
         await self._redis.set(_flow_key(state), json.dumps(asdict(flow)), ex=FLOW_TTL_SECONDS)
-        oauth = self._connectors.provider(flow.provider).oauth
-        return oauth.authorization_url(
+        provider = await self._connectors.provider(flow.provider)
+        return provider.oauth.authorization_url(
             redirect_uri=redirect_uri, state=state, verifier=flow.verifier
         )
 

@@ -31,6 +31,19 @@ const DRIVE = {
   last_error_code: "credentials_revoked",
 };
 const DESIGN = "group:google_drive:design@corp.test";
+const APPS = "/api/v1/admin/connectors";
+const REDIRECT = "https://photos.example.com/api/v1/connectors/oauth/callback";
+const GOOGLE_APP = { provider: "google_drive", origin: null, client_id: null, tenant: null };
+const ENTRA_APP = {
+  provider: "microsoft",
+  origin: "database",
+  client_id: "entra-client",
+  tenant: "organizations",
+};
+const INSTANCE_ADMIN = {
+  "GET /api/v1/me": () => Response.json({ ...USER, is_instance_admin: true }),
+  [`GET ${APPS}`]: () => Response.json({ redirect_uri: REDIRECT, apps: [GOOGLE_APP, ENTRA_APP] }),
+};
 const CONNECTORS = [
   { provider: "google_drive", configured: false },
   { provider: "microsoft", configured: true },
@@ -148,10 +161,67 @@ describe("sources", () => {
     const dialog = await openDialog("Connect Google Drive");
     expect(
       dialog.getByText(
-        "This installation has no app for Google Drive yet. The instance operator must configure it first.",
+        "This instance has no app for Google Drive yet. Ask an instance admin to add it on this page.",
       ),
     ).toBeInTheDocument();
     expect(dialog.queryByRole("button", { name: "Connect" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^App settings/ })).not.toBeInTheDocument();
+  });
+
+  it("lets an instance admin add the missing app and continue with the folder", async () => {
+    let entered = false;
+    const calls = renderSources({
+      ...INSTANCE_ADMIN,
+      [`GET ${ORG}/connectors`]: () =>
+        Response.json([{ provider: "google_drive", configured: entered }, CONNECTORS[1]]),
+      [`PUT ${APPS}/google_drive`]: () => {
+        entered = true;
+        return Response.json({ ...GOOGLE_APP, origin: "database", client_id: "client-1" });
+      },
+    });
+    const dialog = await openDialog("Connect Google Drive");
+    expect(await dialog.findByLabelText("Redirect address")).toHaveValue(REDIRECT);
+    expect(dialog.queryByLabelText("Tenant")).not.toBeInTheDocument();
+    fireEvent.input(dialog.getByLabelText("Client ID"), { target: { value: " client-1 " } });
+    fireEvent.input(dialog.getByLabelText("Client secret"), { target: { value: "s3cret" } });
+    await expectAccessible();
+    fireEvent.click(dialog.getByRole("button", { name: "Save app" }));
+    expect(await dialog.findByLabelText("Folder link")).toBeInTheDocument();
+    const put = calls.find((request) => request.method === "PUT");
+    expect(await put?.json()).toEqual({
+      client_id: "client-1",
+      client_secret: "s3cret",
+      tenant: null,
+    });
+  });
+
+  it("changes a stored app without its secret and removes it", async () => {
+    vi.stubGlobal(
+      "confirm",
+      vi.fn(() => true),
+    );
+    const calls = renderSources({
+      ...INSTANCE_ADMIN,
+      [`PUT ${APPS}/microsoft`]: () => problem(422, "client_secret_required"),
+      [`DELETE ${APPS}/microsoft`]: () => new Response(null, { status: 204 }),
+    });
+    const dialog = await openDialog("App settings of Microsoft 365");
+    expect(await dialog.findByLabelText("Client ID")).toHaveValue("entra-client");
+    expect(dialog.getByText("Leave this empty to keep the stored secret.")).toBeInTheDocument();
+    fireEvent.input(dialog.getByLabelText("Tenant"), { target: { value: "contoso.com" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save app" }));
+    expect(await dialog.findByText("Enter the client secret of this app.")).toBeInTheDocument();
+    const put = calls.find((request) => request.method === "PUT");
+    expect(await put?.json()).toEqual({
+      client_id: "entra-client",
+      client_secret: null,
+      tenant: "contoso.com",
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Remove app" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(calls.some((request) => request.method === "DELETE")).toBe(true);
   });
 
   it("shows a cloud source, reconnects it and maps an upstream group", async () => {

@@ -20,6 +20,7 @@ from framevory.common.ratelimit import FailureLimiter
 from framevory.config.schema import FramevoryConfig
 from framevory.config.secrets import SecretResolver
 from framevory.config.urls import redis_url
+from framevory.connectors.apps import ConnectorApps
 from framevory.connectors.service import Connectors
 from framevory.db.engine import create_engine, database_url, session_factory
 from framevory.events.service import EventService
@@ -70,6 +71,7 @@ class Services:
     jobs: JobQueue
     sources: SourceService
     connectors: Connectors
+    connector_apps: ConnectorApps
     cloud_connect: CloudConnectService
     uploads: UploadService
     assets: AssetService
@@ -128,7 +130,8 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
     master_key = secrets.resolve(security.secret_key_ref).get_secret_value().encode()
     box = SecretBox(master_key)
     jobs = JobQueue()
-    connectors = Connectors(config.connectors, secrets, box, http, factory)
+    connector_apps = ConnectorApps(config.connectors, secrets, box, factory, audit)
+    connectors = Connectors(config.connectors, connector_apps, box, http, factory)
     sources = SourceService(config.storage, box, managed, jobs, audit, connectors)
     assets = AssetService(audit)
     quotas = QuotaService(audit)
@@ -160,6 +163,7 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         jobs=jobs,
         sources=sources,
         connectors=connectors,
+        connector_apps=connector_apps,
         cloud_connect=CloudConnectService(connectors, sources, redis),
         uploads=UploadService(config.storage, managed, sources, jobs, quotas, audit),
         assets=assets,

@@ -66,8 +66,13 @@ async def test_exchange_needs_a_refresh_token(oauth: OAuthClient) -> None:
     form = parse_qs(route.calls[0].request.content.decode())
     assert (form["code_verifier"], form["client_secret"]) == (["v"], ["secret"])
     route.respond(400, json={"error": "invalid_grant"})
-    with pytest.raises(ConnectFailedError):
+    with pytest.raises(ConnectFailedError) as refused:
         await oauth.exchange("code", redirect_uri="https://fv.test/cb", verifier="v")
+    assert refused.value.code == "connect_failed"
+    route.respond(401, json={"error": "invalid_client"})
+    with pytest.raises(ConnectFailedError) as wrong_app:
+        await oauth.exchange("code", redirect_uri="https://fv.test/cb", verifier="v")
+    assert wrong_app.value.code == "connector_app_refused"
 
 
 @respx.mock

@@ -10,6 +10,8 @@ import { Dialog } from "../../components/Dialog";
 import { Alert, Button, Card, Field, Input, Select } from "../../components/ui";
 import { api, unwrap, type Schemas } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
+import { useSession } from "../../lib/session";
+import { ConnectorAppSettings } from "./ConnectorApp";
 import { AccessFields, orgPath } from "./sourceShared";
 
 type Source = Schemas["SourceOut"];
@@ -62,7 +64,7 @@ export function ConnectResult() {
   return null;
 }
 
-/** Dialog that connects a folder of a cloud service, or says that its app is missing. */
+/** Dialog that connects a folder of a cloud service; a missing app comes first. */
 export function CloudSourceDialog({
   orgId,
   provider,
@@ -75,12 +77,13 @@ export function CloudSourceDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const isInstanceAdmin = useSession().data?.is_instance_admin ?? false;
   const service = t(`sources.kinds.${provider}`);
   return (
     <Dialog title={t("sources.cloud.add", { service })} onClose={onClose}>
-      {configured ? (
-        <CloudSourceForm orgId={orgId} provider={provider} />
-      ) : (
+      {configured && <CloudSourceForm orgId={orgId} provider={provider} />}
+      {!configured && isInstanceAdmin && <ConnectorAppSettings provider={provider} />}
+      {!configured && !isInstanceAdmin && (
         <p className="text-sm text-neutral-600 dark:text-neutral-300">
           {t("sources.cloud.noApp", { service })}
         </p>

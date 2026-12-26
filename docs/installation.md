@@ -115,6 +115,14 @@ ai:
     vision: select-a-vision-model
     embedding: select-an-embedding-model
     embedding_dimensions: 1024
+connectors:                     # optional; you can add the apps later on the Sources page
+  google_drive:
+    client_id: your-google-client-id
+    client_secret: your-google-client-secret
+  microsoft:
+    client_id: your-entra-client-id
+    client_secret: your-entra-client-secret
+    tenant: organizations
 worker_concurrency: 2
 backup:
   enabled: true
@@ -129,7 +137,8 @@ admin:
 ```
 
 Keep the answers file private: it can contain keys. Without `ai`, Framevory runs without AI
-features. Without `admin`, the installer prints a one-time setup link instead.
+features. Without `connectors`, the current apps of the cloud drives stay as they are.
+Without `admin`, the installer prints a one-time setup link instead.
 
 Before it writes the files, the installer tests the S3 bucket and each AI model with one
 small request.
@@ -140,7 +149,7 @@ small request.
 |---|---|
 | `/opt/framevory/framevory.yaml` | The configuration. See [Configuration](configuration.md). |
 | `/opt/framevory/.env` | Compose settings: binds, site address, backup folder. |
-| `/opt/framevory/compose.media.yaml` | Read-only mounts of server folders. |
+| `/opt/framevory/compose.media.yaml` | Read-only mounts of server folders, and the secrets of the cloud drive apps. |
 | `/opt/framevory/secrets/` | Generated passwords and keys. Only root can read them. |
 | `/opt/framevory/release/` | The installed release bundle. |
 | `/opt/framevory/state/` | Installer progress, the last backup result and update rollbacks. |

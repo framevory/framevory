@@ -460,7 +460,7 @@ class SourceService:
             yield self._managed.reader(source.tenant_id)
             return
         if source.kind in CLOUD_KINDS:
-            yield self._connectors.reader(source)
+            yield await self._connectors.reader(source)
             return
         if source.kind == SourceKind.LOCAL:
             settings = LocalSettings.model_validate(source.settings)

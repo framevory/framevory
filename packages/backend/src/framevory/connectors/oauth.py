@@ -83,6 +83,10 @@ class OAuthClient:
             ),
         )
         if response.status_code != httpx.codes.OK:
+            if _document(response).get("error") == "invalid_client":
+                raise ConnectFailedError(
+                    "The provider refused the client ID or the secret", code="connector_app_refused"
+                )
             raise ConnectFailedError("The provider refused the authorization code")
         grant = _grant(_document(response))
         if grant is None or grant.refresh_token is None:

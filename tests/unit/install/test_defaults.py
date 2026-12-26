@@ -37,6 +37,13 @@ def test_defaults_repeat_the_earlier_answers(folder: InstallDir) -> None:
             {"id": "archive", "name": "Archive", "host_path": "/srv/a", "organizations": ["demo"]}
         ],
         "ai": OPENAI_AI,
+        "connectors": {
+            "microsoft": {
+                "client_id": "entra-client",
+                "client_secret": "entra-secret",
+                "tenant": "contoso.com",
+            }
+        },
         "worker_concurrency": 4,
         "backup": {"enabled": True, "repository": "/srv/backups", "schedule": "30 2 * * *"},
     }
@@ -53,6 +60,9 @@ def test_defaults_repeat_the_earlier_answers(folder: InstallDir) -> None:
     assert again.local_folders == given.local_folders
     assert again.ai.provider == "openai"
     assert again.ai.models.embedding_profile == "openai-embed-model-8"
+    assert defaults["connectors"] == {
+        "microsoft": {"client_id": "entra-client", "tenant": "contoso.com"}
+    }
     assert again.worker_concurrency == 4
     assert again.backup == given.backup
     assert stored_secrets(folder) == {
@@ -61,9 +71,12 @@ def test_defaults_repeat_the_earlier_answers(folder: InstallDir) -> None:
         "ai_default": True,
         "backup_target": True,
         "backup_s3_access_key": False,
+        "google_drive_client_secret": False,
+        "microsoft_client_secret": True,
     }
     assert "AKIA" not in str(defaults)
     assert "sk-test-key" not in str(defaults)
+    assert "entra-secret" not in str(defaults)
 
 
 def test_custom_ai_settings_are_kept_as_they_are(folder: InstallDir) -> None:

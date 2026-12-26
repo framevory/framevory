@@ -15,6 +15,7 @@ from framevory.ai.registry import (
 
 SCHEMA_VERSION = 1
 
+EntraTenant = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$")]
 SecretRef = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,62}$")]
 BucketName = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")]
@@ -400,25 +401,38 @@ class AuthConfig(StrictModel):
         return self
 
 
-class GoogleDriveConfig(StrictModel):
-    """The Google OAuth client that the operator registered for Drive sources."""
+DEFAULT_ENTRA_TENANT = "organizations"
 
-    client_id: str = Field(min_length=1, max_length=255)
-    client_secret_ref: SecretRef
+
+class GoogleDriveEndpoints(StrictModel):
+    """Addresses of Google's sign-in and Drive services."""
+
     authorize_url: AnyHttpUrl = AnyHttpUrl("https://accounts.google.com/o/oauth2/v2/auth")
     token_url: AnyHttpUrl = AnyHttpUrl("https://oauth2.googleapis.com/token")
     revoke_url: AnyHttpUrl = AnyHttpUrl("https://oauth2.googleapis.com/revoke")
     api_url: AnyHttpUrl = AnyHttpUrl("https://www.googleapis.com/drive/v3")
 
 
-class MicrosoftConfig(StrictModel):
+class GoogleDriveConfig(GoogleDriveEndpoints):
+    """The Google OAuth client that the operator registered for Drive sources."""
+
+    client_id: str = Field(min_length=1, max_length=255)
+    client_secret_ref: SecretRef
+
+
+class MicrosoftEndpoints(StrictModel):
+    """Addresses of Microsoft's sign-in and Graph services."""
+
+    authority_url: AnyHttpUrl = AnyHttpUrl("https://login.microsoftonline.com")
+    graph_url: AnyHttpUrl = AnyHttpUrl("https://graph.microsoft.com/v1.0")
+
+
+class MicrosoftConfig(MicrosoftEndpoints):
     """The Microsoft Entra app that the operator registered for OneDrive and SharePoint."""
 
     client_id: str = Field(min_length=1, max_length=255)
     client_secret_ref: SecretRef
-    tenant: str = Field(default="organizations", pattern=r"^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$")
-    authority_url: AnyHttpUrl = AnyHttpUrl("https://login.microsoftonline.com")
-    graph_url: AnyHttpUrl = AnyHttpUrl("https://graph.microsoft.com/v1.0")
+    tenant: EntraTenant = DEFAULT_ENTRA_TENANT
 
 
 class ConnectorsConfig(StrictModel):

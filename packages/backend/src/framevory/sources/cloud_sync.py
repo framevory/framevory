@@ -79,7 +79,7 @@ class CloudSyncer:
                 source_id=source_id,
                 run_id=run_id,
                 root=self._connectors.settings(source).folder(),
-                drive=self._connectors.source_drive(source),
+                drive=await self._connectors.source_drive(source),
                 upstream=source.upstream_acl,
                 lease=LeaseKeeper(self._session_factory, self._jobs, job.id),
                 folders=folders,

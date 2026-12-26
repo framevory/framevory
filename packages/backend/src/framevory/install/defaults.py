@@ -6,6 +6,7 @@ from framevory.install.render import (
     BACKUP_S3_ACCESS,
     BACKUP_TARGET,
     BUNDLED_ENDPOINT,
+    CONNECTOR_SECRETS,
     REPOSITORY_MOUNT,
 )
 
@@ -38,6 +39,16 @@ def _ai(section: dict[str, Any]) -> dict[str, Any]:
     if base_url:
         answers["base_url"] = base_url
     return answers
+
+
+def _connectors(section: dict[str, Any]) -> dict[str, Any]:
+    """Describe the provider apps as answers, without their secrets."""
+    fields = ("client_id", "tenant")
+    return {
+        provider: {key: section[provider][key] for key in fields if key in section[provider]}
+        for provider in CONNECTOR_SECRETS
+        if section.get(provider)
+    }
 
 
 def _repository(folder: InstallDir, env: dict[str, str]) -> str | None:
@@ -89,6 +100,7 @@ def current_defaults(folder: InstallDir) -> dict[str, Any]:
             if root.get("id") in hosts
         ],
         "ai": _ai(raw.get("ai") or {}),
+        "connectors": _connectors(raw.get("connectors") or {}),
         "worker_concurrency": int(env.get("FRAMEVORY_WORKER_CONCURRENCY", "2")),
         "backup": {
             "enabled": bool(backup.get("enabled", False)),
@@ -109,4 +121,9 @@ def current_defaults(folder: InstallDir) -> dict[str, Any]:
 
 def stored_secrets(folder: InstallDir) -> dict[str, bool]:
     """Report which secrets the answers may leave empty to keep."""
-    return {name: folder.has_secret(name) for name in STORED_SECRETS}
+    stored = {name: folder.has_secret(name) for name in STORED_SECRETS}
+    apps = (folder.read_config() or {}).get("connectors") or {}
+    for provider, name in CONNECTOR_SECRETS.items():
+        reference = (apps.get(provider) or {}).get("client_secret_ref")
+        stored[name] = reference is not None and (reference != name or folder.has_secret(name))
+    return stored

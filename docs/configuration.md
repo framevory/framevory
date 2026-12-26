@@ -130,14 +130,24 @@ does not follow symbolic links and refuses paths outside the folder.
 
 Organization admins can add Google Drive and Microsoft 365 (OneDrive and SharePoint)
 folders as sources. Each provider is available only when you register an OAuth app with
-the provider and configure it here. Framevory asks only for read access and never writes
-to or deletes from cloud folders.
+the provider and enter it. Framevory asks only for read access and never writes to or
+deletes from cloud folders.
+
+There are two ways to enter an app:
+
+- On the **Sources** page, an instance admin enters the app when they connect the first
+  folder, and changes it later with **App settings**. Framevory stores the client secret
+  encrypted. A restart is not necessary.
+- The installer asks for the apps and writes them here. You can also write them yourself.
+
+An app from the **Sources** page replaces the app in this file. If an instance admin removes
+it, the app in this file is used again.
 
 ```yaml
 connectors:
   google_drive:
     client_id: 1234567890-abc.apps.googleusercontent.com
-    client_secret_ref: google_client_secret
+    client_secret_ref: google_drive_client_secret
   microsoft:
     client_id: 00000000-0000-0000-0000-000000000000
     client_secret_ref: microsoft_client_secret

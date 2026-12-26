@@ -12,7 +12,14 @@ from pydantic import (
 )
 
 from framevory.ai.registry import PROVIDERS, AiTask, ProviderName
-from framevory.config.schema import BucketName, CronExpression, Slug, StrictModel
+from framevory.config.schema import (
+    DEFAULT_ENTRA_TENANT,
+    BucketName,
+    CronExpression,
+    EntraTenant,
+    Slug,
+    StrictModel,
+)
 from framevory.install.schedule import on_calendar
 
 Bind = Annotated[str, StringConstraints(pattern=r"^((\d{1,3}\.){3}\d{1,3}:)?\d{1,5}$")]
@@ -142,6 +149,26 @@ class AiAnswers(StrictModel):
         return self
 
 
+class ConnectorAppAnswers(StrictModel):
+    """The OAuth app of a cloud provider; without a secret the stored one stays."""
+
+    client_id: str = Field(min_length=1, max_length=255)
+    client_secret: SecretStr | None = None
+
+
+class MicrosoftAppAnswers(ConnectorAppAnswers):
+    """The Microsoft Entra app and the tenant whose accounts may sign in."""
+
+    tenant: EntraTenant = DEFAULT_ENTRA_TENANT
+
+
+class ConnectorAnswers(StrictModel):
+    """The apps that connect Google Drive and Microsoft 365; an empty provider has no app."""
+
+    google_drive: ConnectorAppAnswers | None = None
+    microsoft: MicrosoftAppAnswers | None = None
+
+
 class BackupAnswers(StrictModel):
     """Scheduled restic backups to a host folder or a remote repository; none keeps the stored."""
 
@@ -195,7 +222,7 @@ class AdminAnswers(StrictModel):
 
 
 class InstallAnswers(StrictModel):
-    """Everything the installer asks, in terminal, web and unattended modes."""
+    """Everything the installer asks, in every mode; without connectors the current apps stay."""
 
     instance_name: str = Field(default="Framevory", min_length=1, max_length=100)
     public_url: AnyHttpUrl
@@ -203,6 +230,7 @@ class InstallAnswers(StrictModel):
     storage: StorageAnswers = Field(default_factory=StorageAnswers)
     local_folders: tuple[LocalFolderAnswers, ...] = ()
     ai: AiAnswers = Field(default_factory=AiAnswers)
+    connectors: ConnectorAnswers | None = None
     worker_concurrency: int = Field(default=2, ge=1, le=32)
     backup: BackupAnswers = Field(default_factory=BackupAnswers)
     admin: AdminAnswers | None = None

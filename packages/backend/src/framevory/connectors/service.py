@@ -10,9 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from framevory.common.crypto import SecretBox, SecretBoxError
 from framevory.common.errors import DomainError, InvalidInputError
-from framevory.config.schema import ConnectorsConfig
-from framevory.config.secrets import SecretResolver
+from framevory.config.schema import ConnectorsConfig, GoogleDriveEndpoints, MicrosoftEndpoints
 from framevory.connectors import google_drive, microsoft
+from framevory.connectors.apps import AppCredentials, ConnectorApps
 from framevory.connectors.base import CloudDrive, CloudFolder
 from framevory.connectors.google_drive import GoogleDrive
 from framevory.connectors.http import AuthorizedApi, ProviderHttp, Sleep, TokenSource
@@ -27,7 +27,7 @@ from framevory.connectors.oauth import (
 )
 from framevory.connectors.reader import CloudSourceReader
 from framevory.db.context import set_request_context
-from framevory.sources.models import Source, SourceKind, credentials_context
+from framevory.sources.models import CLOUD_KINDS, Source, SourceKind, credentials_context
 from framevory.storage.ports import StorageUnavailableError
 
 logger = logging.getLogger(__name__)
@@ -64,7 +64,7 @@ class _StoredToken(BaseModel):
 
 @dataclass(frozen=True)
 class Provider:
-    """A configured provider: its OAuth client, API address and revoke endpoint."""
+    """A provider with an app: its OAuth client, API address and revoke endpoint."""
 
     kind: SourceKind
     oauth: OAuthClient
@@ -73,12 +73,12 @@ class Provider:
 
 
 class Connectors:
-    """The cloud providers the operator configured and the accounts connected to sources."""
+    """The cloud providers that have an app and the accounts connected to sources."""
 
     def __init__(
         self,
         config: ConnectorsConfig,
-        secrets: SecretResolver,
+        apps: ConnectorApps,
         box: SecretBox,
         client: httpx.AsyncClient,
         session_factory: async_sessionmaker[AsyncSession],
@@ -86,38 +86,37 @@ class Connectors:
         sleep: Sleep = asyncio.sleep,
     ) -> None:
         self._config = config
+        self._apps = apps
         self._box = box
         self._client = client
         self._session_factory = session_factory
         self._http = ProviderHttp(client, sleep)
         self._cache = TokenCache()
-        self._providers = {
-            provider.kind: provider for provider in _providers(config, secrets, self._http)
-        }
 
-    def available(self) -> list[SourceKind]:
+    async def available(self) -> set[SourceKind]:
         """Return the providers that sources can connect to."""
-        return list(self._providers)
+        return await self._apps.available()
 
-    def provider(self, kind: str) -> Provider:
-        """Return a configured provider or refuse the request."""
-        provider = self._providers.get(SourceKind(kind)) if kind in SourceKind else None
-        if provider is None:
+    async def provider(self, kind: str) -> Provider:
+        """Return a provider that has an app or refuse the request."""
+        app = await self._apps.find(SourceKind(kind)) if kind in CLOUD_KINDS else None
+        if app is None:
             raise ConnectorNotConfiguredError("This instance has no app for the provider")
-        return provider
+        if kind == SourceKind.GOOGLE_DRIVE:
+            return self._google(app)
+        return self._microsoft(app)
 
-    def granted_drive(self, kind: str, grant: TokenGrant) -> CloudDrive:
+    def granted_drive(self, provider: Provider, grant: TokenGrant) -> CloudDrive:
         """Return the drive of an account that has just granted access."""
-        provider = self.provider(kind)
         if grant.refresh_token is None:
             raise InvalidInputError("The provider returned no refresh token", code="connect_failed")
         self._cache.put(token_key(grant.refresh_token), grant.access_token, grant.expires_in)
         tokens = RefreshingToken(provider.oauth, grant.refresh_token, self._cache, _keep)
         return self._drive(provider, tokens, None)
 
-    def source_drive(self, source: Source) -> CloudDrive:
+    async def source_drive(self, source: Source) -> CloudDrive:
         """Return the drive of a cloud source; a rotated refresh token is stored again."""
-        provider = self.provider(source.kind)
+        provider = await self.provider(source.kind)
         tenant_id, source_id = source.tenant_id, source.id
 
         async def rotate(refresh_token: str) -> None:
@@ -126,9 +125,9 @@ class Connectors:
         tokens = RefreshingToken(provider.oauth, self.refresh_token(source), self._cache, rotate)
         return self._drive(provider, tokens, self.settings(source).folder())
 
-    def reader(self, source: Source) -> CloudSourceReader:
+    async def reader(self, source: Source) -> CloudSourceReader:
         """Return file access to a cloud source."""
-        return CloudSourceReader(self.source_drive(source), self.settings(source).folder())
+        return CloudSourceReader(await self.source_drive(source), self.settings(source).folder())
 
     @staticmethod
     def settings(source: Source) -> CloudSettings:
@@ -158,10 +157,10 @@ class Connectors:
 
     async def revoke(self, source: Source) -> None:
         """Ask the provider to revoke a source's token, where the provider offers it."""
-        provider = self._providers.get(SourceKind(source.kind))
-        if provider is None or provider.revoke_url is None:
-            return
         try:
+            provider = await self.provider(source.kind)
+            if provider.revoke_url is None:
+                return
             token = self.refresh_token(source)
             response = await self._http.post_form(provider.revoke_url, {"token": token})
         except (DomainError, StorageUnavailableError):
@@ -173,6 +172,33 @@ class Connectors:
                 source.id,
                 response.status_code,
             )
+
+    def _google(self, app: AppCredentials) -> Provider:
+        """Build Google Drive with an app and the configured or public addresses."""
+        urls = self._config.google_drive or GoogleDriveEndpoints()
+        client = OAuthApp(
+            client_id=app.client_id,
+            client_secret=app.client_secret,
+            authorize_url=str(urls.authorize_url),
+            token_url=str(urls.token_url),
+            scopes=google_drive.SCOPES,
+            authorize_params=google_drive.AUTHORIZE_PARAMS,
+        )
+        oauth = OAuthClient(client, self._http)
+        return Provider(SourceKind.GOOGLE_DRIVE, oauth, str(urls.api_url), str(urls.revoke_url))
+
+    def _microsoft(self, app: AppCredentials) -> Provider:
+        """Build Microsoft 365 with an app and the configured or public addresses."""
+        urls = self._config.microsoft or MicrosoftEndpoints()
+        authority = f"{str(urls.authority_url).rstrip('/')}/{app.tenant}/oauth2/v2.0"
+        client = OAuthApp(
+            client_id=app.client_id,
+            client_secret=app.client_secret,
+            authorize_url=f"{authority}/authorize",
+            token_url=f"{authority}/token",
+            scopes=microsoft.SCOPES,
+        )
+        return Provider(SourceKind.MICROSOFT, OAuthClient(client, self._http), str(urls.graph_url))
 
     def _drive(
         self, provider: Provider, tokens: TokenSource, root: CloudFolder | None
@@ -196,42 +222,3 @@ class Connectors:
 
 async def _keep(refresh_token: str) -> None:
     """Keep a rotated token in memory only, before the source exists."""
-
-
-def _providers(
-    config: ConnectorsConfig, secrets: SecretResolver, http: ProviderHttp
-) -> list[Provider]:
-    """Build the providers whose OAuth app the operator configured."""
-    providers: list[Provider] = []
-    google = config.google_drive
-    if google is not None:
-        app = OAuthApp(
-            client_id=google.client_id,
-            client_secret=secrets.resolve(google.client_secret_ref).get_secret_value(),
-            authorize_url=str(google.authorize_url),
-            token_url=str(google.token_url),
-            scopes=google_drive.SCOPES,
-            authorize_params=google_drive.AUTHORIZE_PARAMS,
-        )
-        providers.append(
-            Provider(
-                SourceKind.GOOGLE_DRIVE,
-                OAuthClient(app, http),
-                str(google.api_url),
-                str(google.revoke_url),
-            )
-        )
-    entra = config.microsoft
-    if entra is not None:
-        authority = f"{str(entra.authority_url).rstrip('/')}/{entra.tenant}/oauth2/v2.0"
-        app = OAuthApp(
-            client_id=entra.client_id,
-            client_secret=secrets.resolve(entra.client_secret_ref).get_secret_value(),
-            authorize_url=f"{authority}/authorize",
-            token_url=f"{authority}/token",
-            scopes=microsoft.SCOPES,
-        )
-        providers.append(
-            Provider(SourceKind.MICROSOFT, OAuthClient(app, http), str(entra.graph_url))
-        )
-    return providers

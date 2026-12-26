@@ -87,6 +87,38 @@
           </div>
         </section>
 
+        <section aria-labelledby="drives-title">
+          <h2 id="drives-title">Cloud drives</h2>
+          <p class="hint">
+            Framevory can read folders of Google Drive, OneDrive and SharePoint. Each service needs
+            an OAuth app that you register. You can also add the apps later on the Sources page.
+          </p>
+          <label class="inline"
+            ><input type="checkbox" name="google_drive_enabled" /> Google Drive</label
+          >
+          <div id="google_drive-fields">
+            <label>Google client ID <input name="google_drive_client_id" maxlength="255" /></label>
+            <label
+              >Google client secret
+              <input name="google_drive_client_secret" type="password" autocomplete="off" />
+            </label>
+          </div>
+          <label class="inline"
+            ><input type="checkbox" name="microsoft_enabled" /> OneDrive and SharePoint</label
+          >
+          <div id="microsoft-fields">
+            <label>Microsoft client ID <input name="microsoft_client_id" maxlength="255" /></label>
+            <label
+              >Microsoft client secret
+              <input name="microsoft_client_secret" type="password" autocomplete="off" />
+            </label>
+            <label>Microsoft tenant <input name="microsoft_tenant" maxlength="100" /></label>
+          </div>
+          <p id="drives-redirect" class="hint">
+            Register this redirect address in the app: <code id="redirect-uri"></code>
+          </p>
+        </section>
+
         <section aria-labelledby="work-title">
           <h2 id="work-title">Processing</h2>
           <label

@@ -352,6 +352,15 @@
         "title": "AiTask",
         "type": "string"
       },
+      "AppOrigin": {
+        "description": "Where the app of a provider comes from.",
+        "enum": [
+          "config",
+          "database"
+        ],
+        "title": "AppOrigin",
+        "type": "string"
+      },
       "AssetDetailOut": {
         "additionalProperties": false,
         "description": "An asset with its metadata and description.",
@@ -1318,6 +1327,122 @@
         ],
         "title": "ConfiguredBy",
         "type": "string"
+      },
+      "ConnectorAppIn": {
+        "additionalProperties": false,
+        "description": "The OAuth app of a provider; without a secret the stored one stays.",
+        "properties": {
+          "client_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Secret"
+          },
+          "tenant": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant"
+          }
+        },
+        "required": [
+          "client_id"
+        ],
+        "title": "ConnectorAppIn",
+        "type": "object"
+      },
+      "ConnectorAppOut": {
+        "additionalProperties": false,
+        "description": "The OAuth app of a provider without its secret; origin is null without an app.",
+        "properties": {
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider": {
+            "$ref": "#/components/schemas/SourceKind"
+          },
+          "tenant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant"
+          }
+        },
+        "required": [
+          "provider",
+          "origin",
+          "client_id",
+          "tenant"
+        ],
+        "title": "ConnectorAppOut",
+        "type": "object"
+      },
+      "ConnectorAppsOut": {
+        "additionalProperties": false,
+        "description": "The apps of all providers and the redirect address to register in each one.",
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorAppOut"
+            },
+            "title": "Apps",
+            "type": "array"
+          },
+          "redirect_uri": {
+            "title": "Redirect Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "redirect_uri",
+          "apps"
+        ],
+        "title": "ConnectorAppsOut",
+        "type": "object"
       },
       "ConnectorOut": {
         "additionalProperties": false,
@@ -6143,6 +6268,123 @@
         "summary": "List Instance Audit",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/connectors": {
+      "get": {
+        "description": "Show the OAuth app of every cloud provider without its secret.",
+        "operationId": "list_connector_apps_api_v1_admin_connectors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorAppsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Connector Apps",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/admin/connectors/{provider}": {
+      "delete": {
+        "description": "Remove an entered app; an app in the configuration file serves again.",
+        "operationId": "delete_connector_app_api_v1_admin_connectors__provider__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "google_drive",
+                "microsoft"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Connector App",
+        "tags": [
+          "sources"
+        ]
+      },
+      "put": {
+        "description": "Enter or change the OAuth app of a provider; it replaces the configuration file.",
+        "operationId": "set_connector_app_api_v1_admin_connectors__provider__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "google_drive",
+                "microsoft"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectorAppIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorAppOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Connector App",
+        "tags": [
+          "sources"
         ]
       }
     },

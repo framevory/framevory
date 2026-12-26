@@ -94,6 +94,9 @@ response does not show whether a resource exists in another organization.
 | 422 | `path_escape` | The path is outside the server folder. |
 | 422 | `folder_not_found` | The folder does not exist, the link is not a folder link, or the connected account cannot read the folder. |
 | 422 | `connector_not_configured` | The instance has no OAuth app for this provider. See `connectors`. |
+| 422 | `client_secret_required` | Give the client secret of a new app or of a changed client ID. |
+| 422 | `connector_app_refused` | The provider refused the client ID or the client secret of the app. |
+| 422 | `connector_app_unreadable` | The stored client secret cannot be decrypted. Enter it again. |
 | 422 | `connect_failed` | The provider did not grant access, or the authorization expired or belongs to another user. Start again. |
 | 422 | `credentials_revoked` | The provider no longer accepts the access of the source. Select **Reconnect**. |
 | 422 | `provider_refused` | The cloud provider refused a request. |

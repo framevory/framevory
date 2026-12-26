@@ -123,7 +123,7 @@ def terminal_args(target: Path) -> argparse.Namespace:
     return cli.build_parser().parse_args(["terminal", "--dir", str(target), "--setup-done"])
 
 
-FRESH_REPLIES = ["", "https://photos.example.com", "", "n", "", "", "n"]
+FRESH_REPLIES = ["", "https://photos.example.com", "", "n", "", "n", "n", "", "n"]
 
 
 def test_terminal_writes_after_confirmation(tmp_path: Path) -> None:
