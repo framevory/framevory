@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
-import { assetOut, mockApi, ORGANIZATION, USER } from "../../test/mockApi";
+import { assetOut, mockApi, ORGANIZATION, problem, USER } from "../../test/mockApi";
 import { expectAccessible } from "../../test/axe";
 import { type AppliedFilters, answerParts, searchParams, withoutFilter } from "./search";
 
@@ -41,13 +41,20 @@ function searchOut(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/** Render a page with a search handler and the assistant switched on or off. */
-function renderAt(path: string, answer: () => Response, assistant = false) {
+/** Render a page with a search handler; the assistant and the matching are off by default. */
+function renderAt(
+  path: string,
+  answer: () => Response,
+  assistant = false,
+  matches?: () => Response,
+) {
   const calls = mockApi({
     "GET /api/v1/me": () => Response.json(USER),
     "GET /api/v1/orgs": () => Response.json([ORGANIZATION]),
-    [`GET ${ORG}/search/features`]: () => Response.json({ semantic: true, assistant }),
+    [`GET ${ORG}/search/features`]: () =>
+      Response.json({ semantic: true, matching: matches !== undefined, assistant }),
     [`POST ${ORG}/search`]: answer,
+    [`POST ${ORG}/search/matches`]: matches ?? (() => problem(409, "ai_not_configured")),
     [`POST ${ORG}/assistant`]: () =>
       Response.json({
         conversation_id: "0190a000-0000-7000-8000-0000000000f1",
@@ -157,6 +164,42 @@ describe("search page", () => {
       screen.getByText("Applied filters: Videos. Remove a filter or use other words."),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Type")).toHaveValue("video");
+  });
+
+  it("shows percentages and reasons, and other results on request", async () => {
+    const [walk] = searchOut().hits;
+    const beach = { ...walk, asset_id: BEACH.id, asset: BEACH };
+    const calls = renderAt(
+      "/app/studio/search?q=platja",
+      () => Response.json(searchOut({ hits: [walk], mode: "keyword", query: "platja" })),
+      false,
+      () =>
+        Response.json({
+          matches: [{ hit: beach, percent: 95, reason: "Mostra una platja amb onades." }],
+          compared: [BEACH.id],
+          complete: false,
+        }),
+    );
+    expect(await screen.findByText("95% match")).toBeInTheDocument();
+    expect(screen.getByText("Mostra una platja amb onades.")).toBeInTheDocument();
+    expect(screen.queryByText(/Only word matches are shown/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "walk.jpg" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show results without a percentage" }));
+    expect(screen.getByRole("link", { name: "walk.jpg" })).toBeInTheDocument();
+    const request = calls.find((call) => call.url.endsWith("/search/matches"));
+    expect(await request?.json()).toMatchObject({ query: "platja", parse_query: true });
+    await expectAccessible();
+  });
+
+  it("keeps the results when the comparison fails", async () => {
+    renderAt(
+      "/app/studio/search?q=walk",
+      () => Response.json(searchOut({ mode: "keyword", query: "walk" })),
+      false,
+      () => problem(503, "ai_unavailable"),
+    );
+    expect(await screen.findByText(/did not compare your search/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "walk.jpg" })).toBeInTheDocument();
   });
 
   it("links the matching moments of a video to its times", async () => {
