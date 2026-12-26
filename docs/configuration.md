@@ -342,7 +342,7 @@ and the embedding model, and do not set `OLLAMA_MAX_LOADED_MODELS` lower than `2
 | `max_retries` | `2` | Retries after a timeout, an overload or a rate limit, with growing waits. |
 | `requests_per_minute` | none | Limit for all Framevory processes together, kept in Redis. |
 | `max_input_bytes` | 20 MiB | Larger inputs are refused before a request. |
-| `max_output_tokens` | `1024` | Limit for the answer. |
+| `max_output_tokens` | `4096` | Limit for the answer. Models that think before they answer use a part of it. |
 | `pricing` | none | Your prices per million tokens. Framevory uses them only for cost estimates. |
 | `fallback` | none | A second endpoint for timeouts and outages. It is not used when a provider refuses a request. |
 | `profile`, `dimensions` | required for `embedding` | Name and size of the vector space. Framevory refuses vectors of another size. |
@@ -422,13 +422,19 @@ scenes, so a video gets no more weight than an image.
 | `rrf_k` | `60` | Constant of reciprocal rank fusion. Larger values give lower ranks more weight. |
 | `max_candidates` | `200` | Results that each method keeps before fusion. |
 | `query_timeout_seconds` | `5` | Time that a search waits for the vector of its text. After it, the search uses only word matches. The provider call continues, so that a model that loads slowly becomes ready and the vector goes into the cache. |
-| `query_cache_seconds` | `600` | Time that Redis keeps the vector of a search text. `0` turns the cache off. |
+| `query_cache_seconds` | `600` | Time that Redis keeps the vector of a search text and the comparison of the model. `0` turns the cache off. |
+| `matching.enabled` | `true` | Let the model of the `assistant` task compare each search with the descriptions and give percentages. |
+| `matching.max_candidates` | `30` | Files that the model compares for one search. If more files pass the filters, a first request asks the model for related words, and the nearest files are compared. A larger value finds more, but costs more and takes longer. |
+| `matching.min_percent` | `40` | Lowest percentage that shows in the results. |
+| `matching.timeout_seconds` | `60` | Time that a comparison can take. After it, the page keeps the usual results. |
 | `assistant.max_tool_rounds` | `3` | Searches that the assistant can make for one question. |
 | `assistant.max_results` | `12` | Results of each assistant search. |
 | `assistant.history_messages` | `20` | Earlier messages that the assistant gets with a question. |
 | `assistant.retention_days` | `30` | Days after the last question before Framevory deletes a conversation. |
 
-Word matches use English word forms. The assistant needs the `assistant` AI task.
+Word matches use English word forms. The assistant and the comparison need the `assistant` AI
+task. A comparison needs about 350 input tokens for each file, so a small and fast model keeps
+the cost of a search low.
 
 ## `events`
 
