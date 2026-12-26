@@ -77,7 +77,7 @@ def delete_job(tenant_id: UUID, external_id: str, delay: timedelta = timedelta(0
     )
 
 
-def stored_elsewhere(tenant_id: UUID, store_id: UUID | None) -> Select[tuple[Asset]]:
+def stored_elsewhere(tenant_id: UUID, store_id: UUID | None) -> Select[Asset]:
     """Select the uploaded files that are not in one storage; lost files do not count."""
     return (
         select(Asset)

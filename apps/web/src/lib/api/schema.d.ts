@@ -5046,9 +5046,7 @@ export interface components {
         UploadStatus: "open" | "verifying" | "completed" | "failed" | "aborted";
         /**
          * UploadStorageOut
-         * @description The storage of new uploads; the bucket fields are set for an external one.
-         *     
-         *     `files_elsewhere` counts the uploads that are in another storage.
+         * @description The storage of new uploads; `files_elsewhere` counts the uploads in another storage.
          */
         UploadStorageOut: {
             /** Bucket */
