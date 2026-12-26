@@ -14,6 +14,8 @@ This file lists the notable changes of each Framevory release. The format follow
   your AI provider; `search.matching.enabled: false` turns it off.
 - The **Uploads** page has a history of your own uploads, which stays after a page reload.
 - The sidebar shows how many uploads are in progress or failed.
+- Instance admins enter, change and remove the Google and Microsoft apps on the **Sources**
+  page, without a restart. The installer also asks for these apps.
 
 ### Changed
 

@@ -157,8 +157,13 @@ see all sources. Framevory encrypts the keys of S3 buckets and never shows them 
 
 ### Cloud folders
 
-The operator must first configure the Google or Microsoft app (see
-[configuration](configuration.md#connectors)). Then, on the **Sources** page:
+Each service needs an app that you register with Google or Microsoft. If the instance has no
+app yet, **Connect** first asks an instance admin for the client ID and the client secret,
+and shows the redirect address to register (see
+[configuration](configuration.md#connectors)). Instance admins change or remove the app later
+with **App settings**. After you change the client ID, reconnect each folder of the service.
+
+On the **Sources** page:
 
 1. Select **Connect** next to the service, type a name and paste the folder link.
 2. Select who sees the files, and select **Connect**.

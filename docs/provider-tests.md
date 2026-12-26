@@ -129,6 +129,9 @@ Git ignores the files `deploy/compose/*.local.yaml` and the folder `deploy/compo
 
    For Microsoft 365, you need a work or school account.
 
+   To test an app that an instance admin enters, start the normal development stack, skip steps
+   2 to 4, and enter the client ID and the client secret in the dialog of **Connect**.
+
 2. Create `deploy/compose/framevory.local.yaml`. For Microsoft 365, use the `microsoft` keys:
 
    ```yaml
