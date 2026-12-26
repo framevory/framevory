@@ -28,6 +28,7 @@ from framevory.people.models import AssetPerson, Person
 from framevory.sources.models import Source, SourceKind
 from framevory.storage.managed import ManagedStore
 from framevory.storage.ports import ObjectNotFoundError
+from framevory.uploads.stores import UploadStores
 
 EXPORT_KIND = "organization.export"
 EXPIRE_KIND = "exports.expire"
@@ -160,10 +161,14 @@ class OrganizationExporter:
     """Write the ZIP archive of an organization to the managed bucket."""
 
     def __init__(
-        self, session_factory: async_sessionmaker[AsyncSession], managed: ManagedStore
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        managed: ManagedStore,
+        stores: UploadStores,
     ) -> None:
         self._session_factory = session_factory
         self._managed = managed
+        self._stores = stores
 
     async def __call__(self, job: Job) -> None:
         """Build one export; the last failed attempt marks it failed."""
@@ -236,11 +241,12 @@ class OrganizationExporter:
     async def _write(self, tenant_id: UUID, key: str, part_bytes: int) -> tuple[int, int, int]:
         """Copy the uploads, then the metadata document; return size, files and assets."""
         copied: set[UUID] = set()
-        async with ZipUpload(self._managed.bucket, key, part_bytes) as archive:
+        async with (
+            self._stores.reader(tenant_id) as reader,
+            ZipUpload(self._managed.bucket, key, part_bytes) as archive,
+        ):
             async for asset_id, name, external_id, modified in self._uploads(tenant_id):
-                stream = aiter(
-                    self._managed.bucket.stream(self._managed.object_key(tenant_id, external_id))
-                )
+                stream = reader.open_stream(external_id)
                 try:
                     first = await anext(stream, b"")
                 except ObjectNotFoundError:

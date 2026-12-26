@@ -116,6 +116,7 @@ async def run_jobs(app: FastAPI) -> int:
             services.session_factory,
             services.config,
             services.managed,
+            services.upload_stores,
             services.sources,
             services.jobs,
             services.audit,

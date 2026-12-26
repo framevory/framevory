@@ -1,4 +1,6 @@
 import asyncio
+import logging
+from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy import exists, func, select, text, update
@@ -7,30 +9,48 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from framevory.audit.models import AuditResult
 from framevory.audit.service import AuditEntry, AuditLog
 from framevory.common.clock import utcnow
-from framevory.common.errors import ConflictError
+from framevory.common.errors import ConflictError, InvalidInputError
 from framevory.db.context import set_worker_context
 from framevory.jobs.models import ACTIVE_STATES, Job, JobState
 from framevory.jobs.runner import PermanentJobError
 from framevory.orgs.models import Organization
 from framevory.storage.managed import ManagedStore
-from framevory.uploads.models import Upload, UploadStatus
+from framevory.storage.ports import StorageUnavailableError
+from framevory.uploads.models import Upload, UploadStatus, UploadStore
+from framevory.uploads.stores import UploadStores
+
+logger = logging.getLogger(__name__)
 
 DELETE_BATCH = 500
 DELETE_CONCURRENCY = 16
 _PURGE = text("SELECT purge_organization(:tenant)")
 
 
+@dataclass(frozen=True)
+class OpenUpload:
+    """An unfinished upload whose stored parts must go."""
+
+    id: UUID
+    multipart_id: str
+    store: UploadStore | None
+
+
 class OrganizationPurge:
-    """Delete an organization that is marked for deletion: its stored objects, then its rows."""
+    """Delete an organization that is marked for deletion: its stored objects, then its rows.
+
+    Finished uploads in an external bucket stay there; the bucket belongs to the organization.
+    """
 
     def __init__(
         self,
         session_factory: async_sessionmaker[AsyncSession],
         managed: ManagedStore,
+        stores: UploadStores,
         audit: AuditLog,
     ) -> None:
         self._session_factory = session_factory
         self._managed = managed
+        self._stores = stores
         self._audit = audit
 
     async def __call__(self, job: Job) -> None:
@@ -44,10 +64,8 @@ class OrganizationPurge:
         busy, uploads = stopped
         if busy:
             raise ConflictError("The organization still has running jobs", code="organization_busy")
-        for upload_id, multipart_id in uploads:
-            await self._managed.bucket.abort_multipart(
-                self._managed.upload_key(tenant_id, upload_id), multipart_id
-            )
+        for upload in uploads:
+            await self._abort(tenant_id, upload)
         await self._delete_objects(self._managed.tenant_prefix(tenant_id))
         async with self._session_factory() as db, db.begin():
             await set_worker_context(db)
@@ -66,7 +84,7 @@ class OrganizationPurge:
 
     async def _stop_work(
         self, tenant_id: UUID, purge_id: UUID
-    ) -> tuple[bool, list[tuple[UUID, str]]] | None:
+    ) -> tuple[bool, list[OpenUpload]] | None:
         """Cancel the organization's other jobs; tell whether one still runs, list open uploads.
 
         Returns None when the organization is already gone.
@@ -94,11 +112,25 @@ class OrganizationPurge:
                 )
             )
             rows = await db.execute(
-                select(Upload.id, Upload.multipart_id).where(
-                    Upload.tenant_id == tenant_id, Upload.status == UploadStatus.OPEN
+                select(Upload.id, Upload.multipart_id, UploadStore)
+                .outerjoin(
+                    UploadStore,
+                    (UploadStore.tenant_id == Upload.tenant_id)
+                    & (UploadStore.id == Upload.store_id),
                 )
+                .where(Upload.tenant_id == tenant_id, Upload.status == UploadStatus.OPEN)
             )
-            return bool(busy), [(row[0], row[1]) for row in rows]
+            return bool(busy), [OpenUpload(row[0], row[1], row[2]) for row in rows]
+
+    async def _abort(self, tenant_id: UUID, upload: OpenUpload) -> None:
+        """Free the parts of an open upload; an unreachable external bucket keeps them."""
+        try:
+            async with self._stores.open(tenant_id, upload.store) as area:
+                await area.bucket.abort_multipart(area.key(upload.id), upload.multipart_id)
+        except (StorageUnavailableError, InvalidInputError) as exc:
+            if upload.store is None:
+                raise
+            logger.warning("The parts of upload %s stay in its bucket: %s", upload.id, exc.code)
 
     async def _delete_objects(self, prefix: str) -> None:
         """Delete every object under a prefix, one listed batch at a time."""

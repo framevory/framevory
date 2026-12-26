@@ -1968,6 +1968,27 @@
         "title": "EventWrite",
         "type": "object"
       },
+      "ExistingFilesIn": {
+        "additionalProperties": false,
+        "description": "Add the photos that the bucket already holds as a read-only source.",
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/SourceAccess",
+            "default": "organization"
+          },
+          "group_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Group Ids",
+            "type": "array"
+          }
+        },
+        "title": "ExistingFilesIn",
+        "type": "object"
+      },
       "ExportOut": {
         "additionalProperties": false,
         "description": "An organization export; a ready export can be downloaded until it expires.",
@@ -2077,6 +2098,88 @@
           "expired"
         ],
         "type": "string"
+      },
+      "ExternalStorageIn": {
+        "additionalProperties": false,
+        "description": "Send new uploads to an S3 bucket of the organization.",
+        "properties": {
+          "access_key": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Key"
+          },
+          "add_existing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExistingFilesIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bucket": {
+            "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+            "title": "Bucket",
+            "type": "string"
+          },
+          "endpoint": {
+            "format": "uri",
+            "minLength": 1,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "move_uploads": {
+            "default": false,
+            "title": "Move Uploads",
+            "type": "boolean"
+          },
+          "path_style": {
+            "default": true,
+            "title": "Path Style",
+            "type": "boolean"
+          },
+          "region": {
+            "default": "us-east-1",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Region",
+            "type": "string"
+          },
+          "secret_key": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Key"
+          },
+          "type": {
+            "const": "external",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint",
+          "bucket",
+          "type"
+        ],
+        "title": "ExternalStorageIn",
+        "type": "object"
       },
       "FailedJobOut": {
         "additionalProperties": false,
@@ -2592,6 +2695,27 @@
           "dimensions"
         ],
         "title": "InstanceTaskOut",
+        "type": "object"
+      },
+      "InternalStorageIn": {
+        "additionalProperties": false,
+        "description": "Send new uploads to the storage of the instance.",
+        "properties": {
+          "move_uploads": {
+            "default": false,
+            "title": "Move Uploads",
+            "type": "boolean"
+          },
+          "type": {
+            "const": "internal",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "InternalStorageIn",
         "type": "object"
       },
       "InvitationAccept": {
@@ -5542,6 +5666,97 @@
         "title": "TranscriptStatus",
         "type": "string"
       },
+      "UploadBucketIn": {
+        "additionalProperties": false,
+        "description": "An S3 bucket for uploads; omitted keys keep the stored keys of the same bucket.",
+        "properties": {
+          "access_key": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Key"
+          },
+          "bucket": {
+            "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+            "title": "Bucket",
+            "type": "string"
+          },
+          "endpoint": {
+            "format": "uri",
+            "minLength": 1,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "path_style": {
+            "default": true,
+            "title": "Path Style",
+            "type": "boolean"
+          },
+          "region": {
+            "default": "us-east-1",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Region",
+            "type": "string"
+          },
+          "secret_key": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Key"
+          }
+        },
+        "required": [
+          "endpoint",
+          "bucket"
+        ],
+        "title": "UploadBucketIn",
+        "type": "object"
+      },
+      "UploadBucketReport": {
+        "additionalProperties": false,
+        "description": "The result of a bucket test: files that can move and files that the bucket holds.",
+        "properties": {
+          "already_source": {
+            "title": "Already Source",
+            "type": "boolean"
+          },
+          "existing_files": {
+            "title": "Existing Files",
+            "type": "integer"
+          },
+          "existing_more": {
+            "title": "Existing More",
+            "type": "boolean"
+          },
+          "movable_files": {
+            "title": "Movable Files",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "movable_files",
+          "existing_files",
+          "existing_more",
+          "already_source"
+        ],
+        "title": "UploadBucketReport",
+        "type": "object"
+      },
       "UploadCreate": {
         "additionalProperties": false,
         "description": "A file the client is about to send.",
@@ -5787,6 +6002,92 @@
           "aborted"
         ],
         "title": "UploadStatus",
+        "type": "string"
+      },
+      "UploadStorageOut": {
+        "additionalProperties": false,
+        "description": "The storage of new uploads; the bucket fields are set for an external one.\n\n`files_elsewhere` counts the uploads that are in another storage.",
+        "properties": {
+          "bucket": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bucket"
+          },
+          "endpoint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint"
+          },
+          "external_files": {
+            "title": "External Files",
+            "type": "integer"
+          },
+          "files_elsewhere": {
+            "title": "Files Elsewhere",
+            "type": "integer"
+          },
+          "moving": {
+            "title": "Moving",
+            "type": "boolean"
+          },
+          "path_style": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Style"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "type": {
+            "$ref": "#/components/schemas/UploadStorageType"
+          }
+        },
+        "required": [
+          "type",
+          "endpoint",
+          "region",
+          "bucket",
+          "path_style",
+          "files_elsewhere",
+          "external_files",
+          "moving"
+        ],
+        "title": "UploadStorageOut",
+        "type": "object"
+      },
+      "UploadStorageType": {
+        "description": "Whether uploads go to the storage of the instance or to a bucket of the organization.",
+        "enum": [
+          "internal",
+          "external"
+        ],
+        "title": "UploadStorageType",
         "type": "string"
       },
       "UsageAmountOut": {
@@ -13097,6 +13398,171 @@
         "summary": "Test Source",
         "tags": [
           "sources"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/upload-storage": {
+      "get": {
+        "description": "Return where new uploads go; admins only.",
+        "operationId": "get_upload_storage_api_v1_orgs__org_id__upload_storage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStorageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Upload Storage",
+        "tags": [
+          "uploads"
+        ]
+      },
+      "put": {
+        "description": "Select where new uploads go and optionally move the older ones; admins only.",
+        "operationId": "set_upload_storage_api_v1_orgs__org_id__upload_storage_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "external": "#/components/schemas/ExternalStorageIn",
+                    "internal": "#/components/schemas/InternalStorageIn"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/InternalStorageIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExternalStorageIn"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStorageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Upload Storage",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/upload-storage/check": {
+      "post": {
+        "description": "Test a bucket with a small object that Framevory deletes again; admins only.",
+        "operationId": "check_upload_bucket_api_v1_orgs__org_id__upload_storage_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadBucketIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadBucketReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Upload Bucket",
+        "tags": [
+          "uploads"
         ]
       }
     },

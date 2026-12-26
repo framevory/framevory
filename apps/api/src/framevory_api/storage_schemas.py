@@ -185,6 +185,81 @@ class AssetPage(ApiModel):
     next_cursor: UUID | None
 
 
+class UploadStorageType(StrEnum):
+    """Whether uploads go to the storage of the instance or to a bucket of the organization."""
+
+    INTERNAL = "internal"
+    EXTERNAL = "external"
+
+
+class UploadStorageOut(ApiModel):
+    """The storage of new uploads; the bucket fields are set for an external one.
+
+    `files_elsewhere` counts the uploads that are in another storage.
+    """
+
+    type: UploadStorageType
+    endpoint: str | None
+    region: str | None
+    bucket: str | None
+    path_style: bool | None
+    files_elsewhere: int
+    external_files: int
+    moving: bool
+
+
+class UploadBucketIn(ApiModel):
+    """An S3 bucket for uploads; omitted keys keep the stored keys of the same bucket."""
+
+    endpoint: AnyHttpUrl
+    region: str = Field(default="us-east-1", min_length=1, max_length=64)
+    bucket: BucketName
+    path_style: bool = True
+    access_key: str | None = Field(default=None, min_length=1, max_length=256)
+    secret_key: str | None = Field(default=None, min_length=1, max_length=256)
+
+    @model_validator(mode="after")
+    def check_key_pair(self) -> "UploadBucketIn":
+        """Require both keys or neither."""
+        if (self.access_key is None) != (self.secret_key is None):
+            raise ValueError("access_key and secret_key must be given together")
+        return self
+
+
+class UploadBucketReport(ApiModel):
+    """The result of a bucket test: files that can move and files that the bucket holds."""
+
+    movable_files: int
+    existing_files: int
+    existing_more: bool
+    already_source: bool
+
+
+class ExistingFilesIn(ApiModel):
+    """Add the photos that the bucket already holds as a read-only source."""
+
+    access: SourceAccess = SourceAccess.ORGANIZATION
+    group_ids: list[UUID] = GroupIds
+
+
+class InternalStorageIn(ApiModel):
+    """Send new uploads to the storage of the instance."""
+
+    type: Literal["internal"]
+    move_uploads: bool = False
+
+
+class ExternalStorageIn(UploadBucketIn):
+    """Send new uploads to an S3 bucket of the organization."""
+
+    type: Literal["external"]
+    move_uploads: bool = False
+    add_existing: ExistingFilesIn | None = None
+
+
+UploadStorageIn = Annotated[InternalStorageIn | ExternalStorageIn, Field(discriminator="type")]
+
+
 class UploadCreate(ApiModel):
     """A file the client is about to send."""
 

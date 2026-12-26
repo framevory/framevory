@@ -42,6 +42,7 @@ from framevory_api.routes import (
     shares,
     sources,
     system,
+    upload_storage,
     uploads,
 )
 from framevory_api.services import open_services
@@ -90,6 +91,7 @@ def create_app(
         sources,
         connectors,
         uploads,
+        upload_storage,
         assets,
         duplicates,
         search,

@@ -59,7 +59,7 @@ async def test_search_revision_rolls_back_and_applies_again(
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0014"
+    assert version == "0015"
 
 
 async def test_dashboard_revision_rolls_back_and_applies_again(
@@ -93,7 +93,7 @@ async def test_dashboard_revision_rolls_back_and_applies_again(
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0014"
+    assert version == "0015"
 
 
 async def test_video_revision_rolls_back_and_applies_again(
@@ -263,6 +263,19 @@ async def test_connector_app_revision_rolls_back_and_applies_again(
     async with owner_engine.begin() as connection:
         await connection.run_sync(lambda sync: command.downgrade(alembic_config(sync), "0013"))
         table = await connection.scalar(text("SELECT to_regclass('connector_apps')::text"))
+    assert table is None
+    await upgrade_database(config.database, secrets)
+    async with owner_engine.connect() as connection:
+        assert await connection.run_sync(_schema_differences) == []
+
+
+async def test_upload_store_revision_rolls_back_and_applies_again(
+    config: FramevoryConfig, secrets: SecretResolver, owner_engine: AsyncEngine
+) -> None:
+    """Revision 0015 removes the external upload storage, then applies again."""
+    async with owner_engine.begin() as connection:
+        await connection.run_sync(lambda sync: command.downgrade(alembic_config(sync), "0014"))
+        table = await connection.scalar(text("SELECT to_regclass('upload_stores')::text"))
     assert table is None
     await upgrade_database(config.database, secrets)
     async with owner_engine.connect() as connection:
