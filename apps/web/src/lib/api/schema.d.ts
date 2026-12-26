@@ -44,6 +44,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Connector Apps
+         * @description Show the OAuth app of every cloud provider without its secret.
+         */
+        get: operations["list_connector_apps_api_v1_admin_connectors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/connectors/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Connector App
+         * @description Enter or change the OAuth app of a provider; it replaces the configuration file.
+         */
+        put: operations["set_connector_app_api_v1_admin_connectors__provider__put"];
+        post?: never;
+        /**
+         * Delete Connector App
+         * @description Remove an entered app; an app in the configuration file serves again.
+         */
+        delete: operations["delete_connector_app_api_v1_admin_connectors__provider__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/health": {
         parameters: {
             query?: never;
@@ -2706,6 +2750,12 @@ export interface components {
          */
         AiTask: "vision" | "embedding" | "assistant" | "transcription";
         /**
+         * AppOrigin
+         * @description Where the app of a provider comes from.
+         * @enum {string}
+         */
+        AppOrigin: "config" | "database";
+        /**
          * AssetDetailOut
          * @description An asset with its metadata and description.
          */
@@ -3033,6 +3083,40 @@ export interface components {
          * @enum {string}
          */
         ConfiguredBy: "instance" | "organization";
+        /**
+         * ConnectorAppIn
+         * @description The OAuth app of a provider; without a secret the stored one stays.
+         */
+        ConnectorAppIn: {
+            /** Client Id */
+            client_id: string;
+            /** Client Secret */
+            client_secret?: string | null;
+            /** Tenant */
+            tenant?: string | null;
+        };
+        /**
+         * ConnectorAppOut
+         * @description The OAuth app of a provider without its secret; origin is null without an app.
+         */
+        ConnectorAppOut: {
+            /** Client Id */
+            client_id: string | null;
+            origin: components["schemas"]["AppOrigin"] | null;
+            provider: components["schemas"]["SourceKind"];
+            /** Tenant */
+            tenant: string | null;
+        };
+        /**
+         * ConnectorAppsOut
+         * @description The apps of all providers and the redirect address to register in each one.
+         */
+        ConnectorAppsOut: {
+            /** Apps */
+            apps: components["schemas"]["ConnectorAppOut"][];
+            /** Redirect Uri */
+            redirect_uri: string;
+        };
         /**
          * ConnectorOut
          * @description A cloud provider and whether this instance has an app to connect to it.
@@ -5016,6 +5100,90 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuditPage"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_connector_apps_api_v1_admin_connectors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorAppsOut"];
+                };
+            };
+        };
+    };
+    set_connector_app_api_v1_admin_connectors__provider__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "google_drive" | "microsoft";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorAppIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorAppOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_connector_app_api_v1_admin_connectors__provider__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "google_drive" | "microsoft";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

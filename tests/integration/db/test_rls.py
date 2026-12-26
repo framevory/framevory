@@ -6,13 +6,14 @@ from uuid import UUID
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import Executable, insert, select, text
+from sqlalchemy import Executable, insert, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from framevory.audit.models import AuditEvent
 from framevory.auth.models import User
 from framevory.common.ids import uuid7
+from framevory.connectors.models import ConnectorApp
 from framevory.db.context import allow_invitation_lookup, set_request_context
 from framevory.orgs.models import Group, Invitation, Membership, Organization
 
@@ -164,6 +165,24 @@ async def test_audit_events_are_tenant_scoped(
     admin_view = await _ids(app_engine, AuditEvent.tenant_id, instance_admin=True)
     assert tenant_view == {alpha.org_id}
     assert admin_view == {None}
+
+
+async def test_only_instance_admins_write_connector_apps(
+    app_engine: AsyncEngine, tenants: tuple[Tenant, Tenant]
+) -> None:
+    """Every request can use a provider app and only an instance admin can enter one."""
+    alpha, _ = tenants
+    entered = insert(ConnectorApp).values(
+        provider="google_drive", client_id="client", client_secret=b"sealed"
+    )
+    with pytest.raises(DBAPIError, match="row-level security"):
+        await _write_as(app_engine, entered, user_id=alpha.user_id, tenant_id=alpha.org_id)
+    await _write_as(app_engine, entered, instance_admin=True)
+    visible = await _ids(app_engine, ConnectorApp.client_id, tenant_id=alpha.org_id)
+    assert visible == {"client"}
+    changed = update(ConnectorApp).values(client_id="taken")
+    await _write_as(app_engine, changed, user_id=alpha.user_id, tenant_id=alpha.org_id)
+    assert await _ids(app_engine, ConnectorApp.client_id) == {"client"}
 
 
 async def test_reads_use_transaction_local_context(

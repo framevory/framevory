@@ -471,3 +471,84 @@ async def test_unconfigured_connectors_are_refused(
         json={"provider": "microsoft", "name": "Projects", "folder_url": SHARE_LINK},
     )
     assert (refused.status_code, refused.json()["code"]) == (422, "connector_not_configured")
+
+
+async def test_entered_app_replaces_the_configured_one(cloud: Cloud, make_user: MakeUser) -> None:
+    """An instance admin changes the app without a restart and never reads its secret."""
+    _google_tree(cloud.google)
+    alice, alpha, (viewer, _) = await _org(cloud, make_user)
+    redirect = "http://testserver/api/v1/connectors/oauth/callback"
+    configured = (await alice.get("admin/connectors")).json()
+    assert configured["redirect_uri"] == redirect
+    assert configured["apps"][0] == {
+        "provider": "google_drive",
+        "origin": "config",
+        "client_id": CLIENT_ID,
+        "tenant": None,
+    }
+    assert configured["apps"][1]["tenant"] == "organizations"
+    app = "admin/connectors/google_drive"
+    assert (await viewer.get("admin/connectors")).status_code == 403
+    assert (await viewer.put(app, json={"client_id": "x"})).status_code == 403
+    missing = await alice.put(app, json={"client_id": CLIENT_ID})
+    assert (missing.status_code, missing.json()["code"]) == (422, "client_secret_required")
+    with_tenant = {"client_id": CLIENT_ID, "client_secret": "s", "tenant": "contoso.com"}
+    assert (await alice.put(app, json=with_tenant)).status_code == 422
+
+    wrong = await alice.put(app, json={"client_id": CLIENT_ID, "client_secret": "wrong-secret"})
+    assert wrong.json() == {
+        "provider": "google_drive",
+        "origin": "database",
+        "client_id": CLIENT_ID,
+        "tenant": None,
+    }
+    body = {"provider": "google_drive", "name": "Shoot", "folder_url": DRIVE_LINK}
+    refused = await _connect(alice, alpha, cloud.google, body)
+    assert refused["connect_error"] == "connector_app_refused"
+    right = {"client_id": CLIENT_ID, "client_secret": CLIENT_SECRET}
+    assert (await alice.put(app, json=right)).status_code == 200
+    assert (await alice.put(app, json={"client_id": CLIENT_ID})).status_code == 200
+    source_id = (await _connect(alice, alpha, cloud.google, body))["connected"]
+    await run_jobs(cloud.app)
+    assert await _present(alice, alpha) == {"beach.jpg", "team.jpg", "deep.jpg"}
+    assert (await alice.post(f"orgs/{alpha}/sources/{source_id}/test")).status_code == 204
+
+    changed = await alice.put(app, json={"client_id": "another-client"})
+    assert (changed.status_code, changed.json()["code"]) == (422, "client_secret_required")
+    assert (await alice.delete(app)).status_code == 204
+    assert (await alice.delete(app)).status_code == 404
+    assert (await alice.get("admin/connectors")).json() == configured
+    events = (await alice.get("admin/audit")).json()["items"]
+    actions = [event["action"] for event in events]
+    assert actions.count("connector.app.set") == 3
+    assert actions.count("connector.app.delete") == 1
+    assert CLIENT_SECRET not in str(events)
+
+
+async def test_entered_app_connects_an_instance_without_configuration(
+    storage_client: ClientFactory, make_user: MakeUser
+) -> None:
+    """A provider becomes available as soon as its app is entered."""
+    await make_user("alice@example.com", admin=True)
+    alice = storage_client()
+    await sign_in(alice, "alice@example.com")
+    alpha = await create_org(alice, "alpha")
+    entered = await alice.put(
+        "admin/connectors/microsoft",
+        json={"client_id": "entered", "client_secret": "s", "tenant": "contoso.com"},
+    )
+    assert entered.status_code == 200, entered.text
+    assert (await alice.get(f"orgs/{alpha}/connectors")).json() == [
+        {"provider": "google_drive", "configured": False},
+        {"provider": "microsoft", "configured": True},
+    ]
+    start = await alice.post(
+        f"orgs/{alpha}/sources/connect",
+        json={"provider": "microsoft", "name": "Projects", "folder_url": SHARE_LINK},
+    )
+    url = urlparse(start.json()["authorize_url"])
+    assert (url.netloc, url.path) == (
+        "login.microsoftonline.com",
+        "/contoso.com/oauth2/v2.0/authorize",
+    )
+    assert parse_qs(url.query)["client_id"] == ["entered"]

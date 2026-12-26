@@ -16,6 +16,7 @@ WRONG_PASSWORD = "wrong password 7731"
 S3_SECRET = "s3-secret-never-logged-0042"
 SHARE_PASSWORD = "share password never logged"
 NEW_PASSWORD = "invited password never logged"
+CLIENT_SECRET = "client-secret-never-logged-0042"
 
 
 async def test_secrets_never_reach_the_logs(
@@ -31,6 +32,11 @@ async def test_secrets_never_reach_the_logs(
     assert (await sign_in(intruder, "alice@example.com", WRONG_PASSWORD)).status_code == 401
     await sign_in(alice, "alice@example.com")
     alpha = await create_org(alice, "alpha")
+    entered = await alice.put(
+        "admin/connectors/google_drive",
+        json={"client_id": "client", "client_secret": CLIENT_SECRET},
+    )
+    assert entered.status_code == 200, entered.text
     await alice.post(
         f"orgs/{alpha}/sources",
         json={
@@ -65,7 +71,14 @@ async def test_secrets_never_reach_the_logs(
         json={"token": invite_token, "display_name": "Dora", "password": NEW_PASSWORD},
     )
     assert accepted.status_code == 200, accepted.text
-    for secret in (DEFAULT_PASSWORD, WRONG_PASSWORD, S3_SECRET, SHARE_PASSWORD, NEW_PASSWORD):
+    for secret in (
+        DEFAULT_PASSWORD,
+        WRONG_PASSWORD,
+        S3_SECRET,
+        SHARE_PASSWORD,
+        NEW_PASSWORD,
+        CLIENT_SECRET,
+    ):
         assert secret not in caplog.text
     for secret in (token, invite_token):
         assert secret not in caplog.text

@@ -3,10 +3,11 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import AnyHttpUrl, Field, model_validator
+from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
 
 from framevory.assets.models import AssetStatus
-from framevory.config.schema import BucketName
+from framevory.config.schema import BucketName, EntraTenant
+from framevory.connectors.apps import AppOrigin
 from framevory.jobs.models import JobState
 from framevory.sources.models import SourceAccess, SourceKind, SourceStatus
 from framevory.uploads.models import UploadStatus
@@ -67,10 +68,37 @@ class ConnectorOut(ApiModel):
     configured: bool
 
 
+CloudProvider = Literal["google_drive", "microsoft"]
+
+
+class ConnectorAppIn(ApiModel):
+    """The OAuth app of a provider; without a secret the stored one stays."""
+
+    client_id: str = Field(min_length=1, max_length=255)
+    client_secret: SecretStr | None = Field(default=None, min_length=1, max_length=4096)
+    tenant: EntraTenant | None = None
+
+
+class ConnectorAppOut(ApiModel):
+    """The OAuth app of a provider without its secret; origin is null without an app."""
+
+    provider: SourceKind
+    origin: AppOrigin | None
+    client_id: str | None
+    tenant: str | None
+
+
+class ConnectorAppsOut(ApiModel):
+    """The apps of all providers and the redirect address to register in each one."""
+
+    redirect_uri: str
+    apps: list[ConnectorAppOut]
+
+
 class CloudConnect(ApiModel):
     """A cloud folder to connect once the admin grants read access."""
 
-    provider: Literal["google_drive", "microsoft"]
+    provider: CloudProvider
     name: str = SourceName
     folder_url: str = Field(min_length=1, max_length=2048)
     access: SourceAccess = SourceAccess.ORGANIZATION

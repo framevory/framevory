@@ -3,6 +3,7 @@ from framevory.assets.models import Asset, Favorite
 from framevory.audit.models import AuditEvent
 from framevory.auth.models import OidcIdentity, PasswordReset, User, UserSession
 from framevory.collections.models import Collection, CollectionAsset, CollectionGrant
+from framevory.connectors.models import ConnectorApp
 from framevory.db.base import Base
 from framevory.events.models import Event, EventAsset
 from framevory.exports.models import OrganizationExport
@@ -50,6 +51,7 @@ __all__ = [
     "Collection",
     "CollectionAsset",
     "CollectionGrant",
+    "ConnectorApp",
     "Derivative",
     "Description",
     "DuplicateCandidate",
