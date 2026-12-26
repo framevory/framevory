@@ -12,12 +12,12 @@ export function orgPath(orgId: string) {
   return { params: { path: { org_id: orgId } } };
 }
 
-/** Refresh sources, jobs and assets after a change. */
+/** Refresh sources, upload storage, jobs and assets after a change. */
 export function useRefresh(orgId: string) {
   const queryClient = useQueryClient();
   return async () => {
     await Promise.all(
-      ["sources", "jobs", "assets"].map((key) =>
+      ["sources", "upload-storage", "jobs", "assets"].map((key) =>
         queryClient.invalidateQueries({ queryKey: [key, orgId] }),
       ),
     );

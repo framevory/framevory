@@ -49,6 +49,41 @@ const CONNECTORS = [
   { provider: "microsoft", configured: true },
 ];
 
+const BUCKET = {
+  endpoint: "https://s3.example.com",
+  region: "us-east-1",
+  bucket: "studio-uploads",
+  path_style: true,
+  access_key: "key",
+  secret_key: "secret",
+};
+const INTERNAL = {
+  type: "internal",
+  endpoint: null,
+  region: null,
+  bucket: null,
+  path_style: null,
+  files_elsewhere: 0,
+  external_files: 0,
+  moving: false,
+};
+const EXTERNAL = {
+  type: "external",
+  endpoint: BUCKET.endpoint,
+  region: BUCKET.region,
+  bucket: BUCKET.bucket,
+  path_style: true,
+  files_elsewhere: 0,
+  external_files: 5,
+  moving: false,
+};
+const REPORT = {
+  movable_files: 3,
+  existing_files: 12,
+  existing_more: false,
+  already_source: false,
+};
+
 /** Render the sources page of the test organization. */
 function renderSources(
   handlers: Parameters<typeof mockApi>[0] = {},
@@ -62,6 +97,7 @@ function renderSources(
     [`GET ${ORG}/local-roots`]: () => Response.json([{ id: "media", display_name: "Media" }]),
     [`GET ${ORG}/groups`]: () => Response.json([GROUP]),
     [`GET ${ORG}/connectors`]: () => Response.json(CONNECTORS),
+    [`GET ${ORG}/upload-storage`]: () => Response.json(INTERNAL),
     ...handlers,
   });
   render(<App history={createMemoryHistory({ initialEntries: [entry] })} />);
@@ -112,20 +148,77 @@ describe("sources", () => {
     });
   });
 
-  it("explains a refused bucket address", async () => {
-    renderSources({ [`POST ${ORG}/sources`]: () => problem(422, "endpoint_not_allowed") });
-    const form = await findForm("Add an S3 bucket");
-    fireEvent.input(form.getByLabelText("Name"), { target: { value: "Bucket" } });
-    fireEvent.input(form.getByLabelText("Endpoint"), {
-      target: { value: "http://169.254.169.254" },
+  it("tests an external bucket, then asks about current uploads and existing photos", async () => {
+    let storage: object = INTERNAL;
+    const calls = renderSources({
+      [`GET ${ORG}/upload-storage`]: () => Response.json(storage),
+      [`POST ${ORG}/upload-storage/check`]: () => Response.json(REPORT),
+      [`PUT ${ORG}/upload-storage`]: () => {
+        storage = { ...EXTERNAL, files_elsewhere: 3, moving: true };
+        return Response.json(storage);
+      },
     });
-    fireEvent.input(form.getByLabelText("Bucket"), { target: { value: "photos" } });
-    fireEvent.input(form.getByLabelText("Access key"), { target: { value: "key" } });
-    fireEvent.input(form.getByLabelText("Secret key"), { target: { value: "secret" } });
-    fireEvent.click(form.getByRole("button", { name: "Add source" }));
+    const dialog = await openDialog("Edit the storage of uploads");
+    expect(dialog.getByRole("radio", { name: "Internal S3" })).toBeChecked();
+    fireEvent.click(dialog.getByRole("radio", { name: "External S3" }));
+    fillBucket(dialog);
+    fireEvent.click(dialog.getByRole("button", { name: "Test and continue" }));
+    fireEvent.click(await dialog.findByLabelText(/^Move the current uploads .*\(3 files\)/));
+    fireEvent.click(dialog.getByLabelText(/already in this bucket \(12 files\)/));
+    fireEvent.change(dialog.getByLabelText("Access"), { target: { value: "restricted" } });
+    fireEvent.click(await dialog.findByLabelText("Photographers"));
+    await expectAccessible();
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
     expect(
-      await screen.findByText("Framevory does not connect to this address."),
+      await screen.findByText("Moving uploads to this storage: 3 files remain."),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(kind("Uploads").getByText("External S3 · studio-uploads")).toBeInTheDocument();
+    const save = calls.find((request) => request.method === "PUT");
+    expect(await save?.json()).toEqual({
+      type: "external",
+      ...BUCKET,
+      move_uploads: true,
+      add_existing: { access: "restricted", group_ids: [GROUP.id] },
+    });
+  });
+
+  it("explains a bucket that refuses the test and keeps the form open", async () => {
+    renderSources({
+      [`POST ${ORG}/upload-storage/check`]: () => problem(422, "endpoint_not_allowed"),
+    });
+    const dialog = await openDialog("Edit the storage of uploads");
+    fireEvent.click(dialog.getByRole("radio", { name: "External S3" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Test and continue" }));
+    expect(
+      await dialog.findByText("Enter an address that starts with http:// or https://."),
+    ).toBeInTheDocument();
+    fillBucket(dialog);
+    fireEvent.click(dialog.getByRole("button", { name: "Test and continue" }));
+    expect(
+      await dialog.findByText("Framevory does not connect to this address."),
+    ).toBeInTheDocument();
+    expect(dialog.getByLabelText("Bucket")).toHaveValue("studio-uploads");
+  });
+
+  it("goes back to the internal storage and moves the files on request", async () => {
+    const calls = renderSources({
+      [`GET ${ORG}/upload-storage`]: () => Response.json(EXTERNAL),
+      [`PUT ${ORG}/upload-storage`]: () => Response.json(INTERNAL),
+    });
+    const dialog = await openDialog("Edit the storage of uploads");
+    expect(dialog.getByLabelText("Endpoint")).toHaveValue(BUCKET.endpoint);
+    expect(
+      dialog.getByText("Leave both keys empty to keep the stored keys of this bucket."),
+    ).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("radio", { name: "Internal S3" }));
+    fireEvent.click(dialog.getByLabelText(/^Move the uploads of the external storage/));
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    const save = calls.find((request) => request.method === "PUT");
+    expect(await save?.json()).toEqual({ type: "internal", move_uploads: true });
   });
 
   it("connects a cloud folder through the provider consent page", async () => {
@@ -294,8 +387,15 @@ async function openDialog(button: string) {
   return within(screen.getByRole("dialog"));
 }
 
-/** Return queries scoped to the card with the given heading. */
-async function findForm(title: string) {
-  const heading = await screen.findByRole("heading", { name: title });
-  return within(heading.closest("section") as HTMLElement);
+/** Type the address and the keys of a bucket. */
+function fillBucket(dialog: Awaited<ReturnType<typeof openDialog>>) {
+  const fields = {
+    Endpoint: BUCKET.endpoint,
+    Bucket: BUCKET.bucket,
+    "Access key": BUCKET.access_key,
+    "Secret key": BUCKET.secret_key,
+  };
+  for (const [label, value] of Object.entries(fields)) {
+    fireEvent.input(dialog.getByLabelText(label), { target: { value } });
+  }
 }
