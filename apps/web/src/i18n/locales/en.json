@@ -186,6 +186,7 @@
   "audit": {
     "orgTitle": "Audit log of {{organization}}",
     "instanceTitle": "Instance audit log",
+    "events": "Events",
     "time": "Time",
     "action": "Action",
     "result": "Result",
@@ -425,6 +426,7 @@
   },
   "jobs": {
     "title": "Recent background jobs",
+    "all": "All jobs",
     "none": "No jobs yet.",
     "retry": "Retry",
     "kinds": {

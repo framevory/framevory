@@ -389,8 +389,8 @@ instance default without the organization's choice.
 ### Development without keys
 
 `scripts/fake-ai-provider.py` is a fake OpenAI-compatible server that runs no model. It
-gives each image one of a few fixed descriptions, makes vectors from the words of a text, and
-answers assistant questions with one search. Use it to develop and test without accounts:
+gives each image one of a few fixed descriptions, makes vectors from the words of a text,
+rates searches by their words, and answers assistant questions with one search. Use it to develop and test without accounts:
 
 ```bash
 FRAMEVORY_CONFIG_FILE=./framevory.fake-ai.yaml \
