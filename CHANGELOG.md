@@ -12,6 +12,10 @@ This file lists the notable changes of each Framevory release. The format follow
 - When nothing matches all the words of a search, the results are files that match some of the
   words, with the best matches first. Before, one unknown word made the result empty.
 
+### Fixed
+
+- The sidebar keeps its scroll position when you open another page.
+
 ## [0.1.0-beta.1] - 2026-12-23
 
 The first beta release contains these features.

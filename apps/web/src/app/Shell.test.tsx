@@ -55,6 +55,17 @@ describe("app shell", () => {
     expect(within(nav).getByRole("link", { name: "Jobs" })).toBeInTheDocument();
   });
 
+  it("keeps the sidebar when the page changes", async () => {
+    renderShell("/app/studio/collections", "admin");
+    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    fireEvent.click(await within(nav).findByRole("link", { name: "Policies" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Policies" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Main navigation" })).toBe(nav);
+    fireEvent.click(within(nav).getByRole("link", { name: "Settings" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Main navigation" })).toBe(nav);
+  });
+
   it("opens the mobile menu as a dialog that Escape closes", async () => {
     renderShell("/app/studio/collections", "viewer");
     const button = await screen.findByRole("button", { name: "Menu" });
