@@ -976,8 +976,7 @@
     "emptyEditor": "Make a collection to keep related photos and videos together.",
     "emptyViewer": "Editors make collections. Collections that you may see appear here.",
     "noAssetsTitle": "This collection is empty",
-    "noAssets": "Add items from the page of a photo or a video.",
-    "removeAsset": "Remove {{name}} from the collection",
+    "noAssets": "Select files in the library, then select Add to collection.",
     "confirmDelete": "Delete the collection {{name}}? The photos and videos stay in the library.",
     "access": "Access",
     "accessFor": "Access to {{name}}",
@@ -1014,13 +1013,34 @@
     "dismissName": "Dismiss {{name}}",
     "confirmDelete": "Delete the event {{name}}? The photos and videos stay in the library.",
     "noAssetsTitle": "This event is empty",
-    "noAssets": "Add items from the page of a photo or a video.",
-    "removeAsset": "Remove {{name}} from the event"
+    "noAssets": "Add items from the page of a photo or a video."
+  },
+  "selection": {
+    "label": "Selected files",
+    "select": "Select {{name}}",
+    "count_one": "{{count}} selected",
+    "count_other": "{{count}} selected",
+    "maximum": "{{count}} selected (maximum)",
+    "clear": "Clear the selection",
+    "add": "Add to collection",
+    "remove": {
+      "favorites": "Remove from favorites",
+      "collection": "Remove from collection",
+      "event": "Remove from event"
+    },
+    "added_one": "{{count}} file is now in {{name}}",
+    "added_other": "{{count}} files are now in {{name}}",
+    "marked_one": "{{count}} file is now a favorite",
+    "marked_other": "{{count}} files are now favorites",
+    "removed_one": "Removed {{count}} file",
+    "removed_other": "Removed {{count}} files",
+    "shareTitle": "Share {{count}} files",
+    "shareIntro": "A link shows one collection. Make a collection with these files, then create the link."
   },
   "favorites": {
     "favorite": "Favorite",
     "emptyTitle": "No favorites yet",
-    "empty": "Select Favorite on the page of a photo or a video. Only you see your favorites."
+    "empty": "Select files in the library, then select Favorite. Only you see your favorites."
   },
   "people": {
     "add": "Add person",

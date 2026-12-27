@@ -14,6 +14,7 @@ import { type CollectionColor, ColorMark, tintClass } from "../collections/color
 import { usePeople } from "../people/PeoplePage";
 import type { AssetDetail } from "./assets";
 import { PanelSection } from "./PanelSection";
+import { refreshLibrary } from "./refresh";
 
 interface Ref {
   id: string;
@@ -203,19 +204,7 @@ export function OrganizeCard({
       const url = "/api/v1/orgs/{org_id}/assets/{asset_id}/people/{person_id}" as const;
       return unwrap(add ? api.PUT(url, path) : api.DELETE(url, path));
     },
-    onSettled: async () => {
-      for (const key of [
-        "asset",
-        "assets",
-        "collections",
-        "collection",
-        "events",
-        "event",
-        "people",
-      ]) {
-        await queryClient.invalidateQueries({ queryKey: [key, orgId] });
-      }
-    },
+    onSettled: () => refreshLibrary(queryClient, orgId),
   });
   const busy = (kind: Change["kind"]) => change.isPending && change.variables.kind === kind;
 

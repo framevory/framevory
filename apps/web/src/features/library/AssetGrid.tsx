@@ -10,6 +10,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { Button } from "../../components/ui";
+import { useSelection } from "./selection";
 
 const MIN_TILE = 200; // px
 const GAP = 18; // px between tiles
@@ -89,6 +90,7 @@ export function AssetGrid<T extends { id: string }>({
   onLoadMore,
 }: AssetGridProps<T>) {
   const { t } = useTranslation();
+  const selection = useSelection();
   const grid = useRef<HTMLDivElement>(null);
   const box = useBox(grid);
   const columns = columnsFor(box.width);
@@ -151,6 +153,7 @@ export function AssetGrid<T extends { id: string }>({
         aria-label={label}
         aria-rowcount={rowCount}
         aria-colcount={columns}
+        aria-multiselectable={selection ? true : undefined}
         onKeyDown={onKeyDown}
         onFocus={(event) => {
           const index = indexOf(event.target);
@@ -181,6 +184,7 @@ export function AssetGrid<T extends { id: string }>({
                   key={item.id}
                   role="gridcell"
                   aria-colindex={column + 1}
+                  aria-selected={selection?.has(item.id)}
                   data-grid-index={index}
                   className="min-w-0"
                 >

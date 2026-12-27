@@ -15,6 +15,7 @@ import { AssetGrid } from "../library/AssetGrid";
 import { AssetTile } from "../library/AssetTile";
 import { FilterChips } from "../library/FilterChips";
 import { type FileParams, moment } from "../library/listing";
+import { SelectableFiles } from "../library/SelectableFiles";
 import { AssistantPanel } from "./AssistantPanel";
 import { rememberOrder } from "./resultOrder";
 import {
@@ -138,9 +139,8 @@ function Results({
   const hits = (results.data?.pages ?? [])
     .flatMap((page) => page.hits)
     .filter((hit) => !compared.has(hit.asset_id));
-  const order = [...(matches.data?.matches ?? []).map((match) => match.hit), ...hits]
-    .map((hit) => hit.asset_id)
-    .join(" ");
+  const shown = [...(matches.data?.matches ?? []).map((match) => match.hit), ...hits];
+  const order = shown.map((hit) => hit.asset_id).join(" ");
   useEffect(() => {
     if (order) rememberOrder(organization.id, params, order.split(" "));
   }, [organization.id, params, order]);
@@ -189,41 +189,45 @@ function Results({
           {t("search.notCompared", { reason: errorMessage(matches.error, t) })}
         </Alert>
       )}
-      {matches.data ? (
-        <>
-          {!matches.data.complete && !semantic && <LimitedWarning />}
-          <Matches
-            result={first}
-            matches={matches.data}
-            organization={organization}
-            listing={listing}
-          />
-          {(hits.length > 0 || results.hasNextPage) && (
-            <OtherResults>
-              <HitGrid
-                hits={hits}
+      <SelectableFiles organization={organization} assets={shown.map((hit) => hit.asset)}>
+        <div className="space-y-6">
+          {matches.data ? (
+            <>
+              {!matches.data.complete && !semantic && <LimitedWarning />}
+              <Matches
+                result={first}
+                matches={matches.data}
                 organization={organization}
                 listing={listing}
-                label={t("search.others")}
               />
+              {(hits.length > 0 || results.hasNextPage) && (
+                <OtherResults>
+                  <HitGrid
+                    hits={hits}
+                    organization={organization}
+                    listing={listing}
+                    label={t("search.others")}
+                  />
+                  {more}
+                </OtherResults>
+              )}
+            </>
+          ) : (
+            <>
+              {hits.length > 0 && (
+                <HitGrid
+                  hits={hits}
+                  organization={organization}
+                  listing={listing}
+                  label={t("search.results")}
+                />
+              )}
+              {hits.length === 0 && !comparing && <NoResults result={first} />}
               {more}
-            </OtherResults>
+            </>
           )}
-        </>
-      ) : (
-        <>
-          {hits.length > 0 && (
-            <HitGrid
-              hits={hits}
-              organization={organization}
-              listing={listing}
-              label={t("search.results")}
-            />
-          )}
-          {hits.length === 0 && !comparing && <NoResults result={first} />}
-          {more}
-        </>
-      )}
+        </div>
+      </SelectableFiles>
     </section>
   );
 }

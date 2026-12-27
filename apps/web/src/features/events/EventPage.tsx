@@ -108,18 +108,6 @@ function EventContent({ organization, event }: { organization: Organization; eve
       await navigate({ to: "/app/$orgSlug/events", params: { orgSlug: organization.slug } });
     },
   });
-  const removeAsset = useMutation({
-    mutationFn: (assetId: string) =>
-      unwrap(
-        api.DELETE("/api/v1/orgs/{org_id}/events/{event_id}/assets/{asset_id}", {
-          params: { path: { ...path, asset_id: assetId } },
-        }),
-      ),
-    onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["assets", organization.id] });
-      await refresh();
-    },
-  });
   const actions: MenuItem[] = [];
   if (editor) {
     actions.push({
@@ -142,7 +130,7 @@ function EventContent({ organization, event }: { organization: Organization; eve
       },
     });
   }
-  const failure = dismiss.error ?? remove.error ?? removeAsset.error;
+  const failure = dismiss.error ?? remove.error;
 
   return (
     <>
@@ -219,22 +207,18 @@ function EventContent({ organization, event }: { organization: Organization; eve
               {t("events.noAssets")}
             </EmptyState>
           }
-          action={
+          removal={
             editor && confirmed
-              ? (asset, focusable) => (
-                  <button
-                    type="button"
-                    tabIndex={focusable ? 0 : -1}
-                    className="mt-1 -ml-1 inline-flex items-center gap-1 rounded-md px-1 text-xs text-muted hover:bg-hover hover:text-ink"
-                    aria-label={t("events.removeAsset", { name: asset.name })}
-                    onClick={() => {
-                      removeAsset.mutate(asset.id);
-                    }}
-                  >
-                    <X aria-hidden className="size-3" />
-                    {t("common.remove")}
-                  </button>
-                )
+              ? {
+                  list: "event",
+                  remove: (assetIds) =>
+                    unwrap(
+                      api.POST("/api/v1/orgs/{org_id}/events/{event_id}/assets/remove", {
+                        params: { path },
+                        body: { asset_ids: assetIds },
+                      }),
+                    ),
+                }
               : undefined
           }
         />
