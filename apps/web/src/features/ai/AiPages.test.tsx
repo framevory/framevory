@@ -164,6 +164,7 @@ describe("AI providers", () => {
     expect(card.getByText(/OpenAI · vision-model · key stored/)).toBeInTheDocument();
     expect(card.getByText(/120 requests per minute/)).toBeInTheDocument();
     expect(card.getByText("2.5 input, 10 output (EUR)")).toBeInTheDocument();
+    expect(card.getByText("Entered on this page")).toBeInTheDocument();
     expect((await findCard("Assistant")).getByText("No provider")).toBeInTheDocument();
     fireEvent.click(card.getByRole("button", { name: "Test" }));
     expect(await card.findByText(/answered in 420 ms/)).toBeInTheDocument();

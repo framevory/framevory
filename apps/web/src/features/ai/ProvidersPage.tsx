@@ -104,6 +104,16 @@ function InstanceTaskCard({ settings, task }: { settings: Settings; task: Task }
   );
 }
 
+/** Say whether a setting comes from the configuration file or from this page. */
+function Source({ origin }: { origin: Schemas["Origin"] }) {
+  const { t } = useTranslation();
+  return (
+    <Detail term={t("ai.source")}>
+      {t(origin === "config" ? "ai.fromConfig" : "ai.fromPage")}
+    </Detail>
+  );
+}
+
 /** Endpoints, limits and prices of a task. */
 function TaskDetails({ task }: { task: InstanceTask }) {
   const { t, i18n } = useTranslation();
@@ -140,6 +150,7 @@ function TaskDetails({ task }: { task: InstanceTask }) {
             })
           : t("ai.none")}
       </Detail>
+      <Source origin={task.origin} />
     </dl>
   );
 }
@@ -176,6 +187,7 @@ function PolicyCard({ settings }: { settings: Settings }) {
         {settings.org_endpoints.length > 0 && (
           <Detail term={t("ai.approvedEndpoints")}>{settings.org_endpoints.join(", ")}</Detail>
         )}
+        <Source origin={settings.policy_origin} />
       </dl>
       {editing && (
         <PolicyDialog

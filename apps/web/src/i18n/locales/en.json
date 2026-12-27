@@ -673,7 +673,9 @@
     "modeHint": "Hosted providers receive previews of your photos and text of your searches. Self-hosted providers run on your own servers.",
     "allowOverrides": "Allow organization providers",
     "allowOverridesHint": "Organization admins can then use their own account for a task.",
-    "approvedEndpointsHint": "Organizations can use self-hosted and other services only at these addresses. Write one address on each line."
+    "approvedEndpointsHint": "Organizations can use self-hosted and other services only at these addresses. Write one address on each line.",
+    "source": "Source",
+    "confirmPolicyConfig": "Remove the policy of this page? The policy of the configuration file applies again."
   },
   "usage": {
     "title": "Usage of {{organization}}",

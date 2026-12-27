@@ -48,6 +48,14 @@ function PolicyForm({ settings, onDone }: { settings: Settings; onDone: () => vo
       await store(changed);
     },
   });
+  const remove = useMutation({
+    mutationFn: () => unwrap(api.DELETE("/api/v1/admin/providers/policy")),
+    onSuccess: async () => {
+      onDone();
+      await store();
+    },
+  });
+  const error = save.error ?? remove.error;
   return (
     <form
       noValidate
@@ -57,7 +65,7 @@ function PolicyForm({ settings, onDone }: { settings: Settings; onDone: () => vo
         save.mutate();
       }}
     >
-      {save.error && <Alert>{errorMessage(save.error, t)}</Alert>}
+      {error && <Alert>{errorMessage(error, t)}</Alert>}
       <Field label={t("ai.mode")} hint={t("ai.modeHint")}>
         {(id, describedBy) => (
           <Select
@@ -127,9 +135,22 @@ function PolicyForm({ settings, onDone }: { settings: Settings; onDone: () => vo
           </Field>
         </>
       )}
-      <Button type="submit" busy={save.isPending}>
-        {t("common.save")}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" busy={save.isPending}>
+          {t("common.save")}
+        </Button>
+        {settings.policy_origin === "database" && (
+          <Button
+            variant="danger"
+            busy={remove.isPending}
+            onClick={() => {
+              if (confirm(t("ai.confirmPolicyConfig"))) remove.mutate();
+            }}
+          >
+            {t("ai.useConfig")}
+          </Button>
+        )}
+      </div>
     </form>
   );
 }
