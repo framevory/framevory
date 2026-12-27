@@ -482,7 +482,7 @@
           },
           "collections": {
             "items": {
-              "$ref": "#/components/schemas/NamedRef"
+              "$ref": "#/components/schemas/CollectionRef"
             },
             "title": "Collections",
             "type": "array"
@@ -737,6 +737,7 @@
           "thumbnail_url",
           "preview_url",
           "proxy_url",
+          "collections",
           "modified_at",
           "created_at",
           "updated_at",
@@ -751,7 +752,6 @@
           "revision",
           "favorite",
           "download_allowed",
-          "collections",
           "events",
           "people"
         ],
@@ -773,6 +773,13 @@
               }
             ],
             "title": "Captured At"
+          },
+          "collections": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionRef"
+            },
+            "title": "Collections",
+            "type": "array"
           },
           "created_at": {
             "format": "date-time",
@@ -933,6 +940,7 @@
           "thumbnail_url",
           "preview_url",
           "proxy_url",
+          "collections",
           "modified_at",
           "created_at",
           "updated_at"
@@ -1278,6 +1286,19 @@
         "title": "CollectionAccessBody",
         "type": "object"
       },
+      "CollectionColor": {
+        "description": "Color that marks a collection on every page, in the order of selection.",
+        "enum": [
+          "blue",
+          "clay",
+          "teal",
+          "violet",
+          "pink",
+          "sand"
+        ],
+        "title": "CollectionColor",
+        "type": "string"
+      },
       "CollectionOut": {
         "additionalProperties": false,
         "description": "A collection with what the member may see of it.",
@@ -1289,6 +1310,9 @@
           "can_manage": {
             "title": "Can Manage",
             "type": "boolean"
+          },
+          "color": {
+            "$ref": "#/components/schemas/CollectionColor"
           },
           "cover_url": {
             "anyOf": [
@@ -1333,6 +1357,7 @@
           "id",
           "name",
           "description",
+          "color",
           "restricted",
           "asset_count",
           "cover_url",
@@ -1347,6 +1372,16 @@
         "additionalProperties": false,
         "description": "Changes to a collection; missing fields stay as they are.",
         "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CollectionColor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description": {
             "anyOf": [
               {
@@ -1376,10 +1411,45 @@
         "title": "CollectionPatch",
         "type": "object"
       },
+      "CollectionRef": {
+        "additionalProperties": false,
+        "description": "The name and color of a collection that contains an asset.",
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/CollectionColor"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color"
+        ],
+        "title": "CollectionRef",
+        "type": "object"
+      },
       "CollectionWrite": {
         "additionalProperties": false,
-        "description": "The name and description of a new collection.",
+        "description": "A new collection; without a color Framevory selects the least used one.",
         "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CollectionColor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description": {
             "default": "",
             "maxLength": 2000,
@@ -10678,7 +10748,7 @@
         ]
       },
       "patch": {
-        "description": "Rename or describe a collection; its creator and admins only.",
+        "description": "Change the name, text or color of a collection; its creator and admins only.",
         "operationId": "update_collection_api_v1_orgs__org_id__collections__collection_id__patch",
         "parameters": [
           {

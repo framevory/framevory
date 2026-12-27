@@ -10,6 +10,7 @@ import { errorMessage } from "../../lib/errors";
 import { usePolicies } from "../../lib/policies";
 import type { Organization } from "../../lib/session";
 import { useCollections } from "../collections/collections";
+import { type CollectionColor, ColorMark, tintClass } from "../collections/colors";
 import { usePeople } from "../people/PeoplePage";
 import type { AssetDetail } from "./assets";
 import { PanelSection } from "./PanelSection";
@@ -17,6 +18,7 @@ import { PanelSection } from "./PanelSection";
 interface Ref {
   id: string;
   name: string;
+  color?: CollectionColor;
 }
 
 type Change = { kind: "collection" | "event" | "person"; id: string; add: boolean };
@@ -53,13 +55,14 @@ function RefList({
             {refs.map((ref) => (
               <li
                 key={ref.id}
-                className="inline-flex max-w-full items-center gap-1 rounded-md bg-hover px-2 py-1 text-xs font-medium text-ink"
+                className={`inline-flex max-w-full items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${ref.color ? tintClass(ref.color) : "bg-hover text-ink"}`}
               >
+                {ref.color && <ColorMark color={ref.color} />}
                 {link(ref)}
                 {canChange && (
                   <button
                     type="button"
-                    className="-mr-1 rounded-sm p-0.5 text-muted hover:text-ink"
+                    className="-mr-1 rounded-sm p-0.5 opacity-75 hover:opacity-100"
                     aria-label={t("organize.remove", { name: ref.name, list: label })}
                     onClick={() => {
                       onChange(ref.id, false);

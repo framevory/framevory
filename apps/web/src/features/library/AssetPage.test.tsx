@@ -57,7 +57,6 @@ function detail(change: Record<string, unknown> = {}) {
     revision: 1,
     favorite: false,
     download_allowed: true,
-    collections: [] as { id: string; name: string }[],
     events: [] as { id: string; name: string }[],
     people: [] as { id: string; name: string }[],
     ...change,

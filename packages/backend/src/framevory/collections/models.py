@@ -1,7 +1,9 @@
 from datetime import datetime
+from enum import StrEnum
 from uuid import UUID
 
 from sqlalchemy import (
+    CheckConstraint,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
@@ -17,16 +19,35 @@ from framevory.common.ids import uuid7
 from framevory.db.base import Base
 
 
+class CollectionColor(StrEnum):
+    """Color that marks a collection on every page, in the order of selection."""
+
+    BLUE = "blue"
+    CLAY = "clay"
+    TEAL = "teal"
+    VIOLET = "violet"
+    PINK = "pink"
+    SAND = "sand"
+
+
+COLOR_CHECK = "color IN ({})".format(", ".join(f"'{color}'" for color in CollectionColor))
+
+
 class Collection(Base):
     """A named set of assets; a restricted collection hides its assets from other groups."""
 
     __tablename__ = "collections"
-    __table_args__ = (UniqueConstraint("tenant_id", "name"), UniqueConstraint("tenant_id", "id"))
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name"),
+        UniqueConstraint("tenant_id", "id"),
+        CheckConstraint(COLOR_CHECK, name="color"),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
     tenant_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(String(2000), default="", server_default="")
+    color: Mapped[str] = mapped_column(String(16))
     restricted: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(default=utcnow, server_default=func.now())

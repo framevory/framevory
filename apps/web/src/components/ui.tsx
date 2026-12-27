@@ -225,17 +225,22 @@ export function AuthLayout({
 /** Page heading with an optional introduction and actions. */
 export function PageHeader({
   title,
+  mark,
   intro,
   actions,
 }: {
   title: string;
+  mark?: ReactNode;
   intro?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
-        <h1 className="text-title wrap-anywhere text-ink">{title}</h1>
+        <h1 className="text-title wrap-anywhere text-ink">
+          {mark}
+          {title}
+        </h1>
         {intro && <p className="mt-1 max-w-2xl text-sm text-pretty text-muted">{intro}</p>}
       </div>
       {actions}

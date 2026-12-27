@@ -136,6 +136,7 @@ async def test_admins_export_uploads_and_metadata(
             "id": collection["id"],
             "name": "Fair",
             "description": "",
+            "color": "blue",
             "restricted": False,
             "asset_ids": [fair["id"]],
         }

@@ -330,7 +330,13 @@ an upload is **Not finished**, choose the same file again in the same browser to
 ## Collections
 
 Editors make collections and add files from the file page. The creator of a collection and
-admins rename or delete it. Deleting a collection does not delete its files.
+admins change its name, its text and its color, or delete it. Deleting a collection does not
+delete its files.
+
+Each collection has one of six colors, and it is the same on every page. A small square in
+the color stands next to the collection in the sidebar and next to each of its files in the
+grid. Hold the pointer over the squares to see the names. A new collection gets the color
+that the fewest collections use, and you can select another one.
 
 Admins can restrict a collection with **Access**. Only admins and the members of the chosen
 groups then see the collection and its files. A restricted collection hides its files from

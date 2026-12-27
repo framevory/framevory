@@ -21,6 +21,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useCollections } from "../features/collections/collections";
+import { ColorMark } from "../features/collections/colors";
 import { CreateCollection } from "../features/collections/CreateCollection";
 import { UploadBadge } from "../features/uploads/UploadBadge";
 import { useCurrentOrganization } from "../lib/currentOrganization";
@@ -239,9 +240,7 @@ function CollectionLinks({
           onClick={onNavigate}
           to="/app/$orgSlug/collections/$collectionId"
           params={{ ...params, collectionId: collection.id }}
-          icon={
-            <span aria-hidden className="mx-[3px] size-2.5 shrink-0 rounded-[3px] bg-line-strong" />
-          }
+          icon={<ColorMark color={collection.color} className="mx-[3px]" />}
         >
           <span className="truncate">{collection.name}</span>
         </NavLink>

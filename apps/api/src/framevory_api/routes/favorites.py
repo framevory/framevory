@@ -20,7 +20,7 @@ async def list_favorites(
 ) -> AssetPage:
     """List the member's favorite assets, newest first."""
     assets = await services.favorites.list_assets(db, access, limit=limit + 1, before=cursor)
-    return await asset_page(db, access.tenant_id, assets, limit)
+    return await asset_page(db, access, assets, limit)
 
 
 @router.put("/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)

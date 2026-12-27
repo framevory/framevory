@@ -118,7 +118,7 @@ async def list_event_assets(
 ) -> AssetPage:
     """List the visible assets of an event, newest first."""
     assets = await services.events.list_assets(db, access, event_id, limit=limit + 1, before=cursor)
-    return await asset_page(db, access.tenant_id, assets, limit)
+    return await asset_page(db, access, assets, limit)
 
 
 @router.put("/{event_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)

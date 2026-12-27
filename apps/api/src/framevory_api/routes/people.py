@@ -67,7 +67,7 @@ async def list_person_assets(
     assets = await services.people.list_assets(
         db, access, person_id, limit=limit + 1, before=cursor
     )
-    return await asset_page(db, access.tenant_id, assets, limit)
+    return await asset_page(db, access, assets, limit)
 
 
 @router.put("/assets/{asset_id}/people/{person_id}", status_code=status.HTTP_204_NO_CONTENT)

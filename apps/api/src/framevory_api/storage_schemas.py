@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
 
 from framevory.assets.models import AssetStatus
+from framevory.collections.models import CollectionColor
 from framevory.config.schema import BucketName, EntraTenant
 from framevory.connectors.apps import AppOrigin
 from framevory.jobs.models import JobState
@@ -155,6 +156,14 @@ class SourceOut(ApiModel):
     created_at: datetime
 
 
+class CollectionRef(ApiModel):
+    """The name and color of a collection that contains an asset."""
+
+    id: UUID
+    name: str
+    color: CollectionColor
+
+
 class AssetOut(ApiModel):
     """An asset record."""
 
@@ -173,6 +182,7 @@ class AssetOut(ApiModel):
     thumbnail_url: str | None
     preview_url: str | None
     proxy_url: str | None
+    collections: list[CollectionRef]
     modified_at: datetime | None
     created_at: datetime
     updated_at: datetime
