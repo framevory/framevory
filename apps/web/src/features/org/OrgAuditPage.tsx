@@ -2,7 +2,7 @@ import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { AuditTable } from "../../components/AuditTable";
-import { Alert, Card, PageHeader, Spinner } from "../../components/ui";
+import { Alert, PageHeader, Spinner } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { useOrganization } from "../../lib/session";
 import { RecentJobs } from "./RecentJobs";
@@ -17,10 +17,11 @@ export function OrgAuditPage() {
   if (organization.role !== "admin") return <Alert>{t("errors.forbidden")}</Alert>;
   return (
     <>
-      <PageHeader title={t("audit.orgTitle", { organization: organization.name })} />
-      <div className="space-y-6">
+      <PageHeader title={t("nav.orgAudit")} />
+      <div className="space-y-8">
         <RecentJobs organization={organization} />
-        <Card title={t("audit.events")}>
+        <section className="space-y-3">
+          <h2 className="text-section text-ink">{t("audit.events")}</h2>
           <AuditTable
             queryKey={["org-audit", organization.id]}
             load={(cursor) =>
@@ -31,7 +32,7 @@ export function OrgAuditPage() {
               )
             }
           />
-        </Card>
+        </section>
       </div>
     </>
   );

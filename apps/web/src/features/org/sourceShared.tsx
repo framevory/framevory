@@ -55,7 +55,7 @@ export function AccessFields({
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">{t("sources.groups")}</legend>
           {groups.data?.length === 0 && (
-            <p className="text-sm text-neutral-500">{t("sources.noGroups")}</p>
+            <p className="text-sm text-muted">{t("sources.noGroups")}</p>
           )}
           {groups.data?.map((group) => (
             <label key={group.id} className="flex items-center gap-2 text-sm">

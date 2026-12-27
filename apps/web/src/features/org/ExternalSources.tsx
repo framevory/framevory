@@ -1,8 +1,24 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import {
+  Activity,
+  Cloud,
+  Database,
+  Folder,
+  HardDrive,
+  Link2,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Alert, Button, Card, Spinner } from "../../components/ui";
+import { Menu, type MenuItem } from "../../components/Menu";
+import { State } from "../../components/State";
+import { Alert, Button, Spinner } from "../../components/ui";
 import { api, type Schemas, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
@@ -15,7 +31,6 @@ import {
   isCloud,
   openConsent,
 } from "./CloudSources";
-import { ConnectionBadge } from "./ConnectionBadge";
 import { ConnectorAppDialog } from "./ConnectorApp";
 import { LocalSourceDialog } from "./LocalSourceDialog";
 import { orgPath, useRefresh } from "./sourceShared";
@@ -25,11 +40,14 @@ type Source = Schemas["SourceOut"];
 const POLL_MS = 5000;
 const KINDS = [...CLOUD_KINDS, "local"] as const;
 
-/** Return the actions of a source; cloud sources can be reconnected. */
-function actions(source: Source) {
-  const base = ["sync", "test", "pause", "delete"] as const;
-  return isCloud(source) ? (["reconnect", ...base] as const) : base;
-}
+const RECONNECT = "credentials_revoked";
+
+const ICONS = {
+  google_drive: HardDrive,
+  microsoft: Cloud,
+  local: Folder,
+  s3: Database,
+};
 
 /** Every kind of external source with its state, its folders and a way to connect one. */
 export function ExternalSources({ orgId }: { orgId: string }) {
@@ -94,37 +112,36 @@ export function ExternalSources({ orgId }: { orgId: string }) {
   };
 
   return (
-    <Card title={t("sources.external")}>
-      <p className="mb-4 text-sm text-neutral-600 dark:text-neutral-300">
-        {t("sources.externalHint")}
-      </p>
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-section text-ink">{t("sources.external")}</h2>
+        <p className="mt-0.5 text-sm text-muted">{t("sources.externalHint")}</p>
+      </div>
       {sources.isError && <Alert>{errorMessage(sources.error, t)}</Alert>}
       {connectors.isError && <Alert>{errorMessage(connectors.error, t)}</Alert>}
       {action.error && <Alert>{errorMessage(action.error, t)}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       {sources.isPending && <Spinner label={t("common.loading")} />}
       {sources.data && (
-        <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+        <ul className="space-y-3">
           {kinds.map((kind) => {
             const connected = ofKind(kind);
             const name = t(`sources.kinds.${kind}`);
+            const Icon = ICONS[kind];
             return (
-              <li key={kind} className="space-y-3 py-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <h3 className="text-sm font-semibold">{name}</h3>
-                  <ConnectionBadge connected={connected.length > 0} />
-                  <span className="ml-auto" />
-                  {isInstanceAdmin && kind !== "s3" && kind !== "local" && configured(kind) && (
-                    <Button
-                      variant="secondary"
-                      aria-label={t("sources.app.editOf", { name })}
-                      onClick={() => {
-                        setAppOf(kind);
-                      }}
-                    >
-                      {t("sources.app.edit")}
-                    </Button>
-                  )}
+              <li key={kind} className="rounded-xl border border-line text-sm">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-hover text-body">
+                    <Icon aria-hidden className="size-4.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-medium text-ink">{name}</h3>
+                    <p className="text-muted">
+                      {connected.length > 0
+                        ? t("sources.folderCount", { count: connected.length })
+                        : t("sources.disconnected")}
+                    </p>
+                  </div>
                   {kind !== "s3" && (
                     <Button
                       variant="secondary"
@@ -137,21 +154,33 @@ export function ExternalSources({ orgId }: { orgId: string }) {
                         setAdding(kind);
                       }}
                     >
+                      {connected.length > 0 && <Plus aria-hidden className="size-4" />}
                       {t(connected.length > 0 ? "sources.addFolder" : "sources.connect")}
                     </Button>
                   )}
+                  {isInstanceAdmin && kind !== "s3" && kind !== "local" && configured(kind) && (
+                    <Menu
+                      label={t("sources.actionsFor", { name })}
+                      items={[
+                        {
+                          key: "app",
+                          label: t("sources.app.edit"),
+                          icon: <SlidersHorizontal aria-hidden className="size-4" />,
+                          onSelect: () => {
+                            setAppOf(kind);
+                          },
+                        },
+                      ]}
+                    />
+                  )}
                 </div>
                 {connected.length > 0 && (
-                  <ul className="divide-y divide-neutral-200 rounded-md px-4 ring-1 ring-neutral-200 dark:divide-neutral-800 dark:ring-neutral-800">
+                  <ul aria-label={t("sources.foldersOf", { name })}>
                     {connected.map((source) => (
                       <SourceRow
                         key={source.id}
                         source={source}
-                        busy={
-                          action.isPending && action.variables.source.id === source.id
-                            ? action.variables.kind
-                            : undefined
-                        }
+                        busy={action.isPending && action.variables.source.id === source.id}
                         onAction={(choice) => {
                           action.mutate({ kind: choice, source });
                         }}
@@ -181,7 +210,22 @@ export function ExternalSources({ orgId }: { orgId: string }) {
           }}
         />
       )}
-    </Card>
+    </section>
+  );
+}
+
+/** State of a source; a lost sign-in is a needed action and not a failure. */
+function SourceState({ source, busy }: { source: Source; busy: boolean }) {
+  const { t } = useTranslation();
+  if (busy) return <State tone="busy">{t("sources.statuses.busy")}</State>;
+  if (source.status === "paused") return <State tone="off">{t("sources.statuses.paused")}</State>;
+  if (source.last_error_code === RECONNECT) {
+    return <State tone="warning">{t("sources.statuses.signIn")}</State>;
+  }
+  return (
+    <State tone={source.status === "error" ? "danger" : "ok"}>
+      {t(`sources.statuses.${source.status}`)}
+    </State>
   );
 }
 
@@ -192,52 +236,85 @@ function SourceRow({
   onAction,
 }: {
   source: Source;
-  busy?: string;
+  busy: boolean;
   onAction: (kind: string) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const cloud = isCloud(source);
+  const facts = [
+    cloud && cloudFolder(source),
+    source.access === "restricted" && t("sources.restricted"),
+    cloud && source.permissions === "upstream" && t("sources.cloud.upstream"),
+  ].filter(Boolean);
+  const item = (key: string, label: string, icon: ReactNode) => ({
+    key,
+    label,
+    icon,
+    onSelect: () => {
+      onAction(key);
+    },
+  });
+  const paused = source.status === "paused";
+  const items: MenuItem[] = [
+    item("sync", t("sources.actions.sync"), <RefreshCw aria-hidden className="size-4" />),
+    item("test", t("sources.actions.test"), <Activity aria-hidden className="size-4" />),
+    item(
+      "pause",
+      t(paused ? "sources.actions.resume" : "sources.actions.pause"),
+      paused ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />,
+    ),
+    ...(cloud
+      ? [
+          item(
+            "reconnect",
+            t("sources.actions.reconnect"),
+            <Link2 aria-hidden className="size-4" />,
+          ),
+        ]
+      : []),
+    {
+      key: "delete",
+      label: t("sources.actions.delete"),
+      icon: <Trash2 aria-hidden className="size-4" />,
+      danger: true,
+      onSelect: () => {
+        if (confirm(t("sources.confirmDelete", { name: source.name }))) onAction("delete");
+      },
+    },
+  ];
   return (
-    <li className="flex flex-wrap items-center gap-3 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{source.name}</p>
-        {isCloud(source) && (
-          <p className="truncate text-sm text-neutral-500">{cloudFolder(source)}</p>
-        )}
-        <p className="text-sm text-neutral-500">
-          {t(`sources.statuses.${source.status}`)}
-          {source.access === "restricted" && ` · ${t("sources.restricted")}`}
-          {isCloud(source) &&
-            source.permissions === "upstream" &&
-            ` · ${t("sources.cloud.upstream")}`}
-          {source.last_sync_at &&
-            ` · ${t("sources.lastSync", { time: formatDateTime(source.last_sync_at, i18n.language) })}`}
-        </p>
-        {source.last_error_code && (
-          <p className="text-sm text-red-600 dark:text-red-400">
-            {t(`errors.${source.last_error_code}`, {
-              defaultValue: t("sources.errorCode", { code: source.last_error_code }),
-            })}
-          </p>
-        )}
+    <li className="flex items-center gap-3 border-t border-line px-4 py-2.5 max-sm:items-start sm:pl-16">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-56 flex-1">
+          <p className="truncate font-medium text-ink">{source.name}</p>
+          {facts.length > 0 && <p className="wrap-anywhere text-muted">{facts.join(" · ")}</p>}
+          {source.last_error_code && source.last_error_code !== RECONNECT && (
+            <p className="text-muted">
+              {t(`errors.${source.last_error_code}`, {
+                defaultValue: t("sources.errorCode", { code: source.last_error_code }),
+              })}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {source.last_sync_at && (
+            <span className="text-muted">
+              {t("sources.lastSync", { time: formatDateTime(source.last_sync_at, i18n.language) })}
+            </span>
+          )}
+          <SourceState source={source} busy={busy} />
+          {cloud && source.last_error_code === RECONNECT && (
+            <Button
+              onClick={() => {
+                onAction("reconnect");
+              }}
+            >
+              {t("sources.actions.reconnect")}
+            </Button>
+          )}
+        </div>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {actions(source).map((kind) => (
-          <Button
-            key={kind}
-            variant={kind === "delete" ? "danger" : "secondary"}
-            busy={busy === kind}
-            onClick={() => {
-              if (kind !== "delete" || confirm(t("sources.confirmDelete", { name: source.name }))) {
-                onAction(kind);
-              }
-            }}
-          >
-            {kind === "pause" && source.status === "paused"
-              ? t("sources.actions.resume")
-              : t(`sources.actions.${kind}`)}
-          </Button>
-        ))}
-      </div>
+      <Menu label={t("sources.actionsFor", { name: source.name })} items={items} />
     </li>
   );
 }

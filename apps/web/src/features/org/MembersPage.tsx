@@ -1,12 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
+import { ChevronRight, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
+import { Row, RowNote, Rows } from "../../components/Rows";
 import {
   Alert,
   Button,
@@ -38,8 +39,8 @@ export function MembersPage() {
   const isAdmin = organization.role === "admin";
   return (
     <>
-      <PageHeader title={t("members.title", { organization: organization.name })} />
-      <div className="space-y-6">
+      <PageHeader title={t("nav.members")} />
+      <div className="space-y-8">
         <MemberList orgId={organization.id} isAdmin={isAdmin} />
         {isAdmin && <Invitations orgId={organization.id} />}
         <Groups orgId={organization.id} isAdmin={isAdmin} />
@@ -88,25 +89,31 @@ function MemberList({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
   const error = changeRole.error ?? remove.error;
 
   return (
-    <Card title={t("members.members")}>
-      {error && <Alert>{errorMessage(error, t)}</Alert>}
+    <Card title={t("members.members")} flush>
+      {error && (
+        <RowNote>
+          <Alert>{errorMessage(error, t)}</Alert>
+        </RowNote>
+      )}
       {members.isPending && <Spinner label={t("common.loading")} />}
-      <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+      <Rows label={t("members.members")}>
         {members.data?.map((member) => (
-          <li key={member.user_id} className="flex flex-wrap items-center gap-3 py-3">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">
+          <Row
+            key={member.user_id}
+            title={
+              <>
                 {member.display_name}
                 {member.user_id === me?.id && (
-                  <span className="text-neutral-500"> ({t("members.you")})</span>
+                  <span className="font-normal text-muted"> ({t("members.you")})</span>
                 )}
-              </p>
-              <p className="truncate text-sm text-neutral-500">{member.email}</p>
-            </div>
+              </>
+            }
+            detail={member.email}
+          >
             {isAdmin ? (
               <Select
                 aria-label={t("members.roleFor", { name: member.display_name })}
-                className="w-32"
+                className="w-32!"
                 value={member.role}
                 onChange={(event) => {
                   changeRole.mutate({ userId: member.user_id, role: event.target.value as Role });
@@ -119,13 +126,12 @@ function MemberList({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
                 ))}
               </Select>
             ) : (
-              <span className="text-sm text-neutral-600 dark:text-neutral-300">
-                {t(`roles.${member.role}`)}
-              </span>
+              <span className="text-muted">{t(`roles.${member.role}`)}</span>
             )}
             {(isAdmin || member.user_id === me?.id) && (
               <Button
                 variant="ghost"
+                className="-mr-2 px-2.5"
                 aria-label={t("members.remove", { name: member.display_name })}
                 onClick={() => {
                   if (
@@ -138,9 +144,9 @@ function MemberList({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
                 <Trash2 aria-hidden className="size-4" />
               </Button>
             )}
-          </li>
+          </Row>
         ))}
-      </ul>
+      </Rows>
     </Card>
   );
 }
@@ -180,10 +186,10 @@ function Invitations({ orgId }: { orgId: string }) {
   });
 
   return (
-    <Card title={t("members.invitations")}>
+    <Card title={t("members.invitations")} flush>
       <form
         noValidate
-        className="flex flex-wrap items-end gap-3"
+        className="flex flex-wrap items-end gap-3 p-4"
         onSubmit={(event) =>
           void form.handleSubmit((values) => {
             invite.mutate(values);
@@ -222,24 +228,26 @@ function Invitations({ orgId }: { orgId: string }) {
           {t("members.invite")}
         </Button>
       </form>
-      <div className="mt-4 space-y-3">
-        {invite.isError && <Alert>{errorMessage(invite.error, t)}</Alert>}
-        {link && (
-          <>
-            <Alert tone="info">{t("members.shareLink")}</Alert>
-            <CopyField
-              label={t("members.invitationLink")}
-              value={link}
-              copyLabel={t("common.copy")}
-              copiedLabel={t("common.copied")}
-            />
-          </>
-        )}
-        <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+      {invite.isError && (
+        <RowNote>
+          <Alert>{errorMessage(invite.error, t)}</Alert>
+        </RowNote>
+      )}
+      {link && (
+        <div className="space-y-3 px-4 pb-4">
+          <Alert tone="info">{t("members.shareLink")}</Alert>
+          <CopyField
+            label={t("members.invitationLink")}
+            value={link}
+            copyLabel={t("common.copy")}
+            copiedLabel={t("common.copied")}
+          />
+        </div>
+      )}
+      <div className="border-t border-line">
+        <Rows label={t("members.invitations")}>
           {pending.data?.map((item) => (
-            <li key={item.id} className="flex items-center gap-3 py-2 text-sm">
-              <span className="flex-1 truncate">{item.email}</span>
-              <span className="text-neutral-500">{t(`roles.${item.role}`)}</span>
+            <Row key={item.id} title={item.email} detail={t(`roles.${item.role}`)}>
               <Button
                 variant="ghost"
                 onClick={() => {
@@ -248,12 +256,10 @@ function Invitations({ orgId }: { orgId: string }) {
               >
                 {t("members.revoke")}
               </Button>
-            </li>
+            </Row>
           ))}
-        </ul>
-        {pending.data?.length === 0 && (
-          <p className="text-sm text-neutral-500">{t("members.noInvitations")}</p>
-        )}
+        </Rows>
+        {pending.data?.length === 0 && <RowNote>{t("members.noInvitations")}</RowNote>}
       </div>
     </Card>
   );
@@ -290,11 +296,11 @@ function Groups({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
   });
 
   return (
-    <Card title={t("members.groups")}>
+    <Card title={t("members.groups")} flush>
       {isAdmin && (
         <form
           noValidate
-          className="mb-4 flex items-end gap-3"
+          className="flex items-end gap-3 border-b border-line p-4"
           onSubmit={(event) =>
             void form.handleSubmit((values) => {
               create.mutate(values);
@@ -317,44 +323,59 @@ function Groups({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
         </form>
       )}
       {(create.error ?? remove.error) && (
-        <Alert>{errorMessage(create.error ?? remove.error, t)}</Alert>
+        <RowNote>
+          <Alert>{errorMessage(create.error ?? remove.error, t)}</Alert>
+        </RowNote>
       )}
-      <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+      <Rows label={t("members.groups")}>
         {groups.data?.map((group) => (
-          <li key={group.id} className="py-3">
-            <div className="flex items-center gap-3">
+          <Row
+            key={group.id}
+            title={
               <button
                 type="button"
                 aria-expanded={open === group.id}
-                className="flex-1 text-left text-sm font-medium hover:underline"
+                className="flex items-center gap-1.5 rounded-md text-left hover:underline"
                 onClick={() => {
                   setOpen(open === group.id ? undefined : group.id);
                 }}
               >
-                {group.name} <span className="text-neutral-500">({group.member_count})</span>
+                <ChevronRight
+                  aria-hidden
+                  className={`size-4 shrink-0 text-muted ${open === group.id ? "rotate-90" : ""}`}
+                />
+                {group.name}
+                <span className="font-normal text-muted">({group.member_count})</span>
               </button>
-              {isAdmin && (
-                <Button
-                  variant="ghost"
-                  aria-label={t("members.deleteGroup", { name: group.name })}
-                  onClick={() => {
-                    if (globalThis.confirm(t("members.confirmDeleteGroup", { name: group.name })))
-                      remove.mutate(group.id);
-                  }}
-                >
-                  <Trash2 aria-hidden className="size-4" />
-                </Button>
-              )}
-            </div>
-            {open === group.id && (
-              <GroupMembers orgId={orgId} groupId={group.id} isAdmin={isAdmin} onChange={refresh} />
+            }
+            below={
+              open === group.id && (
+                <GroupMembers
+                  orgId={orgId}
+                  groupId={group.id}
+                  isAdmin={isAdmin}
+                  onChange={refresh}
+                />
+              )
+            }
+          >
+            {isAdmin && (
+              <Button
+                variant="ghost"
+                className="-mr-2 px-2.5"
+                aria-label={t("members.deleteGroup", { name: group.name })}
+                onClick={() => {
+                  if (globalThis.confirm(t("members.confirmDeleteGroup", { name: group.name })))
+                    remove.mutate(group.id);
+                }}
+              >
+                <Trash2 aria-hidden className="size-4" />
+              </Button>
             )}
-          </li>
+          </Row>
         ))}
-      </ul>
-      {groups.data?.length === 0 && (
-        <p className="text-sm text-neutral-500">{t("members.noGroups")}</p>
-      )}
+      </Rows>
+      {groups.data?.length === 0 && <RowNote>{t("members.noGroups")}</RowNote>}
     </Card>
   );
 }
@@ -414,12 +435,12 @@ function GroupMembers({
   const candidates = orgMembers.data?.filter((member) => !inGroup.has(member.user_id)) ?? [];
 
   return (
-    <div className="mt-2 space-y-2 pl-4">
+    <div className="mt-1 space-y-2 pl-5.5">
       <ul className="space-y-1">
         {members.data?.map((member) => (
           <li key={member.user_id} className="flex items-center gap-2 text-sm">
             <span className="flex-1">
-              {member.display_name} <span className="text-neutral-500">{member.email}</span>
+              {member.display_name} <span className="text-muted">{member.email}</span>
             </span>
             {isAdmin && (
               <Button

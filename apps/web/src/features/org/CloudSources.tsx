@@ -84,9 +84,7 @@ export function CloudSourceDialog({
       {configured && <CloudSourceForm orgId={orgId} provider={provider} />}
       {!configured && isInstanceAdmin && <ConnectorAppSettings provider={provider} />}
       {!configured && !isInstanceAdmin && (
-        <p className="text-sm text-neutral-600 dark:text-neutral-300">
-          {t("sources.cloud.noApp", { service })}
-        </p>
+        <p className="text-sm text-muted">{t("sources.cloud.noApp", { service })}</p>
       )}
     </Dialog>
   );
@@ -192,9 +190,7 @@ export function UpstreamGroups({ orgId }: { orgId: string }) {
   if (!upstream?.length) return null;
   return (
     <Card title={t("sources.cloud.upstreamGroups")}>
-      <p className="mb-4 text-sm text-neutral-600 dark:text-neutral-300">
-        {t("sources.cloud.upstreamGroupsHint")}
-      </p>
+      <p className="mb-4 text-sm text-muted">{t("sources.cloud.upstreamGroupsHint")}</p>
       <div className="space-y-6">
         {upstream.map((source) => (
           <SourcePrincipals
@@ -264,23 +260,23 @@ function SourcePrincipals({
   });
   return (
     <section aria-label={source.name}>
-      <h3 className="text-sm font-medium">{source.name}</h3>
+      <h3 className="text-sm font-medium text-ink">{source.name}</h3>
       {toggle.error && <Alert>{errorMessage(toggle.error, t)}</Alert>}
       {principals.data?.length === 0 && (
-        <p className="text-sm text-neutral-500">{t("sources.cloud.noUpstreamGroups")}</p>
+        <p className="text-sm text-muted">{t("sources.cloud.noUpstreamGroups")}</p>
       )}
-      <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+      <ul className="divide-y divide-line">
         {principals.data?.map((row) => (
           <li key={row.principal} className="flex flex-wrap items-center gap-3 py-2 text-sm">
             <span className="min-w-0 flex-1 truncate">
               {principalLabel(row.principal, t)}
-              <span className="text-neutral-500">
+              <span className="text-muted">
                 {" · "}
                 {t("sources.cloud.files", { count: row.files })}
               </span>
             </span>
             {groups.length === 0 && (
-              <span className="text-neutral-500">{t("sources.cloud.noGroups")}</span>
+              <span className="text-muted">{t("sources.cloud.noGroups")}</span>
             )}
             {groups.map((group) => (
               <label key={group.id} className="flex items-center gap-1">

@@ -7,6 +7,7 @@ import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
 import type { Organization } from "../../lib/session";
+import { JobState } from "./JobState";
 import { useRefresh } from "./sourceShared";
 
 const LIMIT = 10;
@@ -39,36 +40,39 @@ export function RecentJobs({ organization }: { organization: Organization }) {
   });
   return (
     <Card
+      flush
       title={t("jobs.title")}
       actions={
         <Link
           to="/org-admin/$orgSlug/jobs"
           params={{ orgSlug: organization.slug }}
-          className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+          className="link text-sm"
         >
           {t("jobs.all")}
         </Link>
       }
     >
       {jobs.isPending && <Spinner label={t("common.loading")} />}
-      {jobs.isError && <Alert>{errorMessage(jobs.error, t)}</Alert>}
-      {retry.isError && <Alert>{errorMessage(retry.error, t)}</Alert>}
-      {jobs.data?.items.length === 0 && (
-        <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("jobs.none")}</p>
+      {(jobs.error ?? retry.error) && (
+        <div className="p-4">
+          <Alert>{errorMessage(jobs.error ?? retry.error, t)}</Alert>
+        </div>
       )}
-      <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+      {jobs.data?.items.length === 0 && (
+        <p className="px-4 py-3 text-sm text-muted">{t("jobs.none")}</p>
+      )}
+      <ul className="divide-y divide-line">
         {jobs.data?.items.map((job) => (
-          <li key={job.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
-            <span className="min-w-0 flex-1 truncate">
+          <li
+            key={job.id}
+            className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm"
+          >
+            <span className="min-w-0 flex-1 truncate text-ink">
               {t(`jobs.kinds.${job.kind}`, { defaultValue: job.kind })}
             </span>
-            <span className="text-neutral-500">
-              {formatDateTime(job.created_at, i18n.language)}
-            </span>
+            <span className="text-muted">{formatDateTime(job.created_at, i18n.language)}</span>
             <span>
-              {t(`jobs.states.${job.state}`)}
-              {job.error_code &&
-                ` (${t(`errors.${job.error_code}`, { defaultValue: job.error_code })})`}
+              <JobState job={job} />
             </span>
             {job.state === "failed" && (
               <Button

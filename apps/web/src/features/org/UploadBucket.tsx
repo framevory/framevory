@@ -142,9 +142,7 @@ function BucketForm({
         })(event)
       }
     >
-      <p className="text-sm text-neutral-600 sm:col-span-2 dark:text-neutral-300">
-        {t("sources.upload.externalHint")}
-      </p>
+      <p className="text-sm text-muted sm:col-span-2">{t("sources.upload.externalHint")}</p>
       {check.error && (
         <div className="sm:col-span-2">
           <Alert>{errorMessage(check.error, t)}</Alert>
@@ -237,7 +235,7 @@ function BucketChoices({
           <input type="checkbox" className="mt-0.5" {...form.register("move_uploads")} />
           <span>
             {t("sources.upload.move", { count: report.movable_files })}
-            <span className="block text-neutral-500">{t("sources.upload.moveHint")}</span>
+            <span className="block text-muted">{t("sources.upload.moveHint")}</span>
           </span>
         </label>
       )}
@@ -248,7 +246,7 @@ function BucketChoices({
             {t(report.existing_more ? "sources.upload.addMany" : "sources.upload.add", {
               count: report.existing_files,
             })}
-            <span className="block text-neutral-500">{t("sources.upload.addHint")}</span>
+            <span className="block text-muted">{t("sources.upload.addHint")}</span>
           </span>
         </label>
       )}
@@ -260,9 +258,7 @@ function BucketChoices({
           groupField={form.register("group_ids")}
         />
       )}
-      <p className="text-sm text-neutral-600 dark:text-neutral-300">
-        {t("sources.upload.backupHint")}
-      </p>
+      <p className="text-sm text-muted">{t("sources.upload.backupHint")}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" busy={save.isPending}>
           {t("sources.upload.save")}

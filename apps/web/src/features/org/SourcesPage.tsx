@@ -17,8 +17,8 @@ export function SourcesPage() {
   if (organization.role !== "admin") return <Alert>{t("errors.forbidden")}</Alert>;
   return (
     <>
-      <PageHeader title={t("sources.title", { organization: organization.name })} />
-      <div className="space-y-6">
+      <PageHeader title={t("nav.sources")} intro={t("sources.intro")} />
+      <div className="space-y-8">
         <ConnectResult />
         <UploadStorageCard orgId={organization.id} />
         <ExternalSources orgId={organization.id} />

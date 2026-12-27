@@ -48,9 +48,7 @@ export function LocalSourceDialog({ orgId, onClose }: { orgId: string; onClose: 
     <Dialog title={t("sources.addLocal")} onClose={onClose}>
       {roots.isPending && <Spinner label={t("common.loading")} />}
       {roots.isError && <Alert>{errorMessage(roots.error, t)}</Alert>}
-      {roots.data?.length === 0 && (
-        <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("sources.noRoots")}</p>
-      )}
+      {roots.data?.length === 0 && <p className="text-sm text-muted">{t("sources.noRoots")}</p>}
       {roots.data && roots.data.length > 0 && (
         <form
           noValidate
