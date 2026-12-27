@@ -120,4 +120,5 @@ async def test_user_list_pages_and_instance_audit(
     audit = await root.get("admin/audit")
     actions = [item["action"] for item in audit.json()["items"]]
     assert actions[:3] == ["user.create", "auth.password_reset_issue", "auth.login"]
+    assert {item["actor_name"] for item in audit.json()["items"][:3]} == {"Root"}
     assert "@" not in audit.text

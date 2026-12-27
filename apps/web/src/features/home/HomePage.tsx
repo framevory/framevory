@@ -16,11 +16,12 @@ import type { Asset } from "../library/assets";
 import { AssetTile } from "../library/AssetTile";
 import type { FileParams } from "../library/listing";
 import { OrgPage } from "../library/OrgPage";
+import { Attention } from "./Attention";
 
 const ROW_LENGTH = 5;
 const MORE_LINK = "text-sm font-medium text-muted hover:text-ink hover:underline";
 
-/** Start page of an organization: recent work, favorites, collections and events. */
+/** Start page of an organization: what needs attention, recent work and the albums. */
 export function HomePage() {
   const { orgSlug } = useParams({ from: "/app/$orgSlug/home" });
   return (
@@ -120,7 +121,6 @@ function EventList({ organization, events }: { organization: Organization; event
 function Home({ organization }: { organization: Organization }) {
   const { t } = useTranslation();
   const params = { orgSlug: organization.slug };
-  const editor = organization.role !== "viewer";
   const home = useQuery({
     queryKey: ["home", organization.id],
     queryFn: ({ signal }) =>
@@ -139,19 +139,7 @@ function Home({ organization }: { organization: Organization }) {
         {home.isError && <Alert>{errorMessage(home.error, t)}</Alert>}
         {home.data && (
           <>
-            {editor && home.data.suggestion_count > 0 && (
-              <Alert tone="info">
-                {t("home.suggestions", { count: home.data.suggestion_count })}{" "}
-                <Link
-                  to="/app/$orgSlug/events"
-                  params={params}
-                  search={{ status: "suggested" }}
-                  className="font-medium underline underline-offset-2"
-                >
-                  {t("home.review")}
-                </Link>
-              </Alert>
-            )}
+            <Attention organization={organization} home={home.data} />
             {home.data.recent.length === 0 ? (
               <EmptyState
                 icon={<ImageIcon aria-hidden className="size-6" />}

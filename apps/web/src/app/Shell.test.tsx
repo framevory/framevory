@@ -78,8 +78,9 @@ describe("app shell", () => {
     const menu = await screen.findByRole("navigation", { name: "Settings menu" });
     const studio = within(within(menu).getByRole("group", { name: "Studio" }));
     const server = within(within(menu).getByRole("group", { name: "This server" }));
-    expect(studio.getByRole("link", { name: "Jobs" })).toBeInTheDocument();
+    expect(studio.getByRole("link", { name: "Activity" })).toBeInTheDocument();
     expect(server.getByRole("link", { name: "AI providers" })).toBeInTheDocument();
+    expect(server.getByRole("link", { name: "Activity" })).toBeInTheDocument();
     fireEvent.click(studio.getByRole("link", { name: "Policies" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Policies" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Main navigation" })).toBe(nav);

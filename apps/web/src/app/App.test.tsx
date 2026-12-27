@@ -111,6 +111,8 @@ describe("sign-in", () => {
           collections: [],
           events: [],
           suggestion_count: 0,
+          failed_count: 0,
+          source_problems: [],
         }),
     });
     renderAt("/login");

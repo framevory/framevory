@@ -25,6 +25,8 @@ This file lists the notable changes of each Framevory release. The format follow
   remove them from the list.
 - The file page opens the previous and the next file of the list that you came from, with two
   arrows or the arrow keys.
+- **Home** lists what needs your attention: a cloud folder that needs a new sign-in, a source that
+  does not sync, possible events to review, and files that Framevory could not process.
 - The **Uploads** page has a history of your own uploads, which stays after a page reload.
 - The sidebar shows how many uploads are in progress or failed.
 - **Ctrl+K** goes to the search field from every page.
@@ -63,7 +65,9 @@ This file lists the notable changes of each Framevory release. The format follow
 - The **Sources** page shows the storage of uploads and every kind of connected folder. Forms
   open in a dialog. The page adds an S3 bucket only as the storage of uploads. S3 sources that
   exist continue to work.
-- The recent background jobs are on the **Audit log** page, not on the **Sources** page.
+- One **Activity** page has the background jobs and the audit log, for each organization and for
+  the server. It replaces the pages **Jobs** and **Audit log**. The audit log shows each action in
+  words, with the name of the member.
 - Search understands aspect ratios such as 9:16 and 16:9 as orientation filters.
 - When nothing matches all the words of a search, the results are files that match some of the
   words, with the best matches first. Before, one unknown word made the result empty.

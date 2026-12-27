@@ -30,6 +30,8 @@ import {
   CloudSourceDialog,
   isCloud,
   openConsent,
+  RECONNECT,
+  startReconnect,
 } from "./CloudSources";
 import { ConnectorAppDialog } from "./ConnectorApp";
 import { LocalSourceDialog } from "./LocalSourceDialog";
@@ -39,8 +41,6 @@ type Source = Schemas["SourceOut"];
 
 const POLL_MS = 5000;
 const KINDS = [...CLOUD_KINDS, "local"] as const;
-
-const RECONNECT = "credentials_revoked";
 
 const ICONS = {
   google_drive: HardDrive,
@@ -83,11 +83,7 @@ export function ExternalSources({ orgId }: { orgId: string }) {
         );
         setNotice(t("sources.testPassed", { name: source.name }));
       } else if (kind === "reconnect") {
-        openConsent(
-          await unwrap(
-            api.POST("/api/v1/orgs/{org_id}/sources/{source_id}/reconnect", sourcePath(source)),
-          ),
-        );
+        openConsent(await startReconnect(orgId, source.id));
       } else if (kind === "pause") {
         await unwrap(
           api.PATCH("/api/v1/orgs/{org_id}/sources/{source_id}", {

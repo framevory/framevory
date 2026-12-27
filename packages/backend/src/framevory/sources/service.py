@@ -130,15 +130,16 @@ class SourceService:
         """Return the configured local roots that an organization may use."""
         return [root for root in self._config.local_roots if slug in root.organizations]
 
-    async def list_sources(self, db: AsyncSession, access: OrgAccess) -> Sequence[Source]:
-        """Return the sources the member may see."""
-        return (
-            await db.scalars(
-                select(Source)
-                .where(Source.id.in_(visible_source_ids(access)))
-                .order_by(Source.name)
-            )
-        ).all()
+    async def list_sources(
+        self, db: AsyncSession, access: OrgAccess, status: SourceStatus | None = None
+    ) -> Sequence[Source]:
+        """Return the sources the member may see, or only those with a status."""
+        statement = (
+            select(Source).where(Source.id.in_(visible_source_ids(access))).order_by(Source.name)
+        )
+        if status is not None:
+            statement = statement.where(Source.status == status)
+        return (await db.scalars(statement)).all()
 
     async def get(self, db: AsyncSession, access: OrgAccess, source_id: UUID) -> Source:
         """Return a visible source of the organization or raise not found."""
