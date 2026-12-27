@@ -13,7 +13,10 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from framevory.ai.adapters.catalog import ModelCatalog
 from framevory.ai.errors import AiUnavailableError, ProviderNotAllowedError
+from framevory.ai.http import ProviderClient
+from framevory.ai.instance import InstanceAiLoader
 from framevory.ai.limits import RedisRateLimiter
 from framevory.ai.models import AiOverride, ConfiguredBy, UsageEvent, UsageStatus
 from framevory.ai.ports import Usage
@@ -111,6 +114,7 @@ async def test_instance_admin_sees_defaults_without_keys(
         "model": "vision-model",
         "base_url": None,
         "has_key": True,
+        "connection_id": "openai",
     }
     assert vision["fallback"]["provider"] == "gemini"
     assert vision["pricing"]["input_per_million_tokens"] == "2.5"
@@ -237,6 +241,30 @@ async def test_org_key_is_sealed_kept_and_accounted(
     assert (await editor.get(f"orgs/{alpha}/ai-usage")).status_code == 403
 
 
+async def test_org_admin_lists_the_models_of_an_account(
+    ai_app: FastAPI, make_user: MakeUser, respx_mock: respx.MockRouter
+) -> None:
+    """The list comes from the provider with the entered key, later with the stored one."""
+    root, editor, alpha = await _alpha(ai_app, make_user)
+    listed = respx_mock.get(f"{OPENAI}/models").respond(
+        json={"data": [{"id": "gpt-new", "created": 9}, {"id": "text-embedding-new"}]}
+    )
+    path = f"orgs/{alpha}/ai/vision/models"
+    account = {"provider": "openai", "api_key": "org-secret-key"}
+    assert (await editor.post(path, json=account)).status_code == 403
+    without_key = await root.post(path, json={"provider": "openai"})
+    assert without_key.json()["code"] == "api_key_required"
+    refused = await root.post(path, json={**account, "provider": "anthropic"})
+    assert refused.json()["code"] == "provider_not_allowed"
+    models = await root.post(path, json=account)
+    assert models.json() == {"models": [{"id": "gpt-new", "name": None}]}
+    saved = await root.put(f"orgs/{alpha}/ai/vision", json={**account, "model": "gpt-new"})
+    assert saved.status_code == 200, saved.text
+    assert (await root.post(path, json={"provider": "openai"})).status_code == 200
+    assert listed.calls.last.request.headers["authorization"] == "Bearer org-secret-key"
+    assert listed.call_count == 2
+
+
 async def test_blocked_override_fails_closed(
     ai_app: FastAPI,
     make_user: MakeUser,
@@ -249,11 +277,17 @@ async def test_blocked_override_fails_closed(
     assert (await root.put(f"orgs/{alpha}/ai/vision", json=local)).status_code == 200
     stricter = AiConfig.model_validate({**AI_SETTINGS, "allow_org_overrides": False})
     services = _services(ai_app)
-    settings = AiSettingsService(
-        stricter, secrets, SecretBox(b"unused"), app_sessions, AuditLog(app_sessions)
-    )
-    with pytest.raises(ProviderNotAllowedError):
-        await settings.plan(UUID(alpha), AiTask.VISION)
+    box = SecretBox(b"unused")
+    async with AsyncClient() as http:
+        settings = AiSettingsService(
+            InstanceAiLoader(stricter, secrets, box, app_sessions),
+            ModelCatalog(ProviderClient(http)),
+            box,
+            app_sessions,
+            AuditLog(app_sessions),
+        )
+        with pytest.raises(ProviderNotAllowedError):
+            await settings.plan(UUID(alpha), AiTask.VISION)
     plan = await services.ai.settings.plan(UUID(alpha), AiTask.VISION)
     assert plan.routes[0].endpoint.base_url == LOCAL_ENDPOINT
     assert plan.routes[0].configured_by is ConfiguredBy.ORGANIZATION

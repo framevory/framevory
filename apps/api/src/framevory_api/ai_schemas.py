@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from pydantic import AnyHttpUrl, Field, SecretStr
 
+from framevory.ai.instance import Origin
 from framevory.ai.models import ConfiguredBy
 from framevory.ai.registry import AiMode, AiTask, ProviderName
 from framevory_api.schemas import ApiModel
@@ -15,6 +16,12 @@ class EndpointOut(ApiModel):
     model: str
     base_url: str | None
     has_key: bool
+
+
+class InstanceEndpointOut(EndpointOut):
+    """An endpoint of the instance with the connection that it uses."""
+
+    connection_id: str
 
 
 class TaskLimitsOut(ApiModel):
@@ -36,21 +43,107 @@ class PricingOut(ApiModel):
 
 
 class InstanceTaskOut(ApiModel):
-    """The instance default for one task."""
+    """The instance default for one task and where it comes from."""
 
     task: AiTask
-    endpoint: EndpointOut
+    origin: Origin
+    endpoint: InstanceEndpointOut
     limits: TaskLimitsOut
-    fallback: EndpointOut | None
+    fallback: InstanceEndpointOut | None
     pricing: PricingOut | None
     profile: str | None
     dimensions: int | None
 
 
-class InstanceAiOut(ApiModel):
-    """The instance AI configuration, read from the configuration file."""
+class ProviderOut(ApiModel):
+    """What Framevory can do with a provider; hosted ones have a fixed address."""
+
+    provider: ProviderName
+    tasks: list[AiTask]
+    default_base_url: str | None
+    requires_key: bool
+    self_hosted: bool
+
+
+class ConnectionOut(ApiModel):
+    """An account or a server of a provider; in_config tells that the file has it too."""
+
+    id: str
+    provider: ProviderName
+    name: str | None
+    base_url: str
+    has_key: bool
+    origin: Origin
+    in_config: bool
+    tasks: list[AiTask]
+
+
+class ConnectionChangeIn(ApiModel):
+    """The name, address and key of a connection; leave api_key out to keep the stored key."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    base_url: AnyHttpUrl | None = Field(default=None, max_length=2048)
+    api_key: SecretStr | None = Field(default=None, min_length=1, max_length=4096)
+
+
+class ConnectionIn(ConnectionChangeIn):
+    """A new connection to a provider."""
+
+    provider: ProviderName
+
+
+class ModelRefIn(ApiModel):
+    """A model of a connection."""
+
+    connection_id: str = Field(min_length=1, max_length=64)
+    model: str = Field(min_length=1, max_length=200)
+
+
+class PricingIn(ApiModel):
+    """Prices that turn token counts into estimated costs."""
+
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    input_per_million_tokens: Decimal = Field(ge=0, max_digits=12, decimal_places=6)
+    output_per_million_tokens: Decimal = Field(ge=0, max_digits=12, decimal_places=6)
+
+
+class InstanceTaskIn(ModelRefIn):
+    """What serves a task of the instance."""
+
+    fallback: ModelRefIn | None = None
+    pricing: PricingIn | None = None
+
+
+class AiPolicyIn(ApiModel):
+    """Where inference may run and what organizations may choose."""
 
     mode: AiMode
+    allow_org_overrides: bool
+    org_providers: list[ProviderName] = Field(default_factory=list, max_length=len(ProviderName))
+    org_endpoints: list[AnyHttpUrl] = Field(default_factory=list, max_length=50)
+
+
+class ModelOut(ApiModel):
+    """A model that a provider offers now."""
+
+    id: str
+    name: str | None
+
+
+class ModelsOut(ApiModel):
+    """The models of a provider for one task, the newest first when the provider gives dates."""
+
+    models: list[ModelOut]
+
+
+class InstanceAiOut(ApiModel):
+    """The AI settings of the instance; stored settings replace the configuration file."""
+
+    editable: bool
+    mode: AiMode
+    policy_origin: Origin
+    providers: list[ProviderOut]
+    connections: list[ConnectionOut]
     tasks: list[InstanceTaskOut]
     allow_org_overrides: bool
     org_providers: list[ProviderName]
@@ -90,13 +183,18 @@ class OrgAiOut(ApiModel):
     endpoints: list[str]
 
 
-class OverrideIn(ApiModel):
-    """An organization provider for one task; leave api_key out to keep the stored key."""
+class AccountIn(ApiModel):
+    """An organization account at a provider; leave api_key out to use the stored key."""
 
     provider: ProviderName
-    model: str = Field(min_length=1, max_length=200)
-    base_url: AnyHttpUrl | None = None
+    base_url: AnyHttpUrl | None = Field(default=None, max_length=2048)
     api_key: SecretStr | None = Field(default=None, min_length=1, max_length=4096)
+
+
+class OverrideIn(AccountIn):
+    """An organization provider for one task; leave api_key out to keep the stored key."""
+
+    model: str = Field(min_length=1, max_length=200)
 
 
 class UsageTotalOut(ApiModel):
