@@ -31,6 +31,7 @@ from framevory.ai.errors import (
 )
 from framevory.ai.limits import RateLimiter
 from framevory.ai.models import ConfiguredBy, UsageStatus
+from framevory.ai.plans import Route, TaskLimits, TaskPlan
 from framevory.ai.ports import (
     AudioInput,
     Endpoint,
@@ -44,13 +45,11 @@ from framevory.ai.ports import (
 )
 from framevory.ai.registry import (
     PROVIDERS,
-    AiMode,
     AiTask,
     ProviderName,
     provider_allowed,
     provider_supports,
 )
-from framevory.ai.settings import Route, TaskLimits, TaskPlan
 from framevory.ai.usage import UsageRecord, UsageSink
 from framevory.common.errors import DomainError
 
@@ -66,10 +65,6 @@ HEALTH_SAMPLE_RATE = 16_000  # Hz
 
 class TaskPlanner(Protocol):
     """Decides which endpoints serve a task for an organization."""
-
-    @property
-    def mode(self) -> AiMode:
-        """Return where inference may run."""
 
     async def plan(self, tenant_id: UUID | None, task: AiTask) -> TaskPlan:
         """Return the routes of a task."""
@@ -371,11 +366,14 @@ class AiGateway:
             plan = await self._planner.plan(tenant_id, task)
         except AiNotConfiguredError:
             return False
-        return any(self._refusal(task, route) is None for route in plan.routes)
+        return any(_refusal(plan, route) is None for route in plan.routes)
 
     async def check(self, task: AiTask, tenant_id: UUID | None = None) -> list[HealthResult]:
         """Send a small test request to each endpoint of a task, without retries."""
-        plan = await self._planner.plan(tenant_id, task)
+        return await self.check_plan(await self._planner.plan(tenant_id, task), tenant_id)
+
+    async def check_plan(self, plan: TaskPlan, tenant_id: UUID | None = None) -> list[HealthResult]:
+        """Send a small test request to each endpoint of a plan, which may not be stored yet."""
         return [await self._check_route(plan, route, tenant_id) for route in plan.routes]
 
     async def _run[R](
@@ -392,7 +390,7 @@ class AiGateway:
             await self._budget.check(tenant_id)
         failure: AiUnavailableError | None = None
         for route in plan.routes:
-            refusal = self._refusal(plan.task, route) or (accepts(route) if accepts else None)
+            refusal = _refusal(plan, route) or (accepts(route) if accepts else None)
             if refusal is not None:
                 if route.fallback:
                     logger.warning("Fallback for %s skipped: %s", plan.task, refusal.code)
@@ -458,7 +456,7 @@ class AiGateway:
         endpoint = route.endpoint
         started = self._clock()
         try:
-            refusal = self._refusal(plan.task, route)
+            refusal = _refusal(plan, route)
             if refusal is not None:
                 raise refusal
             await self._admit(plan.limits, route)
@@ -494,17 +492,6 @@ class AiGateway:
         """Apply the configured request rate of a route."""
         if limits.requests_per_minute is not None:
             await self._limiter.acquire(route.rate_scope, limits.requests_per_minute)
-
-    def _refusal(self, task: AiTask, route: Route) -> DomainError | None:
-        """Check a route against the mode and the provider capabilities again."""
-        provider = route.endpoint.provider
-        if not provider_allowed(self._planner.mode, provider):
-            return ProviderNotAllowedError(
-                f"{provider} is not allowed in {self._planner.mode} mode"
-            )
-        if not provider_supports(provider, task):
-            return CapabilityUnsupportedError(f"{provider} does not support {task}")
-        return None
 
     def _delay(self, attempt: int, retry_after: float | None) -> float:
         """Return the wait before the next attempt: the provider's hint or backoff with jitter."""
@@ -545,6 +532,16 @@ class AiGateway:
                 idempotency_key=None if error else idempotency_key,
             )
         )
+
+
+def _refusal(plan: TaskPlan, route: Route) -> DomainError | None:
+    """Check a route against the mode and the provider capabilities again."""
+    provider = route.endpoint.provider
+    if not provider_allowed(plan.mode, provider):
+        return ProviderNotAllowedError(f"{provider} is not allowed in {plan.mode} mode")
+    if not provider_supports(provider, plan.task):
+        return CapabilityUnsupportedError(f"{provider} does not support {plan.task}")
+    return None
 
 
 def _check_size(size: int, limits: TaskLimits) -> None:

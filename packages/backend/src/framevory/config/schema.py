@@ -232,6 +232,7 @@ class AiTasksConfig(StrictModel):
 class AiConfig(StrictModel):
     """AI gateway defaults and what organizations may override."""
 
+    editable: bool = True
     mode: AiMode = AiMode.EXTERNAL
     tasks: AiTasksConfig = Field(default_factory=AiTasksConfig)
     embedding_next: EmbeddingTaskConfig | None = None

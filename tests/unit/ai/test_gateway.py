@@ -1,7 +1,7 @@
 import hashlib
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -17,6 +17,7 @@ from framevory.ai.errors import (
 )
 from framevory.ai.gateway import HEALTH_PURPOSE, AiGateway
 from framevory.ai.models import ConfiguredBy, UsageStatus
+from framevory.ai.plans import Route, TaskLimits, TaskPlan
 from framevory.ai.ports import (
     AudioInput,
     Completion,
@@ -30,7 +31,6 @@ from framevory.ai.ports import (
     VisionRequest,
 )
 from framevory.ai.registry import AiMode, AiTask, ProviderName
-from framevory.ai.settings import Route, TaskLimits, TaskPlan
 from framevory.ai.usage import UsageRecord
 from framevory.config.schema import AiPricing
 from framevory.quotas.errors import AiQuotaExceededError
@@ -86,20 +86,14 @@ class FakePlanner:
     """Return a fixed plan."""
 
     plan_value: TaskPlan
-    mode_value: AiMode = AiMode.HYBRID
-
-    @property
-    def mode(self) -> AiMode:
-        """Return the configured mode."""
-        return self.mode_value
 
     async def plan(self, tenant_id: UUID | None, task: AiTask) -> TaskPlan:
         """Return the plan with the requested task."""
-        return TaskPlan(task, self.plan_value.limits, self.plan_value.routes, "text-v1")
+        return replace(self.plan_value, task=task, profile="text-v1")
 
     async def plan_profile(self, profile: str) -> TaskPlan:
         """Return the plan for an embedding profile."""
-        return TaskPlan(AiTask.EMBEDDING, self.plan_value.limits, self.plan_value.routes, profile)
+        return replace(self.plan_value, task=AiTask.EMBEDDING, profile=profile)
 
 
 @dataclass
@@ -185,7 +179,7 @@ def harness(
         """Record a wait instead of waiting."""
         sleeps.append(seconds)
 
-    planner = FakePlanner(TaskPlan(AiTask.VISION, limits or TaskLimits(), tuple(routes)), mode)
+    planner = FakePlanner(TaskPlan(AiTask.VISION, mode, limits or TaskLimits(), tuple(routes)))
     gateway = AiGateway(
         planner, adapters, limiter, usage, budget=budget, sleep=sleep, jitter=lambda: 1.0
     )
