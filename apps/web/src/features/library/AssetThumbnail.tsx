@@ -29,7 +29,7 @@ export function AssetThumbnail({ asset }: { asset: Asset }) {
         <Placeholder asset={asset} />
       )}
       {asset.thumbnail_url && asset.status !== "ready" && (
-        <span className="absolute left-2 top-2">
+        <span className="absolute bottom-2 left-2">
           <AssetState asset={asset} />
         </span>
       )}

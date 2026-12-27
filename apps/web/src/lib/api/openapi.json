@@ -773,6 +773,27 @@
         "title": "AssetDetailOut",
         "type": "object"
       },
+      "AssetIdsBody": {
+        "additionalProperties": false,
+        "description": "The assets that one action changes together.",
+        "properties": {
+          "asset_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Asset Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "asset_ids"
+        ],
+        "title": "AssetIdsBody",
+        "type": "object"
+      },
       "AssetNeighborsOut": {
         "additionalProperties": false,
         "description": "The files before and after a file in a library list.",
@@ -1502,6 +1523,15 @@
         "additionalProperties": false,
         "description": "A new collection; without a color Framevory selects the least used one.",
         "properties": {
+          "asset_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Asset Ids",
+            "type": "array"
+          },
           "color": {
             "anyOf": [
               {
@@ -9728,6 +9758,63 @@
         ]
       }
     },
+    "/api/v1/orgs/{org_id}/assets/archive": {
+      "get": {
+        "description": "Stream the originals of many assets as one ZIP file after checking access again.",
+        "operationId": "download_assets_api_v1_orgs__org_id__assets_archive_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Asset ids, separated by commas",
+            "in": "query",
+            "name": "ids",
+            "required": true,
+            "schema": {
+              "description": "Asset ids, separated by commas",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "title": "Ids",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Assets",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/assets/count": {
       "get": {
         "description": "Count the assets of a selection that the member may see.",
@@ -11231,7 +11318,7 @@
         ]
       },
       "post": {
-        "description": "Create a collection; editors and admins only.",
+        "description": "Create a collection, with assets if some are given; editors and admins only.",
         "operationId": "create_collection_api_v1_orgs__org_id__collections_post",
         "parameters": [
           {
@@ -11638,6 +11725,118 @@
           }
         },
         "summary": "List Collection Assets",
+        "tags": [
+          "collections"
+        ]
+      },
+      "post": {
+        "description": "Put many assets in a collection; editors and admins only.",
+        "operationId": "add_collection_assets_api_v1_orgs__org_id__collections__collection_id__assets_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Collection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIdsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Collection Assets",
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/collections/{collection_id}/assets/remove": {
+      "post": {
+        "description": "Take many assets out of a collection; editors and admins only.",
+        "operationId": "remove_collection_assets_api_v1_orgs__org_id__collections__collection_id__assets_remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Collection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIdsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Collection Assets",
         "tags": [
           "collections"
         ]
@@ -12318,6 +12517,63 @@
         ]
       }
     },
+    "/api/v1/orgs/{org_id}/events/{event_id}/assets/remove": {
+      "post": {
+        "description": "Take many assets out of a confirmed event; editors and admins only.",
+        "operationId": "remove_event_assets_api_v1_orgs__org_id__events__event_id__assets_remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIdsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Event Assets",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/events/{event_id}/assets/{asset_id}": {
       "delete": {
         "description": "Take an asset out of a confirmed event; editors and admins only.",
@@ -12774,6 +13030,98 @@
           }
         },
         "summary": "List Favorites",
+        "tags": [
+          "favorites"
+        ]
+      },
+      "post": {
+        "description": "Mark many assets as favorites.",
+        "operationId": "add_favorites_api_v1_orgs__org_id__favorites_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIdsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Favorites",
+        "tags": [
+          "favorites"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/favorites/remove": {
+      "post": {
+        "description": "Remove many favorite marks.",
+        "operationId": "remove_favorites_api_v1_orgs__org_id__favorites_remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIdsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Favorites",
         "tags": [
           "favorites"
         ]

@@ -9,7 +9,7 @@ from framevory.events.models import EventOrigin, EventStatus
 from framevory.orgs.policies import Policies
 from framevory.shares.models import ShareTarget
 from framevory_api.schemas import ApiModel
-from framevory_api.storage_schemas import AssetOut
+from framevory_api.storage_schemas import MAX_SELECTED_ASSETS, AssetOut
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
@@ -61,6 +61,7 @@ class CollectionWrite(ApiModel):
     name: Name
     description: Text = ""
     color: CollectionColor | None = None
+    asset_ids: list[UUID] = Field(default_factory=list, max_length=MAX_SELECTED_ASSETS)
 
 
 class CollectionPatch(ApiModel):

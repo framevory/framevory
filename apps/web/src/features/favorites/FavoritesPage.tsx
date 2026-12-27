@@ -21,6 +21,16 @@ export function FavoritesPage() {
             queryKey={["assets", organization.id, "favorites"]}
             listing={{ in: "favorites" }}
             label={t("nav.favorites")}
+            removal={{
+              list: "favorites",
+              remove: (assetIds) =>
+                unwrap(
+                  api.POST("/api/v1/orgs/{org_id}/favorites/remove", {
+                    params: { path: { org_id: organization.id } },
+                    body: { asset_ids: assetIds },
+                  }),
+                ),
+            }}
             load={(cursor, signal) =>
               unwrap(
                 api.GET("/api/v1/orgs/{org_id}/favorites", {

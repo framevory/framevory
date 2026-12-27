@@ -62,6 +62,7 @@ describe("collections", () => {
       name: "Launch",
       description: "Spring",
       color: "pink",
+      asset_ids: [],
     });
     await expectAccessible();
   });
@@ -111,8 +112,7 @@ describe("collections", () => {
       [`PUT ${ORG}/collections/${ID}/access`]: () =>
         Response.json({ restricted: true, group_ids: [GROUP.id] }),
       [`GET ${ORG}/groups`]: () => Response.json([GROUP]),
-      [`DELETE ${ORG}/collections/${ID}/assets/${BEACH.id}`]: () =>
-        new Response(null, { status: 204 }),
+      [`POST ${ORG}/collections/${ID}/assets/remove`]: () => new Response(null, { status: 204 }),
     });
     expect(await screen.findByRole("grid", { name: "Launch" })).toBeInTheDocument();
     await selectAction("More actions", "Access");
@@ -128,9 +128,10 @@ describe("collections", () => {
     const put = calls.find((request) => request.method === "PUT");
     expect(await put?.json()).toEqual({ restricted: true, group_ids: [GROUP.id] });
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove beach.jpg from the collection" }));
-    await waitFor(() => {
-      expect(calls.some((request) => request.method === "DELETE")).toBe(true);
-    });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select beach.jpg" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove from collection" }));
+    expect(await screen.findByText("Removed 1 file")).toBeInTheDocument();
+    const post = calls.find((request) => request.method === "POST");
+    expect(await post?.json()).toEqual({ asset_ids: [BEACH.id] });
   });
 });

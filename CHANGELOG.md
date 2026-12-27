@@ -20,6 +20,9 @@ This file lists the notable changes of each Framevory release. The format follow
   once which collections a file is in.
 - The **Library** page has filters for the type, the orientation, the collection and the date
   taken. It shows the number of files and sorts them by age, date taken or name.
+- Select many files in the library, a search, the favorites, a collection or an event, and add
+  them to a collection, mark them as favorites, share them, download them as one ZIP file or
+  remove them from the list.
 - The file page opens the previous and the next file of the list that you came from, with two
   arrows or the arrow keys.
 - The **Uploads** page has a history of your own uploads, which stays after a page reload.

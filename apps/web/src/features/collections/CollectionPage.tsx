@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { Images, Link2, Lock, Pencil, Trash2, X } from "lucide-react";
+import { Images, Link2, Lock, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -16,6 +16,7 @@ import { AssetFeed, PAGE_SIZE } from "../library/AssetFeed";
 import { Badge } from "../library/Albums";
 import { NameForm, type NameValues } from "../library/NameForm";
 import { OrgPage } from "../library/OrgPage";
+import { refreshLibrary } from "../library/refresh";
 import { ShareDialog } from "../sharing/ShareDialog";
 import { CollectionAccess } from "./CollectionAccess";
 import type { Collection } from "./collections";
@@ -91,13 +92,6 @@ function CollectionContent({
   };
   const editor = organization.role !== "viewer";
   const path = { org_id: organization.id, collection_id: collection.id };
-  const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["collection", organization.id] });
-    await queryClient.invalidateQueries({ queryKey: ["collections", organization.id] });
-    await queryClient.invalidateQueries({ queryKey: ["assets", organization.id] });
-    await queryClient.invalidateQueries({ queryKey: ["home", organization.id] });
-  };
-
   const update = useMutation({
     mutationFn: (body: NameValues) =>
       unwrap(
@@ -108,7 +102,7 @@ function CollectionContent({
       ),
     onSuccess: async () => {
       close();
-      await refresh();
+      await refreshLibrary(queryClient, organization.id);
     },
   });
   const remove = useMutation({
@@ -119,16 +113,6 @@ function CollectionContent({
       await queryClient.invalidateQueries({ queryKey: ["collections", organization.id] });
     },
   });
-  const removeAsset = useMutation({
-    mutationFn: (assetId: string) =>
-      unwrap(
-        api.DELETE("/api/v1/orgs/{org_id}/collections/{collection_id}/assets/{asset_id}", {
-          params: { path: { ...path, asset_id: assetId } },
-        }),
-      ),
-    onSettled: refresh,
-  });
-
   const actions: MenuItem[] = [];
   if (collection.can_manage) {
     actions.push({
@@ -196,9 +180,7 @@ function CollectionContent({
         {collection.description && (
           <p className="max-w-2xl whitespace-pre-line text-sm">{collection.description}</p>
         )}
-        {(remove.error ?? removeAsset.error) && (
-          <Alert>{errorMessage(remove.error ?? removeAsset.error, t)}</Alert>
-        )}
+        {remove.isError && <Alert>{errorMessage(remove.error, t)}</Alert>}
         <AssetFeed
           organization={organization}
           queryKey={["assets", organization.id, "collection", collection.id]}
@@ -220,22 +202,18 @@ function CollectionContent({
               {t("collections.noAssets")}
             </EmptyState>
           }
-          action={
+          removal={
             editor
-              ? (asset, focusable) => (
-                  <button
-                    type="button"
-                    tabIndex={focusable ? 0 : -1}
-                    className="mt-1 -ml-1 inline-flex items-center gap-1 rounded-md px-1 text-xs text-muted hover:bg-hover hover:text-ink"
-                    aria-label={t("collections.removeAsset", { name: asset.name })}
-                    onClick={() => {
-                      removeAsset.mutate(asset.id);
-                    }}
-                  >
-                    <X aria-hidden className="size-3" />
-                    {t("common.remove")}
-                  </button>
-                )
+              ? {
+                  list: "collection",
+                  remove: (assetIds) =>
+                    unwrap(
+                      api.POST("/api/v1/orgs/{org_id}/collections/{collection_id}/assets/remove", {
+                        params: { path },
+                        body: { asset_ids: assetIds },
+                      }),
+                    ),
+                }
               : undefined
           }
         />

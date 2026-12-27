@@ -3,7 +3,7 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
-from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
+from pydantic import AnyHttpUrl, BeforeValidator, Field, SecretStr, model_validator
 
 from framevory.assets.filters import (
     AssetFilters,
@@ -20,6 +20,8 @@ from framevory.jobs.models import JobState
 from framevory.sources.models import SourceAccess, SourceKind, SourceStatus
 from framevory.uploads.models import UploadStatus
 from framevory_api.schemas import ApiModel
+
+MAX_SELECTED_ASSETS = 200
 
 SourceName = Field(min_length=1, max_length=200)
 GroupIds: Any = Field(default_factory=list, max_length=100)
@@ -250,6 +252,23 @@ class AssetListQuery(AssetSelectionQuery):
 
     limit: int = Field(default=50, ge=1, le=200)
     cursor: UUID | None = None
+
+
+def _split_ids(value: object) -> object:
+    """Split ids that one query parameter joins with commas."""
+    if not isinstance(value, list):
+        return value
+    return [part for item in value for part in str(item).split(",")]
+
+
+AssetIds = Annotated[list[UUID], Field(min_length=1, max_length=MAX_SELECTED_ASSETS)]
+JoinedAssetIds = Annotated[AssetIds, BeforeValidator(_split_ids)]
+
+
+class AssetIdsBody(ApiModel):
+    """The assets that one action changes together."""
+
+    asset_ids: AssetIds
 
 
 class AssetCountOut(ApiModel):
