@@ -26,7 +26,7 @@ cannot show how the real service behaves.
 | OpenRouter, with the `openrouter` provider | **Not tested.** |
 | vLLM | **Not tested.** This includes transcription. |
 | Other services with the OpenAI API | **Not tested.** |
-| The list of models on **Instance > AI providers** | **Not tested** with any provider. |
+| The list of models on **Instance > AI providers** | Tested on 2026-12-27 with Anthropic. **Not tested** with the other providers. |
 
 ### Cloud folders and sign-in
 
