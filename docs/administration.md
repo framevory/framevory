@@ -303,11 +303,22 @@ The sidebar has the pages of the library and the first five collections. On a sm
 most used pages are at the bottom, and **More** opens the full menu.
 
 **Home** shows the newest files, your favorites, collections and events. **Library** shows
-all files that you may see, newest first. In the grid, the arrow keys move between files,
-**Home** and **End** go to the start and end of a row, and **Ctrl+Home** and **Ctrl+End** go
-to the first and last file. Enter opens a file. Select **Skip to content** with the Tab key
-to go past the navigation. **Settings > Appearance** sets the color theme of the device:
-system, light or dark.
+all files that you may see, newest first, and their number. The filters above the grid leave
+only the files of one type, orientation, collection or range of days. The list at the right
+changes the order: the newest or oldest files, the date taken or the name. For a file without
+a date taken, Framevory uses the date of the file or the day when it came into the library.
+The address of the page contains the filters and the order, so you can save it as a bookmark
+or send it to a member.
+
+In the grid, the arrow keys move between files, **Home** and **End** go to the start and end
+of a row, and **Ctrl+Home** and **Ctrl+End** go to the first and last file. Enter opens a
+file. Select **Skip to content** with the Tab key to go past the navigation.
+**Settings > Appearance** sets the color theme of the device: system, light or dark.
+
+On a file page, the arrows beside the preview open the previous and the next file. The left
+and right arrow keys do the same. They follow the list that you opened the file from, with
+its filters and its order, and the arrow at the top goes back to this list. For search
+results, they follow the results that the page showed.
 
 On a file page, editors change the **Caption**. Search uses the caption before the AI
 description, and Framevory makes new search vectors for the file. When two people change a

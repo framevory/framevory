@@ -18,6 +18,10 @@ This file lists the notable changes of each Framevory release. The format follow
   select from 5 to 200. A warning shows when the AI model alone cannot compare a full library.
 - Each collection has a color. The sidebar, the grid and the file page show it, so you see at
   once which collections a file is in.
+- The **Library** page has filters for the type, the orientation, the collection and the date
+  taken. It shows the number of files and sorts them by age, date taken or name.
+- The file page opens the previous and the next file of the list that you came from, with two
+  arrows or the arrow keys.
 - The **Uploads** page has a history of your own uploads, which stays after a page reload.
 - The sidebar shows how many uploads are in progress or failed.
 - **Ctrl+K** goes to the search field from every page.
