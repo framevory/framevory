@@ -66,7 +66,6 @@ class AssetDetailOut(AssetOut):
     revision: int
     favorite: bool
     download_allowed: bool
-    collections: list[NamedRef]
     events: list[NamedRef]
     people: list[NamedRef]
 

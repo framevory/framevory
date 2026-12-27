@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import Field, StringConstraints
 
+from framevory.collections.models import CollectionColor
 from framevory.events.models import EventOrigin, EventStatus
 from framevory.orgs.policies import Policies
 from framevory.shares.models import ShareTarget
@@ -55,10 +56,11 @@ class NamedRef(ApiModel):
 
 
 class CollectionWrite(ApiModel):
-    """The name and description of a new collection."""
+    """A new collection; without a color Framevory selects the least used one."""
 
     name: Name
     description: Text = ""
+    color: CollectionColor | None = None
 
 
 class CollectionPatch(ApiModel):
@@ -66,6 +68,7 @@ class CollectionPatch(ApiModel):
 
     name: Name | None = None
     description: Text | None = None
+    color: CollectionColor | None = None
 
 
 class CollectionOut(ApiModel):
@@ -74,6 +77,7 @@ class CollectionOut(ApiModel):
     id: UUID
     name: str
     description: str
+    color: CollectionColor
     restricted: bool
     asset_count: int
     cover_url: str | None
@@ -139,19 +143,6 @@ class PersonOut(ApiModel):
     name: str
     directory_ref: str | None
     asset_count: int
-
-
-class AssetRelationsOut(ApiModel):
-    """What a member organized around an asset."""
-
-    caption: str | None
-    caption_at: datetime | None
-    revision: int
-    favorite: bool
-    download_allowed: bool
-    collections: list[NamedRef]
-    events: list[NamedRef]
-    people: list[NamedRef]
 
 
 class ShareCreate(ApiModel):

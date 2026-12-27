@@ -29,8 +29,8 @@ async def get_home(access: Member, services: ServicesDep, db: Db) -> HomeOut:
         0 if access.role == Role.VIEWER else await services.events.suggestion_count(db, access)
     )
     return HomeOut(
-        recent=await asset_outs(db, access.tenant_id, recent),
-        favorites=await asset_outs(db, access.tenant_id, favorites),
+        recent=await asset_outs(db, access, recent),
+        favorites=await asset_outs(db, access, favorites),
         collections=await collection_outs(db, access, collections),
         events=await event_outs(db, access, events),
         suggestion_count=suggestions,

@@ -59,7 +59,7 @@ async def test_search_revision_rolls_back_and_applies_again(
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0017"
+    assert version == "0018"
 
 
 async def test_dashboard_revision_rolls_back_and_applies_again(
@@ -93,7 +93,7 @@ async def test_dashboard_revision_rolls_back_and_applies_again(
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0017"
+    assert version == "0018"
 
 
 async def test_video_revision_rolls_back_and_applies_again(
@@ -307,6 +307,44 @@ async def test_search_settings_revision_rolls_back_and_applies_again(
     await upgrade_database(config.database, secrets)
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []
+
+
+async def test_collection_color_revision_colors_existing_collections(
+    config: FramevoryConfig, secrets: SecretResolver, owner_engine: AsyncEngine
+) -> None:
+    """Revision 0018 gives the collections of each organization the colors in turn."""
+    async with owner_engine.begin() as connection:
+        await connection.run_sync(lambda sync: command.downgrade(alembic_config(sync), "0017"))
+        for slug, count in (("colors-a", 7), ("colors-b", 1)):
+            await connection.execute(
+                text(
+                    "WITH org AS (INSERT INTO organizations (id, slug, name)"
+                    " VALUES (gen_random_uuid(), :slug, :slug) RETURNING id)"
+                    " INSERT INTO collections (id, tenant_id, name, created_at)"
+                    " SELECT gen_random_uuid(), org.id, 'c' || n, now() + n * interval '1 second'"
+                    " FROM org, generate_series(1, CAST(:count AS integer)) n"
+                ),
+                {"slug": slug, "count": count},
+            )
+    await upgrade_database(config.database, secrets)
+    async with owner_engine.begin() as connection:
+        assert await connection.run_sync(_schema_differences) == []
+        rows = await connection.execute(
+            text(
+                "SELECT o.slug, c.name, c.color FROM collections c"
+                " JOIN organizations o ON o.id = c.tenant_id"
+                " WHERE o.slug IN ('colors-a', 'colors-b') ORDER BY o.slug, c.name"
+            )
+        )
+        colors = [tuple(row) for row in rows]
+        await connection.execute(
+            text("DELETE FROM organizations WHERE slug IN ('colors-a', 'colors-b')")
+        )
+    expected = ["blue", "clay", "teal", "violet", "pink", "sand", "blue"]
+    assert colors == [
+        *(("colors-a", f"c{number}", color) for number, color in enumerate(expected, 1)),
+        ("colors-b", "c1", "blue"),
+    ]
 
 
 async def test_every_tenant_table_has_row_level_security(owner_engine: AsyncEngine) -> None:

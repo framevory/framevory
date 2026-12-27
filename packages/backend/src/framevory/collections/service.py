@@ -1,3 +1,4 @@
+from collections import defaultdict
 from collections.abc import Collection as Ids
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -12,7 +13,12 @@ from framevory.assets.models import Asset, AssetStatus
 from framevory.assets.service import AssetService
 from framevory.audit.models import AuditResult
 from framevory.audit.service import AuditEntry, AuditLog
-from framevory.collections.models import Collection, CollectionAsset, CollectionGrant
+from framevory.collections.models import (
+    Collection,
+    CollectionAsset,
+    CollectionColor,
+    CollectionGrant,
+)
 from framevory.common.errors import (
     ConflictError,
     InvalidInputError,
@@ -75,15 +81,21 @@ class CollectionService:
         return collection
 
     async def create(
-        self, db: AsyncSession, access: OrgAccess, name: str, description: str
+        self,
+        db: AsyncSession,
+        access: OrgAccess,
+        name: str,
+        description: str,
+        color: CollectionColor | None = None,
     ) -> Collection:
-        """Create an open collection; editors and admins only."""
+        """Create an open collection; without a color it gets the least used one."""
         access.require(Role.EDITOR)
         await self._ensure_name_free(db, access, name)
         collection = Collection(
             tenant_id=access.tenant_id,
             name=name.strip(),
             description=description.strip(),
+            color=color or await self._least_used_color(db, access),
             created_by=access.user_id,
         )
         db.add(collection)
@@ -99,14 +111,17 @@ class CollectionService:
         *,
         name: str | None,
         description: str | None,
+        color: CollectionColor | None = None,
     ) -> Collection:
-        """Rename or describe a collection; its creator and admins only."""
+        """Change the name, text or color of a collection; its creator and admins only."""
         collection = await self._managed(db, access, collection_id)
         if name is not None and name.strip() != collection.name:
             await self._ensure_name_free(db, access, name)
             collection.name = name.strip()
         if description is not None:
             collection.description = description.strip()
+        if color is not None:
+            collection.color = color
         await db.flush()
         await self._record(db, access, "collection.update", collection.id)
         return collection
@@ -260,24 +275,41 @@ class CollectionService:
         )
 
     @staticmethod
-    async def of_asset(db: AsyncSession, access: OrgAccess, asset_id: UUID) -> list[Collection]:
-        """Return the visible collections that contain an asset."""
-        return list(
-            await db.scalars(
-                select(Collection)
-                .join(
-                    CollectionAsset,
-                    (CollectionAsset.tenant_id == Collection.tenant_id)
-                    & (CollectionAsset.collection_id == Collection.id),
-                )
-                .where(
-                    Collection.tenant_id == access.tenant_id,
-                    CollectionAsset.asset_id == asset_id,
-                    collection_visible(access),
-                )
-                .order_by(Collection.name)
+    async def of_assets(
+        db: AsyncSession, access: OrgAccess, asset_ids: Ids[UUID]
+    ) -> dict[UUID, list[Collection]]:
+        """Return the visible collections that contain each asset, by name."""
+        found: dict[UUID, list[Collection]] = defaultdict(list)
+        if not asset_ids:
+            return found
+        rows = await db.execute(
+            select(CollectionAsset.asset_id, Collection)
+            .join(
+                Collection,
+                (Collection.tenant_id == CollectionAsset.tenant_id)
+                & (Collection.id == CollectionAsset.collection_id),
             )
+            .where(
+                CollectionAsset.tenant_id == access.tenant_id,
+                CollectionAsset.asset_id.in_(asset_ids),
+                collection_visible(access),
+            )
+            .order_by(Collection.name)
         )
+        for asset_id, collection in rows:
+            found[asset_id].append(collection)
+        return found
+
+    @staticmethod
+    async def _least_used_color(db: AsyncSession, access: OrgAccess) -> CollectionColor:
+        """Return the first color that the fewest collections of the organization use."""
+        rows = await db.execute(
+            select(Collection.color, func.count())
+            .where(Collection.tenant_id == access.tenant_id)
+            .group_by(Collection.color)
+        )
+        used: dict[str, int] = dict(rows.all())
+        return min(CollectionColor, key=lambda color: used.get(color, 0))
 
     async def _summaries(
         self, db: AsyncSession, access: OrgAccess, collections: Sequence[Collection]

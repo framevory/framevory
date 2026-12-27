@@ -1291,7 +1291,7 @@ export interface paths {
         head?: never;
         /**
          * Update Collection
-         * @description Rename or describe a collection; its creator and admins only.
+         * @description Change the name, text or color of a collection; its creator and admins only.
          */
         patch: operations["update_collection_api_v1_orgs__org_id__collections__collection_id__patch"];
         trace?: never;
@@ -2995,7 +2995,7 @@ export interface components {
             /** Captured At */
             captured_at: string | null;
             /** Collections */
-            collections: components["schemas"]["NamedRef"][];
+            collections: components["schemas"]["CollectionRef"][];
             /**
              * Created At
              * Format: date-time
@@ -3069,6 +3069,8 @@ export interface components {
         AssetOut: {
             /** Captured At */
             captured_at: string | null;
+            /** Collections */
+            collections: components["schemas"]["CollectionRef"][];
             /**
              * Created At
              * Format: date-time
@@ -3250,6 +3252,12 @@ export interface components {
             restricted: boolean;
         };
         /**
+         * CollectionColor
+         * @description Color that marks a collection on every page, in the order of selection.
+         * @enum {string}
+         */
+        CollectionColor: "blue" | "clay" | "teal" | "violet" | "pink" | "sand";
+        /**
          * CollectionOut
          * @description A collection with what the member may see of it.
          */
@@ -3258,6 +3266,7 @@ export interface components {
             asset_count: number;
             /** Can Manage */
             can_manage: boolean;
+            color: components["schemas"]["CollectionColor"];
             /** Cover Url */
             cover_url: string | null;
             /**
@@ -3287,16 +3296,32 @@ export interface components {
          * @description Changes to a collection; missing fields stay as they are.
          */
         CollectionPatch: {
+            color?: components["schemas"]["CollectionColor"] | null;
             /** Description */
             description?: string | null;
             /** Name */
             name?: string | null;
         };
         /**
+         * CollectionRef
+         * @description The name and color of a collection that contains an asset.
+         */
+        CollectionRef: {
+            color: components["schemas"]["CollectionColor"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * CollectionWrite
-         * @description The name and description of a new collection.
+         * @description A new collection; without a color Framevory selects the least used one.
          */
         CollectionWrite: {
+            color?: components["schemas"]["CollectionColor"] | null;
             /**
              * Description
              * @default

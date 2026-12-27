@@ -2,9 +2,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, status
 
-from framevory.media.service import MediaService
 from framevory_api.deps import Db, Member, ServicesDep
-from framevory_api.routes.assets import asset_out
+from framevory_api.routes.assets import asset_context, asset_out
 from framevory_api.routes.search import hit_out
 from framevory_api.search_schemas import (
     AssistantOut,
@@ -23,12 +22,12 @@ async def ask_assistant(
     """Answer a question about the library with assets the member may see."""
     reply = await services.assistant.reply(db, access, body.conversation_id, body.message)
     assets = [*reply.assets, *(hit.asset for hit in reply.results)]
-    versions = await MediaService.current_derivatives(db, access.tenant_id, assets)
+    context = await asset_context(db, access, assets)
     return AssistantOut(
         conversation_id=reply.conversation_id,
         answer=reply.answer,
-        assets=[asset_out(asset, versions) for asset in reply.assets],
-        results=[hit_out(hit, versions) for hit in reply.results],
+        assets=[asset_out(asset, context) for asset in reply.assets],
+        results=[hit_out(hit, context) for hit in reply.results],
     )
 
 
@@ -39,7 +38,7 @@ async def get_conversation(
     """Return the questions and answers of an own conversation."""
     turns = await services.assistant.turns(db, access, conversation_id)
     assets = [asset for turn in turns for asset in turn.assets]
-    versions = await MediaService.current_derivatives(db, access.tenant_id, assets)
+    context = await asset_context(db, access, assets)
     return ConversationOut(
         id=conversation_id,
         turns=[
@@ -47,7 +46,7 @@ async def get_conversation(
                 id=turn.id,
                 role=turn.role,
                 content=turn.content,
-                assets=[asset_out(asset, versions) for asset in turn.assets],
+                assets=[asset_out(asset, context) for asset in turn.assets],
                 created_at=turn.created_at,
             )
             for turn in turns

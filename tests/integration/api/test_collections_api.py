@@ -158,3 +158,49 @@ async def test_collections_stay_inside_their_organization(
         await root.put(f"orgs/{alpha}/collections/{theirs}/assets/{ids[CAR]}")
     ).status_code == 404
     assert (await editor.get(f"orgs/{beta}/collections")).status_code == 404
+
+
+async def test_each_collection_has_a_color_that_its_files_show(
+    search_app: FastAPI,
+    search_clients: ClientFactory,
+    make_user: MakeUser,
+    fake_provider: FakeProvider,
+) -> None:
+    """A new collection gets the least used color; files show the collections one may see."""
+    root, editor, viewer, alpha = await alpha_team(search_clients, make_user)
+    await add_library(search_app, root, alpha)
+    ids = await asset_ids(root, alpha)
+    url = f"orgs/{alpha}/collections"
+    first = (await editor.post(url, json={"name": "Fair", "color": "clay"})).json()
+    second = (await editor.post(url, json={"name": "Press"})).json()
+    third = (await editor.post(url, json={"name": "Shop"})).json()
+    assert [item["color"] for item in (first, second, third)] == ["clay", "blue", "teal"]
+    changed = await editor.patch(f"{url}/{third['id']}", json={"color": "pink"})
+    assert (changed.json()["name"], changed.json()["color"]) == ("Shop", "pink")
+    unknown = await editor.patch(f"{url}/{third['id']}", json={"color": "red"})
+    assert unknown.status_code == 422
+
+    for collection in (first, second):
+        await editor.put(f"{url}/{collection['id']}/assets/{ids[CAR]}")
+    fair = {"id": first["id"], "name": "Fair", "color": "clay"}
+    press = {"id": second["id"], "name": "Press", "color": "blue"}
+    assert await _marks(viewer, alpha, CAR) == [fair, press]
+    assert await _marks(viewer, alpha, BEACH) == []
+    detail = (await viewer.get(f"orgs/{alpha}/assets/{ids[CAR]}")).json()
+    assert detail["collections"] == [fair, press]
+    hits = await search(viewer, alpha, "", filters={"collection_id": first["id"]})
+    assert hits["hits"][0]["asset"]["collections"] == [fair, press]
+
+    group = (await root.post(f"orgs/{alpha}/groups", json={"name": "Press team"})).json()
+    me = (await viewer.get("me")).json()
+    await root.put(f"orgs/{alpha}/groups/{group['id']}/members/{me['id']}")
+    access = {"restricted": True, "group_ids": [group["id"]]}
+    await root.put(f"{url}/{second['id']}/access", json=access)
+    assert await _marks(viewer, alpha, CAR) == [fair, press]
+    assert await _marks(editor, alpha, CAR) is None
+
+
+async def _marks(client: AsyncClient, org_id: str, name: str) -> list[dict[str, str]] | None:
+    """Return the collections that the library shows for a file, if it shows the file."""
+    page = (await client.get(f"orgs/{org_id}/assets")).json()
+    return next((item["collections"] for item in page["items"] if item["name"] == name), None)

@@ -416,6 +416,7 @@ class ExportDocument:
                 "id": collection.id,
                 "name": collection.name,
                 "description": collection.description,
+                "color": collection.color,
                 "restricted": collection.restricted,
                 "asset_ids": await self._members(
                     CollectionAsset.asset_id, CollectionAsset.collection_id == collection.id

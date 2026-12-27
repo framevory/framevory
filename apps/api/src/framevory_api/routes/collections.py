@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, status
 
+from framevory.collections.models import CollectionColor
 from framevory.collections.service import CollectionSummary
 from framevory.media.service import MediaService
 from framevory.orgs.access import OrgAccess
@@ -31,6 +32,7 @@ async def collection_outs(
             id=item.collection.id,
             name=item.collection.name,
             description=item.collection.description,
+            color=CollectionColor(item.collection.color),
             restricted=item.collection.restricted,
             asset_count=item.asset_count,
             cover_url=thumbnail_url(item.cover, versions),
@@ -64,7 +66,9 @@ async def create_collection(
     body: CollectionWrite, access: Member, services: ServicesDep, db: Db
 ) -> CollectionOut:
     """Create a collection; editors and admins only."""
-    collection = await services.collections.create(db, access, body.name, body.description)
+    collection = await services.collections.create(
+        db, access, body.name, body.description, body.color
+    )
     return await _one(db, access, services, collection.id)
 
 
@@ -80,9 +84,14 @@ async def get_collection(
 async def update_collection(
     collection_id: UUID, body: CollectionPatch, access: Member, services: ServicesDep, db: Db
 ) -> CollectionOut:
-    """Rename or describe a collection; its creator and admins only."""
+    """Change the name, text or color of a collection; its creator and admins only."""
     await services.collections.update(
-        db, access, collection_id, name=body.name, description=body.description
+        db,
+        access,
+        collection_id,
+        name=body.name,
+        description=body.description,
+        color=body.color,
     )
     return await _one(db, access, services, collection_id)
 
@@ -131,7 +140,7 @@ async def list_collection_assets(
     assets = await services.collections.list_assets(
         db, access, collection_id, limit=limit + 1, before=cursor
     )
-    return await asset_page(db, access.tenant_id, assets, limit)
+    return await asset_page(db, access, assets, limit)
 
 
 @router.put("/{collection_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
