@@ -315,6 +315,22 @@ of a row, and **Ctrl+Home** and **Ctrl+End** go to the first and last file. Ente
 file. Select **Skip to content** with the Tab key to go past the navigation.
 **Settings > Appearance** sets the color theme of the device: system, light or dark.
 
+To work with many files, select them with the box in the corner of each file. **Shift** and a
+click select all files from the last one. While files are selected, a click on a file also
+selects it. With the keyboard, the space bar selects a file and **Esc** clears the selection.
+You can select up to 200 files. The bar at the bottom of the page then has these actions:
+
+| Action | Result |
+| --- | --- |
+| **Add to collection** | Editors add the files to a collection, or to a new one. |
+| **Favorite** | Marks the files for you only. |
+| **Share** | Editors make a link. For more than one file, Framevory first makes a collection with the files. |
+| **Download** | Downloads one original, or a ZIP file with all originals. |
+| **Remove from …** | Takes the files out of the favorites, the collection or the event that you look at. The files stay in the library. |
+
+When a source does not answer or a file is not there any more, the ZIP file contains
+`not-included.txt` with the names of these files.
+
 On a file page, the arrows beside the preview open the previous and the next file. The left
 and right arrow keys do the same. They follow the list that you opened the file from, with
 its filters and its order, and the arrow at the top goes back to this list. For search
@@ -340,7 +356,7 @@ an upload is **Not finished**, choose the same file again in the same browser to
 
 ## Collections
 
-Editors make collections and add files from the file page. The creator of a collection and
+Editors make collections and add files from the library, a search or the file page. The creator of a collection and
 admins change its name, its text and its color, or delete it. Deleting a collection does not
 delete its files.
 
