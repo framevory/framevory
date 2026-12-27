@@ -147,9 +147,8 @@ class ModelCatalog:
             await self._get(endpoint, "/key")  # the public model list does not check the key
         path = "/language-models" if endpoint.provider is ProviderName.XAI else "/models"
         reply = await self._get(endpoint, path)
-        listed = reply if isinstance(reply, list) else optional_dict(reply)
-        if isinstance(listed, dict):
-            listed = listed.get("data", listed.get("models"))
+        body = optional_dict(reply)
+        listed = reply if isinstance(reply, list) else body.get("data", body.get("models"))
         items = sorted(_items(listed), key=lambda item: -as_int(item.get("created")))
         return [
             ModelInfo(item["id"], optional_str(item.get("name")), _tasks(endpoint.provider, item))
