@@ -5248,6 +5248,16 @@
         "title": "SearchMatchesOut",
         "type": "object"
       },
+      "SearchMethod": {
+        "description": "What finds files by meaning; every method also uses the words of the search.",
+        "enum": [
+          "combined",
+          "embeddings",
+          "ai"
+        ],
+        "title": "SearchMethod",
+        "type": "string"
+      },
       "SearchMode": {
         "description": "How a search found its results.",
         "enum": [
@@ -5353,6 +5363,70 @@
           }
         },
         "title": "SearchRequestBody",
+        "type": "object"
+      },
+      "SearchSettingsIn": {
+        "additionalProperties": false,
+        "description": "The search method and how many files the AI model compares for one search.",
+        "properties": {
+          "compared_files": {
+            "maximum": 200.0,
+            "minimum": 5.0,
+            "title": "Compared Files",
+            "type": "integer"
+          },
+          "method": {
+            "$ref": "#/components/schemas/SearchMethod"
+          }
+        },
+        "required": [
+          "method",
+          "compared_files"
+        ],
+        "title": "SearchSettingsIn",
+        "type": "object"
+      },
+      "SearchSettingsOut": {
+        "additionalProperties": false,
+        "description": "The search settings of the instance and what decides whether they fit.",
+        "properties": {
+          "ai_ready": {
+            "title": "Ai Ready",
+            "type": "boolean"
+          },
+          "compared_files": {
+            "title": "Compared Files",
+            "type": "integer"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "embeddings_ready": {
+            "title": "Embeddings Ready",
+            "type": "boolean"
+          },
+          "largest_library": {
+            "title": "Largest Library",
+            "type": "integer"
+          },
+          "method": {
+            "$ref": "#/components/schemas/SearchMethod"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          }
+        },
+        "required": [
+          "editable",
+          "origin",
+          "method",
+          "compared_files",
+          "embeddings_ready",
+          "ai_ready",
+          "largest_library"
+        ],
+        "title": "SearchSettingsOut",
         "type": "object"
       },
       "SegmentKind": {
@@ -7775,6 +7849,81 @@
         "summary": "Test Instance Provider",
         "tags": [
           "ai"
+        ]
+      }
+    },
+    "/api/v1/admin/search": {
+      "delete": {
+        "description": "Return to the search settings of the configuration file.",
+        "operationId": "delete_search_settings_api_v1_admin_search_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Search Settings",
+        "tags": [
+          "search"
+        ]
+      },
+      "get": {
+        "description": "Show the search method, the models that it can use and the size of the largest library.",
+        "operationId": "search_settings_api_v1_admin_search_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Search Settings",
+        "tags": [
+          "search"
+        ]
+      },
+      "put": {
+        "description": "Select the search method and how many files the AI model compares.",
+        "operationId": "set_search_settings_api_v1_admin_search_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Search Settings",
+        "tags": [
+          "search"
         ]
       }
     },
