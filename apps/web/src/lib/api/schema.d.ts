@@ -988,6 +988,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/assets/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Assets
+         * @description Stream the originals of many assets as one ZIP file after checking access again.
+         */
+        get: operations["download_assets_api_v1_orgs__org_id__assets_archive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/assets/count": {
         parameters: {
             query?: never;
@@ -1299,7 +1319,7 @@ export interface paths {
         put?: never;
         /**
          * Create Collection
-         * @description Create a collection; editors and admins only.
+         * @description Create a collection, with assets if some are given; editors and admins only.
          */
         post: operations["create_collection_api_v1_orgs__org_id__collections_post"];
         delete?: never;
@@ -1373,7 +1393,31 @@ export interface paths {
          */
         get: operations["list_collection_assets_api_v1_orgs__org_id__collections__collection_id__assets_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add Collection Assets
+         * @description Put many assets in a collection; editors and admins only.
+         */
+        post: operations["add_collection_assets_api_v1_orgs__org_id__collections__collection_id__assets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/collections/{collection_id}/assets/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Collection Assets
+         * @description Take many assets out of a collection; editors and admins only.
+         */
+        post: operations["remove_collection_assets_api_v1_orgs__org_id__collections__collection_id__assets_remove_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1556,6 +1600,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/events/{event_id}/assets/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Event Assets
+         * @description Take many assets out of a confirmed event; editors and admins only.
+         */
+        post: operations["remove_event_assets_api_v1_orgs__org_id__events__event_id__assets_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/events/{event_id}/assets/{asset_id}": {
         parameters: {
             query?: never;
@@ -1677,7 +1741,31 @@ export interface paths {
          */
         get: operations["list_favorites_api_v1_orgs__org_id__favorites_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add Favorites
+         * @description Mark many assets as favorites.
+         */
+        post: operations["add_favorites_api_v1_orgs__org_id__favorites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/favorites/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Favorites
+         * @description Remove many favorite marks.
+         */
+        post: operations["remove_favorites_api_v1_orgs__org_id__favorites_remove_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3111,6 +3199,14 @@ export interface components {
             width: number | null;
         };
         /**
+         * AssetIdsBody
+         * @description The assets that one action changes together.
+         */
+        AssetIdsBody: {
+            /** Asset Ids */
+            asset_ids: string[];
+        };
+        /**
          * AssetNeighborsOut
          * @description The files before and after a file in a library list.
          */
@@ -3385,6 +3481,8 @@ export interface components {
          * @description A new collection; without a color Framevory selects the least used one.
          */
         CollectionWrite: {
+            /** Asset Ids */
+            asset_ids?: string[];
             color?: components["schemas"]["CollectionColor"] | null;
             /**
              * Description
@@ -7341,6 +7439,40 @@ export interface operations {
             };
         };
     };
+    download_assets_api_v1_orgs__org_id__assets_archive_get: {
+        parameters: {
+            query: {
+                /** @description Asset ids, separated by commas */
+                ids: string[];
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     count_assets_api_v1_orgs__org_id__assets_count_get: {
         parameters: {
             query?: {
@@ -8269,6 +8401,74 @@ export interface operations {
             };
         };
     };
+    add_collection_assets_api_v1_orgs__org_id__collections__collection_id__assets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_collection_assets_api_v1_orgs__org_id__collections__collection_id__assets_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_collection_asset_api_v1_orgs__org_id__collections__collection_id__assets__asset_id__put: {
         parameters: {
             query?: never;
@@ -8658,6 +8858,40 @@ export interface operations {
             };
         };
     };
+    remove_event_assets_api_v1_orgs__org_id__events__event_id__assets_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_event_asset_api_v1_orgs__org_id__events__event_id__assets__asset_id__put: {
         parameters: {
             query?: never;
@@ -8906,6 +9140,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AssetPage"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_favorites_api_v1_orgs__org_id__favorites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_favorites_api_v1_orgs__org_id__favorites_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

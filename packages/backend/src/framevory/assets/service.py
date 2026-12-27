@@ -1,4 +1,5 @@
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -158,6 +159,39 @@ class AssetService:
         if asset is None:
             raise NotFoundError("Asset not found")
         return asset
+
+    async def get_many(
+        self, db: AsyncSession, access: OrgAccess, asset_ids: Collection[UUID]
+    ) -> Sequence[Asset]:
+        """Return visible assets by id, or raise not found when one of them is not visible."""
+        wanted = set(asset_ids)
+        assets = (
+            await db.scalars(
+                select(Asset)
+                .where(
+                    Asset.id.in_(wanted),
+                    Asset.tenant_id == access.tenant_id,
+                    asset_visible(access),
+                    Asset.status != AssetStatus.DELETED,
+                )
+                .order_by(Asset.id)
+            )
+        ).all()
+        if len(assets) != len(wanted):
+            raise NotFoundError("Asset not found")
+        return assets
+
+    async def by_source(
+        self, db: AsyncSession, access: OrgAccess, asset_ids: Collection[UUID]
+    ) -> list[tuple[Source, list[Asset]]]:
+        """Return visible assets in groups with the source that has their files."""
+        groups: dict[UUID, list[Asset]] = defaultdict(list)
+        for asset in await self.get_many(db, access, asset_ids):
+            groups[asset.source_id].append(asset)
+        sources = await db.scalars(
+            select(Source).where(Source.tenant_id == access.tenant_id, Source.id.in_(groups))
+        )
+        return [(source, groups[source.id]) for source in sources]
 
     async def get_with_source(
         self, db: AsyncSession, access: OrgAccess, asset_id: UUID

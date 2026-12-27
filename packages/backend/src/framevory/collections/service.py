@@ -229,50 +229,57 @@ class CollectionService:
             statement = statement.where(Asset.id < before)
         return (await db.scalars(statement)).all()
 
-    async def add_asset(
-        self, db: AsyncSession, access: OrgAccess, collection_id: UUID, asset_id: UUID
+    async def add_assets(
+        self, db: AsyncSession, access: OrgAccess, collection_id: UUID, asset_ids: Ids[UUID]
     ) -> None:
-        """Put a visible asset in a visible collection; editors and admins only."""
+        """Put visible assets in a visible collection; editors and admins only."""
         access.require(Role.EDITOR)
         await self.get(db, access, collection_id)
-        await self._assets.get(db, access, asset_id)
-        added = await db.scalar(
+        assets = await self._assets.get_many(db, access, asset_ids)
+        added = await db.scalars(
             insert(CollectionAsset)
             .values(
-                tenant_id=access.tenant_id,
-                collection_id=collection_id,
-                asset_id=asset_id,
-                added_by=access.user_id,
+                [
+                    {
+                        "tenant_id": access.tenant_id,
+                        "collection_id": collection_id,
+                        "asset_id": asset.id,
+                        "added_by": access.user_id,
+                    }
+                    for asset in assets
+                ]
             )
             .on_conflict_do_nothing()
             .returning(CollectionAsset.asset_id)
         )
-        if added is not None:
+        for asset_id in added.all():
             await self._record(
                 db, access, "collection.asset_add", collection_id, {"asset_id": str(asset_id)}
             )
 
-    async def remove_asset(
-        self, db: AsyncSession, access: OrgAccess, collection_id: UUID, asset_id: UUID
+    async def remove_assets(
+        self, db: AsyncSession, access: OrgAccess, collection_id: UUID, asset_ids: Ids[UUID]
     ) -> None:
-        """Take a visible asset out of a collection; editors and admins only."""
+        """Take visible assets out of a collection; editors and admins only."""
         access.require(Role.EDITOR)
         await self.get(db, access, collection_id)
-        await self._assets.get(db, access, asset_id)
-        removed = await db.scalar(
+        assets = await self._assets.get_many(db, access, asset_ids)
+        removed = await db.scalars(
             delete(CollectionAsset)
             .where(
                 CollectionAsset.tenant_id == access.tenant_id,
                 CollectionAsset.collection_id == collection_id,
-                CollectionAsset.asset_id == asset_id,
+                CollectionAsset.asset_id.in_([asset.id for asset in assets]),
             )
             .returning(CollectionAsset.asset_id)
         )
-        if removed is None:
-            raise NotFoundError("The asset is not in this collection")
-        await self._record(
-            db, access, "collection.asset_remove", collection_id, {"asset_id": str(asset_id)}
-        )
+        gone = removed.all()
+        if not gone:
+            raise NotFoundError("The assets are not in this collection")
+        for asset_id in gone:
+            await self._record(
+                db, access, "collection.asset_remove", collection_id, {"asset_id": str(asset_id)}
+            )
 
     @staticmethod
     async def of_assets(

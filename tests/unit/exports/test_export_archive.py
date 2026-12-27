@@ -6,7 +6,8 @@ from typing import cast
 
 import pytest
 
-from framevory.exports.archive import MIN_PART_BYTES, ZipUpload, part_size, safe_name
+from framevory.common.zip import safe_name
+from framevory.exports.archive import MIN_PART_BYTES, ZipUpload, part_size
 from framevory.storage.s3 import S3Bucket, UploadedPart
 
 PART_BYTES = 1024

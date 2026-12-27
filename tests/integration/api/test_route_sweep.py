@@ -47,7 +47,9 @@ PUBLIC = {
 }
 BODIES: dict[str, dict[str, Any]] = {
     "/assets/{asset_id}": {"caption": "Taken", "revision": 1},
+    "/assets/remove": {"asset_ids": [str(uuid4())]},
     "/collections/{collection_id}": {"name": "Taken"},
+    "/collections/{collection_id}/assets": {"asset_ids": [str(uuid4())]},
     "/collections/{collection_id}/access": {"restricted": False, "group_ids": []},
     "/events/{event_id}": {"name": "Taken"},
     "/events/{event_id}/confirm": {"name": "Taken"},

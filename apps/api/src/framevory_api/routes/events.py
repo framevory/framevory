@@ -11,7 +11,7 @@ from framevory.orgs.models import Role
 from framevory_api.deps import Db, Member, ServicesDep
 from framevory_api.library_schemas import EventConfirmBody, EventOut, EventPatch, EventWrite
 from framevory_api.routes.assets import asset_page, thumbnail_url
-from framevory_api.storage_schemas import AssetPage
+from framevory_api.storage_schemas import AssetIdsBody, AssetPage
 
 router = APIRouter(prefix="/orgs/{org_id}/events", tags=["events"])
 
@@ -121,6 +121,14 @@ async def list_event_assets(
     return await asset_page(db, access, assets, limit)
 
 
+@router.post("/{event_id}/assets/remove", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_event_assets(
+    event_id: UUID, body: AssetIdsBody, access: Member, services: ServicesDep, db: Db
+) -> None:
+    """Take many assets out of a confirmed event; editors and admins only."""
+    await services.events.remove_assets(db, access, event_id, body.asset_ids)
+
+
 @router.put("/{event_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def add_event_asset(
     event_id: UUID, asset_id: UUID, access: Member, services: ServicesDep, db: Db
@@ -134,4 +142,4 @@ async def remove_event_asset(
     event_id: UUID, asset_id: UUID, access: Member, services: ServicesDep, db: Db
 ) -> None:
     """Take an asset out of a confirmed event; editors and admins only."""
-    await services.events.remove_asset(db, access, event_id, asset_id)
+    await services.events.remove_assets(db, access, event_id, [asset_id])

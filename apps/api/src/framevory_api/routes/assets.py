@@ -16,11 +16,13 @@ from framevory.collections.models import Collection
 from framevory.collections.service import CollectionService
 from framevory.common.errors import PermissionDeniedError
 from framevory.common.ids import uuid7
+from framevory.common.zip import ARCHIVE_TYPE
 from framevory.media.models import DerivativeKind, Description, SegmentKind, Video, VideoSegment
 from framevory.media.service import MediaService
 from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Role
 from framevory.storage.ports import ByteRange
+from framevory_api.archive import stream_originals
 from framevory_api.deps import Db, Member, ServicesDep
 from framevory_api.library_schemas import CaptionBody, NamedRef
 from framevory_api.media_schemas import AssetDetailOut, DescriptionOut, SegmentOut, VideoOut
@@ -33,6 +35,7 @@ from framevory_api.storage_schemas import (
     AssetPage,
     AssetSelectionQuery,
     CollectionRef,
+    JoinedAssetIds,
 )
 
 router = APIRouter(prefix="/orgs/{org_id}/assets", tags=["assets"])
@@ -268,6 +271,30 @@ async def count_assets(
     """Count the assets of a selection that the member may see."""
     await check_person_filter(db, access, services, query.person_id)
     return AssetCountOut(count=await services.assets.count(db, access, query.domain()))
+
+
+@router.get(
+    "/archive",
+    response_class=StreamingResponse,
+    responses={200: {"content": {ARCHIVE_TYPE: {}}}},
+)
+async def download_assets(
+    ids: Annotated[JoinedAssetIds, Query(description="Asset ids, separated by commas")],
+    access: Member,
+    services: ServicesDep,
+    db: Db,
+) -> StreamingResponse:
+    """Stream the originals of many assets as one ZIP file after checking access again."""
+    policies = await services.policies.get(db, access.tenant_id)
+    policies.require_download(access)
+    groups = await services.assets.by_source(db, access, ids)
+    slug = await services.sources.org_slug(db, access.tenant_id)
+    headers = {
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": content_disposition(f"{slug}-files.zip"),
+        "X-Content-Type-Options": "nosniff",
+    }
+    return stream_originals(services, access.tenant_id, slug, groups, headers)
 
 
 @router.get("/{asset_id}")
