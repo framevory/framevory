@@ -3,12 +3,16 @@ import asyncio
 import socket
 import time
 from collections.abc import AsyncIterator
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 
+from framevory.ai.errors import AiProviderError
+from framevory.ai.ports import Endpoint, ModelInfo
+from framevory.ai.registry import AiTask
 from framevory.install.files import InstallDir
 from framevory_api.install import web
 from install_support import BASE, ScriptedConsole
@@ -54,6 +58,18 @@ async def test_page_has_strict_headers(client: httpx.AsyncClient) -> None:
     assert script.headers["content-type"].startswith("text/javascript")
     assert (await client.get("/docs")).status_code == 404
     assert (await client.get("/openapi.json")).status_code == 404
+
+
+async def test_every_bundled_file_is_served(client: httpx.AsyncClient) -> None:
+    """The page gets its scripts, its icon and its font with the license from this server."""
+    names = {entry.name for entry in files("framevory_api.install").joinpath("static").iterdir()}
+
+    assert names == {name for name, _ in web.STATIC.values()}
+    for path, (_, media_type) in web.STATIC.items():
+        response = await client.get(path)
+        assert response.status_code == 200
+        assert response.headers["content-type"] == media_type
+    assert "SIL OPEN FONT LICENSE" in (await client.get("/geist-license.txt")).text
 
 
 async def test_defaults_need_the_token(client: httpx.AsyncClient, setup: web.WebSetup) -> None:
@@ -146,6 +162,91 @@ async def test_check_renders_and_tests(
     assert response.json() == {"valid": True, "errors": [], "results": [], "notes": []}
     assert tested == ["https://photos.example.com/"]
     assert not folder.root.exists()
+
+
+async def test_models_show_what_a_key_can_use(
+    client: httpx.AsyncClient, folder: InstallDir, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The model list tests the entered or the stored key and never returns it."""
+    folder.write_secret("ai_search", "stored-search-key")
+    keys: list[str | None] = []
+
+    async def fake_models(endpoint: Endpoint, http: httpx.AsyncClient) -> list[ModelInfo]:
+        """Remember the key and offer two models."""
+        keys.append(endpoint.api_key)
+        return [ModelInfo("chat"), ModelInfo("vectors", "Vectors", frozenset({AiTask.EMBEDDING}))]
+
+    monkeypatch.setattr(web, "provider_models", fake_models)
+    entered = {"provider": {"provider": "openai", "api_key": "sk-secret"}}
+    stored = {"provider": {"provider": "openai"}, "search": True}
+
+    first = await client.post("/api/models", json=entered, headers=AUTH)
+    await client.post("/api/models", json=stored, headers=AUTH)
+
+    assert keys == ["sk-secret", "stored-search-key"]
+    assert first.json() == {
+        "error_code": None,
+        "models": [
+            {
+                "id": "chat",
+                "name": None,
+                "tasks": ["vision", "embedding", "assistant", "transcription"],
+            },
+            {"id": "vectors", "name": "Vectors", "tasks": ["embedding"]},
+        ],
+    }
+    assert (await client.post("/api/models", json=entered)).status_code == 401
+
+
+async def test_a_refused_key_gives_a_code(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed request to a provider returns a code without the key."""
+
+    async def refuse(endpoint: Endpoint, http: httpx.AsyncClient) -> Any:
+        """Refuse the key."""
+        raise AiProviderError("key sk-secret refused", code="ai_auth_failed")
+
+    monkeypatch.setattr(web, "provider_models", refuse)
+    monkeypatch.setattr(web, "vector_size", refuse)
+    body = {"provider": {"provider": "openai", "api_key": "sk-secret"}, "model": "vectors"}
+
+    models = await client.post("/api/models", json=body, headers=AUTH)
+    size = await client.post("/api/vector-size", json=body, headers=AUTH)
+
+    assert models.json() == {"error_code": "ai_auth_failed", "models": []}
+    assert size.json() == {"error_code": "ai_auth_failed", "dimensions": None}
+
+
+async def test_vector_size_comes_from_the_model(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The page gets the vector size of an embedding model."""
+
+    async def fake_size(endpoint: Endpoint, http: httpx.AsyncClient) -> int:
+        """Return a size for the expected model."""
+        assert endpoint.model == "vectors"
+        return 1024
+
+    monkeypatch.setattr(web, "vector_size", fake_size)
+    body = {"provider": {"provider": "openai", "api_key": "k"}, "model": "vectors"}
+
+    response = await client.post("/api/vector-size", json=body, headers=AUTH)
+
+    assert response.json() == {"error_code": None, "dimensions": 1024}
+
+
+async def test_skipped_checks_send_no_requests(
+    client: httpx.AsyncClient, setup: web.WebSetup
+) -> None:
+    """Without checks the page asks no provider."""
+    setup.skip_checks = True
+    body = {"provider": {"provider": "openai", "api_key": "k"}, "model": "vectors"}
+
+    models = await client.post("/api/models", json=body, headers=AUTH)
+    size = await client.post("/api/vector-size", json=body, headers=AUTH)
+
+    assert models.json()["error_code"] == size.json()["error_code"] == "checks_skipped"
 
 
 async def test_apply_writes_once(
