@@ -35,6 +35,8 @@ from framevory.sources.schedule import SourceScheduler
 from framevory.sources.service import SourceService
 from framevory.sources.sync import SourceSyncer
 from framevory.storage.managed import ManagedStore
+from framevory.uploads.move import MOVE_KIND, StoredUploadDelete, UploadMover
+from framevory.uploads.stores import DELETE_KIND, UploadStores
 from framevory.uploads.verify import UploadVerifier
 
 MAINTENANCE_QUEUE = "maintenance"
@@ -48,6 +50,7 @@ class HandlerContext:
     session_factory: async_sessionmaker[AsyncSession]
     config: FramevoryConfig
     managed: ManagedStore
+    stores: UploadStores
     sources: SourceService
     jobs: JobQueue
     audit: AuditLog
@@ -58,10 +61,11 @@ class HandlerContext:
 
 def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
     """Map each job kind to the code that runs it."""
-    factory, config, managed, jobs = (
+    factory, config, managed, stores, jobs = (
         context.session_factory,
         context.config,
         context.managed,
+        context.stores,
         context.jobs,
     )
     profiles = config.ai.embedding_profiles()
@@ -77,7 +81,9 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
         context.quotas,
     )
     return {
-        "upload.verify": UploadVerifier(factory, managed, jobs, context.audit),
+        "upload.verify": UploadVerifier(factory, stores, jobs, context.audit),
+        MOVE_KIND: UploadMover(factory, stores, jobs),
+        DELETE_KIND: StoredUploadDelete(factory, stores),
         "source.sync": SourceSyncer(
             factory,
             context.sources,
@@ -90,18 +96,18 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
             ),
         ),
         "sources.schedule": SourceScheduler(factory, jobs, config.storage.sync_interval_minutes),
-        "uploads.cleanup": UploadCleanup(factory, managed),
+        "uploads.cleanup": UploadCleanup(factory, stores),
         "assets.purge": AssetPurge(
-            factory, managed, timedelta(days=config.storage.deleted_retention_days)
+            factory, managed, jobs, timedelta(days=config.storage.deleted_retention_days)
         ),
         "assistant.purge": ConversationPurge(
             factory, timedelta(days=config.search.assistant.retention_days)
         ),
         SUGGEST_KIND: EventSuggester(factory, config.events),
         SNAPSHOT_KIND: StorageSnapshots(factory),
-        EXPORT_KIND: OrganizationExporter(factory, managed),
+        EXPORT_KIND: OrganizationExporter(factory, managed, stores),
         EXPIRE_KIND: ExportExpiry(factory, managed),
-        PURGE_KIND: OrganizationPurge(factory, managed, context.audit),
+        PURGE_KIND: OrganizationPurge(factory, managed, stores, context.audit),
         CLEANUP_KIND: DerivativeCleanup(managed),
         INDEX_KIND: AssetIndexer(
             factory,

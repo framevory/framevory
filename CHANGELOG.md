@@ -16,12 +16,16 @@ This file lists the notable changes of each Framevory release. The format follow
 - The sidebar shows how many uploads are in progress or failed.
 - Instance admins enter, change and remove the Google and Microsoft apps on the **Sources**
   page, without a restart. The installer also asks for these apps.
+- Organization admins select the storage of uploads on the **Sources** page: the internal S3
+  storage or an external S3 bucket. Framevory tests the bucket, and can move the current
+  uploads and add the photos that are already in the bucket.
 
 ### Changed
 
 - The **Home** and **Library** pages do not show the list of uploads any more.
 - The **Sources** page shows the storage of uploads and every external source, each one as
-  connected or disconnected. Forms open in a dialog.
+  connected or disconnected. Forms open in a dialog. The page adds an S3 bucket only as the
+  storage of uploads. S3 sources that exist continue to work.
 - The recent background jobs are on the **Audit log** page, not on the **Sources** page.
 - Search understands aspect ratios such as 9:16 and 16:9 as orientation filters.
 - When nothing matches all the words of a search, the results are files that match some of the

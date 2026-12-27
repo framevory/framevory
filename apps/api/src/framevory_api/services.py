@@ -46,6 +46,8 @@ from framevory.sources.service import SourceService
 from framevory.storage.managed import ManagedStore, open_managed_store
 from framevory.system.setup import SetupService
 from framevory.uploads.service import UploadService
+from framevory.uploads.storage import UploadStorageService
+from framevory.uploads.stores import UploadStores
 
 
 @dataclass(frozen=True)
@@ -68,12 +70,14 @@ class Services:
     oidc: OidcService
     http: httpx.AsyncClient
     managed: ManagedStore
+    upload_stores: UploadStores
     jobs: JobQueue
     sources: SourceService
     connectors: Connectors
     connector_apps: ConnectorApps
     cloud_connect: CloudConnectService
     uploads: UploadService
+    upload_storage: UploadStorageService
     assets: AssetService
     media: MediaService
     duplicates: DuplicateService
@@ -132,7 +136,8 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
     jobs = JobQueue()
     connector_apps = ConnectorApps(config.connectors, secrets, box, factory, audit)
     connectors = Connectors(config.connectors, connector_apps, box, http, factory)
-    sources = SourceService(config.storage, box, managed, jobs, audit, connectors)
+    upload_stores = UploadStores(config.storage, managed, box, factory)
+    sources = SourceService(config.storage, box, upload_stores, jobs, audit, connectors)
     assets = AssetService(audit)
     quotas = QuotaService(audit)
     ai = build_ai_services(config.ai, secrets, box, factory, audit, redis, http, quotas)
@@ -160,12 +165,14 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         oidc=OidcService(config.auth.oidc, secrets, redis, audit, http),
         http=http,
         managed=managed,
+        upload_stores=upload_stores,
         jobs=jobs,
         sources=sources,
         connectors=connectors,
         connector_apps=connector_apps,
         cloud_connect=CloudConnectService(connectors, sources, redis),
-        uploads=UploadService(config.storage, managed, sources, jobs, quotas, audit),
+        uploads=UploadService(config.storage, upload_stores, sources, jobs, quotas, audit),
+        upload_storage=UploadStorageService(upload_stores, sources, jobs, audit),
         assets=assets,
         media=MediaService(assets, jobs, audit, profiles),
         duplicates=DuplicateService(audit),

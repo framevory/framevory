@@ -1,6 +1,7 @@
 import hashlib
 import math
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import PurePosixPath
@@ -27,10 +28,10 @@ from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Role
 from framevory.quotas.service import QuotaService
 from framevory.sources.service import SourceService
-from framevory.storage.managed import ManagedStore
 from framevory.storage.media_types import MEDIA_TYPES, media_type_for
 from framevory.storage.s3 import UploadedPart
 from framevory.uploads.models import Upload, UploadPart, UploadStatus
+from framevory.uploads.stores import UploadArea, UploadStores
 
 MIN_PART_BYTES = 8 * 1024 * 1024
 MAX_PARTS = 10_000
@@ -65,19 +66,19 @@ def clean_name(name: str) -> str:
 
 
 class UploadService:
-    """Resumable uploads into managed storage, verified before they become assets."""
+    """Resumable uploads into the upload storage, verified before they become assets."""
 
     def __init__(
         self,
         config: StorageConfig,
-        managed: ManagedStore,
+        stores: UploadStores,
         sources: SourceService,
         jobs: JobQueue,
         quotas: QuotaService,
         audit: AuditLog,
     ) -> None:
         self._config = config
-        self._managed = managed
+        self._stores = stores
         self._sources = sources
         self._jobs = jobs
         self._quotas = quotas
@@ -118,13 +119,14 @@ class UploadService:
         upload_id = uuid7()
         part_size, part_count = plan_parts(request.size)
         declared = media_type_for(name) or request.media_type
-        multipart_id = await self._managed.bucket.create_multipart(
-            self._managed.upload_key(access.tenant_id, upload_id), declared
-        )
+        store = await self._stores.active(db, access.tenant_id)
+        async with self._stores.open(access.tenant_id, store) as area:
+            multipart_id = await area.bucket.create_multipart(area.key(upload_id), declared)
         upload = Upload(
             id=upload_id,
             tenant_id=access.tenant_id,
             source_id=source.id,
+            store_id=store.id if store else None,
             created_by=access.user_id,
             idempotency_key=request.idempotency_key,
             name=name,
@@ -225,12 +227,10 @@ class UploadService:
         actual = hashlib.sha256(data).digest()
         if actual != digest:
             raise InvalidInputError("The part checksum does not match", code="checksum_mismatch")
-        etag = await self._managed.bucket.upload_part(
-            self._managed.upload_key(access.tenant_id, upload.id),
-            upload.multipart_id,
-            number,
-            data,
-        )
+        async with self._area(db, upload) as area:
+            etag = await area.bucket.upload_part(
+                area.key(upload.id), upload.multipart_id, number, data
+            )
         values = {
             "tenant_id": access.tenant_id,
             "upload_id": upload.id,
@@ -260,11 +260,12 @@ class UploadService:
         parts = await self.parts(db, upload)
         if [part.number for part in parts] != list(range(1, upload.part_count + 1)):
             raise ConflictError("Some parts are missing", code="parts_missing")
-        await self._managed.bucket.complete_multipart(
-            self._managed.upload_key(access.tenant_id, upload.id),
-            upload.multipart_id,
-            [UploadedPart(part.number, part.etag) for part in parts],
-        )
+        async with self._area(db, upload) as area:
+            await area.bucket.complete_multipart(
+                area.key(upload.id),
+                upload.multipart_id,
+                [UploadedPart(part.number, part.etag) for part in parts],
+            )
         upload.status = UploadStatus.VERIFYING
         await self._jobs.enqueue(
             db,
@@ -286,11 +287,17 @@ class UploadService:
             return
         if upload.status != UploadStatus.OPEN:
             raise ConflictError("Only open uploads can be cancelled", code="upload_closed")
-        await self._managed.bucket.abort_multipart(
-            self._managed.upload_key(access.tenant_id, upload.id), upload.multipart_id
-        )
+        async with self._area(db, upload) as area:
+            await area.bucket.abort_multipart(area.key(upload.id), upload.multipart_id)
         upload.status = UploadStatus.ABORTED
         await self._record(db, access, "upload.abort", upload.id)
+
+    @asynccontextmanager
+    async def _area(self, db: AsyncSession, upload: Upload) -> AsyncIterator[UploadArea]:
+        """Open the storage that receives an upload."""
+        store = await self._stores.find(db, upload.tenant_id, upload.store_id)
+        async with self._stores.open(upload.tenant_id, store) as area:
+            yield area
 
     async def _record(
         self, db: AsyncSession, access: OrgAccess, action: str, upload_id: UUID

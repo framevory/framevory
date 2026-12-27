@@ -366,6 +366,7 @@ async def test_cancelled_index_job_stops_its_decoder(
             services.session_factory,
             services.config,
             services.managed,
+            services.upload_stores,
             services.sources,
             services.jobs,
             services.audit,

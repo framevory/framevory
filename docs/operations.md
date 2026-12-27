@@ -48,7 +48,7 @@ scrape_configs:
 | `framevory_jobs{kind,state}` | Background jobs by kind and state, also finished jobs. |
 | `framevory_jobs_oldest_waiting_seconds` | How long the oldest due job waits for a worker. A value that grows means that the workers cannot keep up. |
 | `framevory_assets{status}` | Files by status in all organizations. |
-| `framevory_stored_bytes` | Bytes of uploaded originals in managed storage. |
+| `framevory_stored_bytes` | Bytes of uploaded originals, also in external buckets of organizations. |
 | `framevory_ai_cost_today{currency}` | Estimated AI cost since midnight UTC. |
 
 The metrics are totals for the instance. They contain no organization names, file names,
@@ -59,12 +59,15 @@ users or other content.
 Framevory uses [restic](https://restic.net/) in a container. A snapshot contains:
 
 - a dump of the PostgreSQL database;
-- a copy of all uploaded media, with a manifest of sizes and SHA-256 checksums;
+- a copy of the media in the internal storage, with a manifest of sizes and SHA-256
+  checksums;
 - `framevory.yaml`, `.env`, `compose.media.yaml` and the secrets;
 - a manifest with the Framevory version and the database revision.
 
 Files in server folders and in external sources are not in the snapshot: they stay in their
-own place. Back them up with your usual tools.
+own place. Uploads in an external S3 bucket of an organization are also not in the snapshot.
+Back them up with your usual tools. For a bucket, versioning or replication of the storage
+service also protects the files.
 
 Restic encrypts each snapshot with the password in `/opt/framevory/secrets/backup_password`.
 **Copy this file to a safe place outside the server.** Without it, nobody can read the

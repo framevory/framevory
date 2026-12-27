@@ -61,6 +61,11 @@ def _services(app: FastAPI) -> Services:
     return cast("Services", app.state.services)
 
 
+def _stored_key(org_id: str, upload_id: str) -> str:
+    """Return the key of an upload in the managed bucket."""
+    return f"tenants/{org_id}/uploads/{upload_id}"
+
+
 async def test_upload_is_verified_then_downloadable(
     storage_app: FastAPI, storage_client: ClientFactory, make_user: MakeUser
 ) -> None:
@@ -178,9 +183,7 @@ async def test_checksums_are_enforced(
     )
     services = _services(storage_app)
     with pytest.raises(ObjectNotFoundError):
-        await services.managed.bucket.head(
-            services.managed.upload_key(UUID(alpha), UUID(declared_wrong["id"]))
-        )
+        await services.managed.bucket.head(_stored_key(alpha, declared_wrong["id"]))
 
 
 async def test_only_media_content_is_accepted(
@@ -316,8 +319,6 @@ async def test_abort_trash_purge_and_expiry(
         await services.jobs.enqueue(db, maintenance_job("uploads.cleanup"))
     await run_jobs(storage_app)
     with pytest.raises(ObjectNotFoundError):
-        await services.managed.bucket.head(
-            services.managed.upload_key(UUID(alpha), UUID(upload["id"]))
-        )
+        await services.managed.bucket.head(_stored_key(alpha, upload["id"]))
     expired = (await alice.get(f"orgs/{alpha}/uploads/{stale['id']}")).json()
     assert (expired["status"], expired["error_code"]) == ("aborted", "expired")

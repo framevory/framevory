@@ -1,12 +1,11 @@
-import json
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from itertools import chain, count
-from typing import Annotated, Any
+from typing import Any
 from uuid import UUID
 
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import delete, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,7 +16,7 @@ from framevory.common.crypto import SecretBox, SecretBoxError
 from framevory.common.egress import check_endpoint
 from framevory.common.errors import ConflictError, InvalidInputError, NotFoundError
 from framevory.common.ids import uuid7
-from framevory.config.schema import BucketName, LocalRootConfig, StorageConfig
+from framevory.config.schema import LocalRootConfig, StorageConfig
 from framevory.connectors.base import CloudDrive
 from framevory.connectors.http import FolderNotFoundError
 from framevory.connectors.service import CloudSettings, Connectors
@@ -38,17 +37,16 @@ from framevory.sources.models import (
     SourceStatus,
     credentials_context,
 )
+from framevory.storage.external import S3Credentials, S3Settings, open_external
 from framevory.storage.local import LocalFolderReader, relative_parts
-from framevory.storage.managed import ManagedStore
 from framevory.storage.ports import SourceReader
-from framevory.storage.s3 import S3Location, S3SourceReader, open_bucket
+from framevory.storage.s3 import S3SourceReader
+from framevory.uploads.stores import UploadStores
 
 MANAGED_SOURCE_NAME = "Uploads"
 MANAGED_LOCK_KEY = 7_270_002  # arbitrary advisory lock id reserved for upload sources
 MAX_LISTED_PRINCIPALS = 500
 SYNC_QUEUE = "sync"
-
-S3Prefix = Annotated[str, StringConstraints(max_length=1024, pattern=r"^([^/\x00][^\x00]*)?$")]
 
 
 @dataclass(frozen=True)
@@ -89,27 +87,6 @@ class LocalSettings(BaseModel):
     subpath: str = ""
 
 
-class S3Settings(BaseModel):
-    """Where an external bucket is; credentials are stored apart, encrypted."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    endpoint: AnyHttpUrl
-    region: str = Field(default="us-east-1", min_length=1, max_length=64)
-    bucket: BucketName
-    prefix: S3Prefix = ""
-    path_style: bool = True
-
-
-class S3Credentials(BaseModel):
-    """Access key pair for an external bucket."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    access_key: str = Field(min_length=1, max_length=256)
-    secret_key: str = Field(min_length=1, max_length=256)
-
-
 @dataclass(frozen=True)
 class SourceChanges:
     """Fields of a source to change; None keeps the current value."""
@@ -129,14 +106,14 @@ class SourceService:
         self,
         config: StorageConfig,
         box: SecretBox,
-        managed: ManagedStore | None,
+        stores: UploadStores,
         jobs: JobQueue,
         audit: AuditLog,
         connectors: Connectors,
     ) -> None:
         self._config = config
         self._box = box
-        self._managed = managed
+        self._stores = stores
         self._jobs = jobs
         self._audit = audit
         self._connectors = connectors
@@ -195,7 +172,7 @@ class SourceService:
             source = Source(
                 tenant_id=access.tenant_id,
                 kind=SourceKind.MANAGED,
-                name=await self._free_managed_name(db, access.tenant_id),
+                name=await self.free_name(db, access.tenant_id, MANAGED_SOURCE_NAME),
                 settings={},
                 created_by=access.user_id,
             )
@@ -211,16 +188,17 @@ class SourceService:
         )
 
     @staticmethod
-    async def _free_managed_name(db: AsyncSession, tenant_id: UUID) -> str:
-        """Return Uploads, or the first numbered name that no other source uses."""
+    async def free_name(db: AsyncSession, tenant_id: UUID, wanted: str) -> str:
+        """Return the wanted name, or the first numbered one that no other source uses."""
         taken = set(
             await db.scalars(
                 select(Source.name).where(
-                    Source.tenant_id == tenant_id, Source.name.startswith(MANAGED_SOURCE_NAME)
+                    Source.tenant_id == tenant_id,
+                    Source.name.startswith(wanted, autoescape=True),
                 )
             )
         )
-        names = chain([MANAGED_SOURCE_NAME], (f"{MANAGED_SOURCE_NAME} {n}" for n in count(2)))
+        names = chain([wanted], (f"{wanted} {n}" for n in count(2)))
         return next(name for name in names if name not in taken)
 
     async def create_local(
@@ -266,9 +244,7 @@ class SourceService:
         )
         stored = settings.model_copy(update={"prefix": prefix}).model_dump(mode="json")
         source = await self._add(db, access, SourceKind.S3, name, stored, mode)
-        source.credentials = self._box.seal(
-            credentials.model_dump_json().encode(), context=credentials_context(source)
-        )
+        self._seal(source, credentials)
         await self._set_grants(db, access, source, mode, group_ids)
         await self._enqueue_sync(db, source)
         return source
@@ -385,10 +361,7 @@ class SourceService:
             await self._ensure_name_free(db, access, changes.name)
             source.name = changes.name.strip()
         if changes.credentials is not None and source.kind == SourceKind.S3:
-            source.credentials = self._box.seal(
-                changes.credentials.model_dump_json().encode(),
-                context=credentials_context(source),
-            )
+            self._seal(source, changes.credentials)
         if changes.paused is not None and source.kind != SourceKind.MANAGED:
             source.status = SourceStatus.PAUSED if changes.paused else SourceStatus.ACTIVE
         upstream = changes.upstream_acl
@@ -455,9 +428,8 @@ class SourceService:
     async def open_reader(self, source: Source, org_slug: str) -> AsyncIterator[SourceReader]:
         """Open read access to a source's files with the current policy."""
         if source.kind == SourceKind.MANAGED:
-            if self._managed is None:
-                raise InvalidInputError("Managed storage is not available", code="not_supported")
-            yield self._managed.reader(source.tenant_id)
+            async with self._stores.reader(source.tenant_id) as uploads:
+                yield uploads
             return
         if source.kind in CLOUD_KINDS:
             yield await self._connectors.reader(source)
@@ -468,8 +440,37 @@ class SourceService:
             yield LocalFolderReader.under(root.path, settings.subpath)
             return
         s3 = S3Settings.model_validate(source.settings)
-        allow_private = self._config.allow_private_endpoints
-        await check_endpoint(str(s3.endpoint), allow_private=allow_private)
+        async with open_external(
+            s3, self._keys(source), allow_private=self._config.allow_private_endpoints
+        ) as bucket:
+            yield S3SourceReader(bucket, s3.prefix)
+
+    async def whole_bucket(
+        self, db: AsyncSession, tenant_id: UUID, settings: S3Settings
+    ) -> Source | None:
+        """Return the source that reads all of a bucket, if the organization has one."""
+        sources = await db.scalars(
+            select(Source).where(Source.tenant_id == tenant_id, Source.kind == SourceKind.S3)
+        )
+        for source in sources:
+            stored = S3Settings.model_validate(source.settings)
+            if stored.same_bucket(settings) and not stored.prefix:
+                return source
+        return None
+
+    def replace_keys(self, source: Source, old: S3Credentials, new: S3Credentials) -> None:
+        """Give a bucket source new keys when it still uses the old ones."""
+        if self._keys(source) == old:
+            self._seal(source, new)
+
+    def _seal(self, source: Source, credentials: S3Credentials) -> None:
+        """Store the keys of a bucket source encrypted."""
+        source.credentials = self._box.seal(
+            credentials.model_dump_json().encode(), context=credentials_context(source)
+        )
+
+    def _keys(self, source: Source) -> S3Credentials:
+        """Return the keys of a bucket source."""
         if source.credentials is None:
             raise InvalidInputError("The source has no credentials", code="missing_credentials")
         try:
@@ -479,17 +480,7 @@ class SourceService:
                 "The stored credentials cannot be read; enter them again",
                 code="credentials_unreadable",
             ) from exc
-        keys = S3Credentials.model_validate(json.loads(sealed))
-        location = S3Location(
-            endpoint=str(s3.endpoint).rstrip("/"),
-            region=s3.region,
-            bucket=s3.bucket,
-            path_style=s3.path_style,
-            access_key=keys.access_key,
-            secret_key=keys.secret_key,
-        )
-        async with open_bucket(location, guard_egress=True, allow_private=allow_private) as bucket:
-            yield S3SourceReader(bucket, s3.prefix)
+        return S3Credentials.model_validate_json(sealed)
 
     def _local_root(self, org_slug: str, root_id: str) -> LocalRootConfig:
         """Return a local root that the organization may use."""

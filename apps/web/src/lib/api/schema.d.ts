@@ -2160,6 +2160,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/upload-storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Upload Storage
+         * @description Return where new uploads go; admins only.
+         */
+        get: operations["get_upload_storage_api_v1_orgs__org_id__upload_storage_get"];
+        /**
+         * Set Upload Storage
+         * @description Select where new uploads go and optionally move the older ones; admins only.
+         */
+        put: operations["set_upload_storage_api_v1_orgs__org_id__upload_storage_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/upload-storage/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Upload Bucket
+         * @description Test a bucket with a small object that Framevory deletes again; admins only.
+         */
+        post: operations["check_upload_bucket_api_v1_orgs__org_id__upload_storage_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/uploads": {
         parameters: {
             query?: never;
@@ -3347,6 +3391,16 @@ export interface components {
             name: string;
         };
         /**
+         * ExistingFilesIn
+         * @description Add the photos that the bucket already holds as a read-only source.
+         */
+        ExistingFilesIn: {
+            /** @default organization */
+            access: components["schemas"]["SourceAccess"];
+            /** Group Ids */
+            group_ids?: string[];
+        };
+        /**
          * ExportOut
          * @description An organization export; a ready export can be downloaded until it expires.
          */
@@ -3377,6 +3431,44 @@ export interface components {
         };
         /** @enum {string} */
         ExportState: "pending" | "running" | "ready" | "failed" | "expired";
+        /**
+         * ExternalStorageIn
+         * @description Send new uploads to an S3 bucket of the organization.
+         */
+        ExternalStorageIn: {
+            /** Access Key */
+            access_key?: string | null;
+            add_existing?: components["schemas"]["ExistingFilesIn"] | null;
+            /** Bucket */
+            bucket: string;
+            /**
+             * Endpoint
+             * Format: uri
+             */
+            endpoint: string;
+            /**
+             * Move Uploads
+             * @default false
+             */
+            move_uploads: boolean;
+            /**
+             * Path Style
+             * @default true
+             */
+            path_style: boolean;
+            /**
+             * Region
+             * @default us-east-1
+             */
+            region: string;
+            /** Secret Key */
+            secret_key?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "external";
+        };
         /**
          * FailedJobOut
          * @description A job that stopped after its last attempt; it carries no payload or content.
@@ -3576,6 +3668,22 @@ export interface components {
             /** Profile */
             profile: string | null;
             task: components["schemas"]["AiTask"];
+        };
+        /**
+         * InternalStorageIn
+         * @description Send new uploads to the storage of the instance.
+         */
+        InternalStorageIn: {
+            /**
+             * Move Uploads
+             * @default false
+             */
+            move_uploads: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "internal";
         };
         /**
          * InvitationAccept
@@ -4798,6 +4906,47 @@ export interface components {
          */
         TranscriptStatus: "none" | "silent" | "unavailable" | "pending" | "done" | "failed";
         /**
+         * UploadBucketIn
+         * @description An S3 bucket for uploads; omitted keys keep the stored keys of the same bucket.
+         */
+        UploadBucketIn: {
+            /** Access Key */
+            access_key?: string | null;
+            /** Bucket */
+            bucket: string;
+            /**
+             * Endpoint
+             * Format: uri
+             */
+            endpoint: string;
+            /**
+             * Path Style
+             * @default true
+             */
+            path_style: boolean;
+            /**
+             * Region
+             * @default us-east-1
+             */
+            region: string;
+            /** Secret Key */
+            secret_key?: string | null;
+        };
+        /**
+         * UploadBucketReport
+         * @description The result of a bucket test: files that can move and files that the bucket holds.
+         */
+        UploadBucketReport: {
+            /** Already Source */
+            already_source: boolean;
+            /** Existing Files */
+            existing_files: number;
+            /** Existing More */
+            existing_more: boolean;
+            /** Movable Files */
+            movable_files: number;
+        };
+        /**
          * UploadCreate
          * @description A file the client is about to send.
          */
@@ -4895,6 +5044,33 @@ export interface components {
          * @enum {string}
          */
         UploadStatus: "open" | "verifying" | "completed" | "failed" | "aborted";
+        /**
+         * UploadStorageOut
+         * @description The storage of new uploads; `files_elsewhere` counts the uploads in another storage.
+         */
+        UploadStorageOut: {
+            /** Bucket */
+            bucket: string | null;
+            /** Endpoint */
+            endpoint: string | null;
+            /** External Files */
+            external_files: number;
+            /** Files Elsewhere */
+            files_elsewhere: number;
+            /** Moving */
+            moving: boolean;
+            /** Path Style */
+            path_style: boolean | null;
+            /** Region */
+            region: string | null;
+            type: components["schemas"]["UploadStorageType"];
+        };
+        /**
+         * UploadStorageType
+         * @description Whether uploads go to the storage of the instance or to a bucket of the organization.
+         * @enum {string}
+         */
+        UploadStorageType: "internal" | "external";
         /**
          * UsageAmountOut
          * @description A metered amount of one UTC day.
@@ -9297,6 +9473,107 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_upload_storage_api_v1_orgs__org_id__upload_storage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadStorageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_upload_storage_api_v1_orgs__org_id__upload_storage_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InternalStorageIn"] | components["schemas"]["ExternalStorageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadStorageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_upload_bucket_api_v1_orgs__org_id__upload_storage_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadBucketIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadBucketReport"];
+                };
             };
             /** @description Validation Error */
             422: {
