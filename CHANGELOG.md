@@ -78,6 +78,7 @@ This file lists the notable changes of each Framevory release. The format follow
 ### Fixed
 
 - The sidebar keeps its scroll position when you open another page.
+- The list of background jobs shows a name for each type of job.
 
 ## [0.1.0-beta.1] - 2026-12-23
 

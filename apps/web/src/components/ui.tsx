@@ -78,7 +78,7 @@ export function Field({ label, error, hint, children }: FieldProps) {
       {message && (
         <p
           id={messageId}
-          className={`text-xs ${error ? "font-medium text-danger-ink" : "text-muted"}`}
+          className={`text-xs wrap-anywhere ${error ? "font-medium text-danger-ink" : "text-muted"}`}
         >
           {message}
         </p>

@@ -642,6 +642,7 @@
       "upload.delete": "Delete stored upload",
       "uploads.move": "Move uploads to the current storage",
       "source.sync": "Sync source",
+      "sources.schedule": "Plan the syncs of the sources",
       "uploads.cleanup": "Clean up expired uploads",
       "assets.purge": "Purge deleted assets",
       "asset.index": "Index asset",
@@ -650,7 +651,11 @@
       "derivatives.delete": "Delete previews",
       "events.suggest": "Suggest events",
       "assistant.purge": "Delete old assistant conversations",
-      "asset.transcribe": "Transcribe speech"
+      "asset.transcribe": "Transcribe speech",
+      "organization.export": "Export an organization",
+      "organization.purge": "Delete the data of an organization",
+      "exports.expire": "Delete old exports",
+      "usage.snapshot": "Measure the used storage"
     },
     "states": {
       "pending": "Pending",
