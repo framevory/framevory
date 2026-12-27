@@ -133,7 +133,7 @@ export function Alert({
   tone = "error",
   children,
 }: {
-  tone?: "error" | "success" | "info";
+  tone?: "error" | "success" | "info" | "warning";
   children: ReactNode;
 }) {
   const tones = {
@@ -142,6 +142,8 @@ export function Alert({
     success:
       "bg-green-50 text-green-800 ring-green-200 dark:bg-green-950 dark:text-green-200 dark:ring-green-900",
     info: "bg-indigo-50 text-indigo-800 ring-indigo-200 dark:bg-indigo-950 dark:text-indigo-200 dark:ring-indigo-900",
+    warning:
+      "bg-amber-50 text-amber-900 ring-amber-300 dark:bg-amber-950 dark:text-amber-100 dark:ring-amber-800",
   };
   return (
     <div

@@ -47,12 +47,14 @@ function renderAt(
   answer: () => Response,
   assistant = false,
   matches?: () => Response,
+  semantic = true,
+  admin = false,
 ) {
   const calls = mockApi({
-    "GET /api/v1/me": () => Response.json(USER),
+    "GET /api/v1/me": () => Response.json({ ...USER, is_instance_admin: admin }),
     "GET /api/v1/orgs": () => Response.json([ORGANIZATION]),
     [`GET ${ORG}/search/features`]: () =>
-      Response.json({ semantic: true, matching: matches !== undefined, assistant }),
+      Response.json({ semantic, matching: matches !== undefined, assistant }),
     [`POST ${ORG}/search`]: answer,
     [`POST ${ORG}/search/matches`]: matches ?? (() => problem(409, "ai_not_configured")),
     [`POST ${ORG}/assistant`]: () =>
@@ -183,6 +185,7 @@ describe("search page", () => {
     expect(await screen.findByText("95% match")).toBeInTheDocument();
     expect(screen.getByText("Mostra una platja amb onades.")).toBeInTheDocument();
     expect(screen.queryByText(/Only word matches are shown/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Search can miss files/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "walk.jpg" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show results without a percentage" }));
     expect(screen.getByRole("link", { name: "walk.jpg" })).toBeInTheDocument();
@@ -190,6 +193,27 @@ describe("search page", () => {
     expect(await request?.json()).toMatchObject({ query: "platja", parse_query: true });
     await expectAccessible();
   });
+
+  it.each([true, false])(
+    "warns when the AI model alone misses files (admin: %s)",
+    async (admin) => {
+      renderAt(
+        "/app/studio/search?q=platja",
+        () => Response.json(searchOut({ mode: "keyword", query: "platja" })),
+        false,
+        () => Response.json({ matches: [], compared: [WALK.id], complete: false }),
+        false,
+        admin,
+      );
+      const warning = await screen.findByText(/Search can miss files/);
+      const name = "Add an embedding model or increase the number of files.";
+      if (admin) {
+        expect(screen.getByRole("link", { name })).toHaveAttribute("href", "/admin/providers");
+      } else {
+        expect(warning).toHaveTextContent("Ask an instance admin");
+      }
+    },
+  );
 
   it("keeps the results when the comparison fails", async () => {
     renderAt(
