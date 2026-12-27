@@ -17,6 +17,7 @@ from framevory.common.ids import uuid7
 from framevory.connectors.models import ConnectorApp
 from framevory.db.context import allow_invitation_lookup, set_request_context
 from framevory.orgs.models import Group, Invitation, Membership, Organization
+from framevory.search.models import StoredSearchSettings
 
 
 @dataclass(frozen=True)
@@ -208,6 +209,22 @@ async def test_only_instance_admins_write_ai_settings(
     assert await _ids(app_engine, AiConnection.id) == {"openai"}
     assert await _ids(app_engine, AiTaskChoice.model) == {"model"}
     assert await _ids(app_engine, AiInstancePolicy.mode) == {"external"}
+
+
+async def test_only_instance_admins_write_search_settings(
+    app_engine: AsyncEngine, tenants: tuple[Tenant, Tenant]
+) -> None:
+    """Every request can read the search method and only an instance admin can change it."""
+    alpha, _ = tenants
+    entered = insert(StoredSearchSettings).values(id=1, method="ai", compared_files=30)
+    with pytest.raises(DBAPIError, match="row-level security"):
+        await _write_as(app_engine, entered, user_id=alpha.user_id, tenant_id=alpha.org_id)
+    await _write_as(app_engine, entered, instance_admin=True)
+    method = StoredSearchSettings.method
+    assert await _ids(app_engine, method, tenant_id=alpha.org_id) == {"ai"}
+    changed = update(StoredSearchSettings).values(method="embeddings")
+    await _write_as(app_engine, changed, user_id=alpha.user_id, tenant_id=alpha.org_id)
+    assert await _ids(app_engine, method) == {"ai"}
 
 
 async def test_reads_use_transaction_local_context(

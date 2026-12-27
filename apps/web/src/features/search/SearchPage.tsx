@@ -18,7 +18,7 @@ import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatDay, formatDuration } from "../../lib/format";
 import { useCanDownload } from "../../lib/policies";
-import { type Organization, useOrganization } from "../../lib/session";
+import { type Organization, useOrganization, useSession } from "../../lib/session";
 import { momentSearch } from "../library/assets";
 import { AssetGrid } from "../library/AssetGrid";
 import { AssetTile } from "../library/AssetTile";
@@ -89,6 +89,7 @@ function Search({ organization, params }: { organization: Organization; params: 
             organization={organization}
             params={params}
             matching={features.data?.matching ?? false}
+            semantic={features.data?.semantic ?? false}
             onChange={show}
           />
         </div>
@@ -184,11 +185,13 @@ function Results({
   organization,
   params,
   matching,
+  semantic,
   onChange,
 }: {
   organization: Organization;
   params: SearchParams;
   matching: boolean;
+  semantic: boolean;
   onChange: (next: SearchParams) => void;
 }) {
   const { t } = useTranslation();
@@ -269,6 +272,7 @@ function Results({
       )}
       {matches.data ? (
         <>
+          {!matches.data.complete && !semantic && <LimitedWarning />}
           <Matches result={first} matches={matches.data} organization={organization} />
           {(hits.length > 0 || results.hasNextPage) && (
             <OtherResults>
@@ -287,6 +291,24 @@ function Results({
         </>
       )}
     </section>
+  );
+}
+
+/** Warn that the AI model alone did not compare every file, and say who can change this. */
+function LimitedWarning() {
+  const { t } = useTranslation();
+  const admin = useSession().data?.is_instance_admin;
+  return (
+    <Alert tone="warning">
+      {t("search.limited")}{" "}
+      {admin ? (
+        <Link to="/admin/providers" className="font-medium underline">
+          {t("search.limitedChange")}
+        </Link>
+      ) : (
+        t("search.limitedAsk")
+      )}
+    </Alert>
   );
 }
 

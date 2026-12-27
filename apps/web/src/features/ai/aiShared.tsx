@@ -23,6 +23,16 @@ export function Detail({ term, children }: { term: string; children: ReactNode }
   );
 }
 
+/** Say whether a setting comes from the configuration file or from this page. */
+export function Source({ origin }: { origin: Schemas["Origin"] }) {
+  const { t } = useTranslation();
+  return (
+    <Detail term={t("ai.source")}>
+      {t(origin === "config" ? "ai.fromConfig" : "ai.fromPage")}
+    </Detail>
+  );
+}
+
 /** Provider, model, address and key state of an endpoint. */
 export function EndpointSummary({ endpoint }: { endpoint: Endpoint }) {
   const { t } = useTranslation();
@@ -64,8 +74,8 @@ export function useStoreSettings() {
   return async (settings?: Settings) => {
     if (settings) queryClient.setQueryData(["admin-providers"], settings);
     await Promise.all(
-      [...(settings ? [] : ["admin-providers"]), "ai-models", "admin-health"].map((key) =>
-        queryClient.invalidateQueries({ queryKey: [key] }),
+      [...(settings ? [] : ["admin-providers"]), "ai-models", "admin-search", "admin-health"].map(
+        (key) => queryClient.invalidateQueries({ queryKey: [key] }),
       ),
     );
   };

@@ -4,7 +4,9 @@ from uuid import UUID
 
 from pydantic import Field, StringConstraints, model_validator
 
+from framevory.ai.instance import Origin
 from framevory.media.models import SegmentKind
+from framevory.search.methods import MAX_COMPARED_FILES, MIN_COMPARED_FILES, SearchMethod
 from framevory.search.query import MediaKind, Orientation, ParsedFilter, SearchFilters
 from framevory.search.service import MatchedField, SearchMode
 from framevory_api.schemas import ApiModel
@@ -137,6 +139,25 @@ class SearchFeaturesOut(ApiModel):
     semantic: bool
     matching: bool
     assistant: bool
+
+
+class SearchSettingsIn(ApiModel):
+    """The search method and how many files the AI model compares for one search."""
+
+    method: SearchMethod
+    compared_files: int = Field(ge=MIN_COMPARED_FILES, le=MAX_COMPARED_FILES)
+
+
+class SearchSettingsOut(ApiModel):
+    """The search settings of the instance and what decides whether they fit."""
+
+    editable: bool
+    origin: Origin
+    method: SearchMethod
+    compared_files: int
+    embeddings_ready: bool
+    ai_ready: bool
+    largest_library: int
 
 
 class AssistantRequestBody(ApiModel):

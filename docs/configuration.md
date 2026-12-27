@@ -447,19 +447,22 @@ scenes, so a video gets no more weight than an image.
 
 | Key | Default | Meaning |
 |---|---|---|
+| `method` | `combined` | What finds files by meaning: `combined` (embeddings and the comparison of the AI model), `embeddings` or `ai`. See [Search method](administration.md#search-method). |
 | `min_similarity` | `0.3` | Lowest cosine similarity for a match by meaning. The correct value depends on the embedding model: with `nomic-embed-text`, unrelated assets also pass `0.3`. If unrelated assets show in the results, increase the value and test it with `framevory-admin search evaluate`. |
 | `rrf_k` | `60` | Constant of reciprocal rank fusion. Larger values give lower ranks more weight. |
 | `max_candidates` | `200` | Results that each method keeps before fusion. |
 | `query_timeout_seconds` | `5` | Time that a search waits for the vector of its text. After it, the search uses only word matches. The provider call continues, so that a model that loads slowly becomes ready and the vector goes into the cache. |
 | `query_cache_seconds` | `600` | Time that Redis keeps the vector of a search text and the comparison of the model. `0` turns the cache off. |
-| `matching.enabled` | `true` | Let the model of the `assistant` task compare each search with the descriptions and give percentages. |
-| `matching.max_candidates` | `30` | Files that the model compares for one search. If more files pass the filters, a first request asks the model for related words, and the nearest files are compared. A larger value finds more, but costs more and takes longer. |
+| `matching.max_candidates` | `30` | Files that the model of the `assistant` task compares for one search, from 5 to 200. If more files pass the filters, a first request asks the model for related words, and the nearest files are compared. A larger value finds more, but costs more and takes longer. |
 | `matching.min_percent` | `40` | Lowest percentage that shows in the results. |
 | `matching.timeout_seconds` | `60` | Time that a comparison can take. After it, the page keeps the usual results. |
 | `assistant.max_tool_rounds` | `3` | Searches that the assistant can make for one question. |
 | `assistant.max_results` | `12` | Results of each assistant search. |
 | `assistant.history_messages` | `20` | Earlier messages that the assistant gets with a question. |
 | `assistant.retention_days` | `30` | Days after the last question before Framevory deletes a conversation. |
+
+What an instance admin selects on **Instance > AI providers** replaces `method` and
+`matching.max_candidates`. `ai.editable: false` locks them.
 
 Word matches use English word forms. The assistant and the comparison need the `assistant` AI
 task. A comparison needs about 350 input tokens for each file, so a small and fast model keeps

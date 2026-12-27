@@ -324,6 +324,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Settings
+         * @description Show the search method, the models that it can use and the size of the largest library.
+         */
+        get: operations["search_settings_api_v1_admin_search_get"];
+        /**
+         * Set Search Settings
+         * @description Select the search method and how many files the AI model compares.
+         */
+        put: operations["set_search_settings_api_v1_admin_search_put"];
+        post?: never;
+        /**
+         * Delete Search Settings
+         * @description Return to the search settings of the configuration file.
+         */
+        delete: operations["delete_search_settings_api_v1_admin_search_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -4794,6 +4822,12 @@ export interface components {
             matches: components["schemas"]["SearchMatchOut"][];
         };
         /**
+         * SearchMethod
+         * @description What finds files by meaning; every method also uses the words of the search.
+         * @enum {string}
+         */
+        SearchMethod: "combined" | "embeddings" | "ai";
+        /**
          * SearchMode
          * @description How a search found its results.
          * @enum {string}
@@ -4838,6 +4872,33 @@ export interface components {
              * @default
              */
             query: string;
+        };
+        /**
+         * SearchSettingsIn
+         * @description The search method and how many files the AI model compares for one search.
+         */
+        SearchSettingsIn: {
+            /** Compared Files */
+            compared_files: number;
+            method: components["schemas"]["SearchMethod"];
+        };
+        /**
+         * SearchSettingsOut
+         * @description The search settings of the instance and what decides whether they fit.
+         */
+        SearchSettingsOut: {
+            /** Ai Ready */
+            ai_ready: boolean;
+            /** Compared Files */
+            compared_files: number;
+            /** Editable */
+            editable: boolean;
+            /** Embeddings Ready */
+            embeddings_ready: boolean;
+            /** Largest Library */
+            largest_library: number;
+            method: components["schemas"]["SearchMethod"];
+            origin: components["schemas"]["Origin"];
         };
         /**
          * SegmentKind
@@ -6088,6 +6149,77 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    search_settings_api_v1_admin_search_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchSettingsOut"];
+                };
+            };
+        };
+    };
+    set_search_settings_api_v1_admin_search_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_search_settings_api_v1_admin_search_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

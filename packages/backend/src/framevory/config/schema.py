@@ -12,6 +12,7 @@ from framevory.ai.registry import (
     provider_allowed,
     provider_supports,
 )
+from framevory.search.methods import MAX_COMPARED_FILES, MIN_COMPARED_FILES, SearchMethod
 
 SCHEMA_VERSION = 1
 
@@ -293,15 +294,15 @@ class AssistantConfig(StrictModel):
 class MatchingConfig(StrictModel):
     """Comparison of a search with asset descriptions by the assistant model."""
 
-    enabled: bool = True
-    max_candidates: int = Field(default=30, ge=5, le=100)
+    max_candidates: int = Field(default=30, ge=MIN_COMPARED_FILES, le=MAX_COMPARED_FILES)
     min_percent: int = Field(default=40, ge=1, le=100)
     timeout_seconds: float = Field(default=60.0, gt=0, le=600)
 
 
 class SearchConfig(StrictModel):
-    """Ranking, relevance threshold and query embedding of hybrid search."""
+    """Method, ranking, relevance threshold and query embedding of search."""
 
+    method: SearchMethod = SearchMethod.COMBINED
     rrf_k: int = Field(default=60, ge=1, le=1000)
     min_similarity: float = Field(default=0.3, ge=-1.0, le=1.0)
     max_candidates: int = Field(default=200, ge=10, le=2000)

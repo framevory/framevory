@@ -80,6 +80,15 @@ const INSTANCE = {
     },
   ],
 };
+const SEARCH = {
+  editable: true,
+  origin: "config",
+  method: "combined",
+  compared_files: 30,
+  embeddings_ready: false,
+  ai_ready: true,
+  largest_library: 1240,
+};
 const ORG_AI = {
   mode: "hybrid",
   endpoints: [LOCAL],
@@ -124,6 +133,7 @@ function renderPage(path: string, handlers: Parameters<typeof mockApi>[0] = {}) 
     "GET /api/v1/me": () => Response.json({ ...USER, is_instance_admin: true }),
     "GET /api/v1/orgs": () => Response.json([ORGANIZATION]),
     "GET /api/v1/admin/providers": () => Response.json(INSTANCE),
+    "GET /api/v1/admin/search": () => Response.json(SEARCH),
     [`GET ${ORG}/ai`]: () => Response.json(ORG_AI),
     ...handlers,
   });
@@ -277,11 +287,64 @@ describe("AI providers", () => {
     });
   });
 
+  it("warns about a large library and compares more files", async () => {
+    const calls = renderPage("/admin/providers", {
+      "PUT /api/v1/admin/search": () =>
+        Response.json({ ...SEARCH, origin: "database", method: "ai", compared_files: 200 }),
+    });
+    const card = await findCard("Search method");
+    expect(await card.findByText("Embeddings and AI comparison")).toBeInTheDocument();
+    expect(card.getByText(/No embedding model is configured/)).toBeInTheDocument();
+    expect(card.getByText(/1,240 files, but the AI model compares only 30/)).toHaveTextContent(
+      "Add an embedding model in the configuration file, or increase the number of files.",
+    );
+    fireEvent.click(card.getByRole("button", { name: "Edit the search method" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getAllByText("Pros")).toHaveLength(3);
+    expect(dialog.getByRole("radio", { name: "Embeddings only" })).toBeDisabled();
+    expect(dialog.getByText(/up to about 10,500 tokens/)).toBeInTheDocument();
+    await expectAccessible();
+    fireEvent.click(dialog.getByRole("radio", { name: "AI comparison only" }));
+    const files = dialog.getByLabelText("Files that the AI model compares for one search");
+    fireEvent.change(files, { target: { value: "500" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    expect(dialog.getByText("Enter a whole number from 5 to 200.")).toBeInTheDocument();
+    expect(calls.some((request) => request.method === "PUT")).toBe(false);
+    fireEvent.change(files, { target: { value: "200" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    expect(await card.findByText("200 files for each search")).toBeInTheDocument();
+    const saved = calls.find((request) => request.method === "PUT");
+    expect(await saved?.json()).toEqual({ method: "ai", compared_files: 200 });
+  });
+
+  it("does not warn when embeddings search the complete library", async () => {
+    const ready = { ...SEARCH, embeddings_ready: true };
+    const calls = renderPage("/admin/providers", {
+      "GET /api/v1/admin/search": () => Response.json(ready),
+      "PUT /api/v1/admin/search": () =>
+        Response.json({ ...ready, origin: "database", method: "embeddings" }),
+    });
+    const card = await findCard("Search method");
+    fireEvent.click(await card.findByRole("button", { name: "Edit the search method" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(screen.queryByText(/Search can miss files/)).not.toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("radio", { name: "AI comparison only" }));
+    expect(dialog.getByText(/Select Embeddings and AI comparison, or increase/)).toBeVisible();
+    fireEvent.click(dialog.getByRole("radio", { name: "Embeddings only" }));
+    expect(dialog.queryByLabelText(/Files that the AI model compares/)).not.toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    expect(await card.findByText("Embeddings only")).toBeInTheDocument();
+    const saved = calls.find((request) => request.method === "PUT");
+    expect(await saved?.json()).toEqual({ method: "embeddings", compared_files: 30 });
+  });
+
   it("shows locked settings without buttons that change them", async () => {
     renderPage("/admin/providers", {
       "GET /api/v1/admin/providers": () => Response.json({ ...INSTANCE, editable: false }),
+      "GET /api/v1/admin/search": () => Response.json({ ...SEARCH, editable: false }),
     });
     expect(await screen.findByText(/The configuration file locks these settings/)).toBeVisible();
+    expect(await screen.findByText("30 files for each search")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^(Edit|Connect)/ })).not.toBeInTheDocument();
   });
 

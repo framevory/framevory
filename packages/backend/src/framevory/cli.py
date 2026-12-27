@@ -50,6 +50,7 @@ from framevory.provisioning.tokens import ServiceTokenService
 from framevory.quotas.service import QuotaService
 from framevory.search.admin import GOLD_FILE, activate, backfill, evaluate, profile_coverage
 from framevory.search.service import QueryEmbedder, SearchService
+from framevory.search.settings import SearchSettingsLoader
 from framevory.storage.managed import managed_location
 from framevory.storage.s3 import open_bucket
 from framevory.system.setup import SetupRequest, SetupService
@@ -431,7 +432,9 @@ async def _search_evaluate(
         return 1
     async with _ai_runtime(config, secrets) as (sessions, ai, redis):
         service = SearchService(
-            config.search, QueryEmbedder(ai.gateway, redis, config.search, configured)
+            config.search,
+            QueryEmbedder(ai.gateway, redis, config.search, configured),
+            SearchSettingsLoader(config.search, editable=config.ai.editable),
         )
         print("profile	queries	recall@20	ndcg@20	keyword_fallbacks")
         for name in [args.profile] if args.profile else configured:

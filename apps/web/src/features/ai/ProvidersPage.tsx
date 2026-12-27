@@ -6,15 +6,16 @@ import { Alert, Button, Card, PageHeader, Spinner } from "../../components/ui";
 import { api, unwrap, type Schemas } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatBytes } from "../../lib/format";
-import { Detail, EndpointSummary, type Settings, type Task, TASKS } from "./aiShared";
+import { Detail, EndpointSummary, type Settings, Source, type Task, TASKS } from "./aiShared";
 import { ConnectionsCard } from "./ConnectionsCard";
 import { HealthResults } from "./HealthResults";
 import { PolicyDialog } from "./PolicyDialog";
+import { SearchMethodCard } from "./SearchMethodCard";
 import { TaskDialog } from "./TaskDialog";
 
 type InstanceTask = Schemas["InstanceTaskOut"];
 
-/** AI providers of the instance, the model of each task and the policy; instance admins. */
+/** AI providers of the instance, the tasks, the search method and the policy; instance admins. */
 export function ProvidersPage() {
   const { t } = useTranslation();
   const settings = useQuery({
@@ -34,6 +35,7 @@ export function ProvidersPage() {
         {TASKS.map((task) => (
           <InstanceTaskCard key={task} settings={data} task={task} />
         ))}
+        <SearchMethodCard settings={data} />
         <PolicyCard settings={data} />
       </div>
     </>
@@ -101,16 +103,6 @@ function InstanceTaskCard({ settings, task }: { settings: Settings; task: Task }
         />
       )}
     </Card>
-  );
-}
-
-/** Say whether a setting comes from the configuration file or from this page. */
-function Source({ origin }: { origin: Schemas["Origin"] }) {
-  const { t } = useTranslation();
-  return (
-    <Detail term={t("ai.source")}>
-      {t(origin === "config" ? "ai.fromConfig" : "ai.fromPage")}
-    </Detail>
   );
 }
 

@@ -332,7 +332,8 @@
     "ai_task_fixed": "The search model is set in the configuration file.",
     "ai_model_refused": "The model did not pass the test, so nothing changed. {{detail}}",
     "ai_mode_in_use": "A task uses a provider that this mode does not permit. Change the task first. ({{detail}})",
-    "ai_settings_locked": "The configuration file locks the AI settings."
+    "ai_settings_locked": "The configuration file locks the AI settings.",
+    "search_model_missing": "This search method needs a model that is not configured."
   },
   "library": {
     "chooseFiles": "Choose files to upload",
@@ -675,7 +676,67 @@
     "allowOverridesHint": "Organization admins can then use their own account for a task.",
     "approvedEndpointsHint": "Organizations can use self-hosted and other services only at these addresses. Write one address on each line.",
     "source": "Source",
-    "confirmPolicyConfig": "Remove the policy of this page? The policy of the configuration file applies again."
+    "confirmPolicyConfig": "Remove the policy of this page? The policy of the configuration file applies again.",
+    "search": {
+      "title": "Search method",
+      "hint": "Search always uses the words of names and descriptions. The method selects what also finds files by meaning.",
+      "edit": "Edit the search method",
+      "choose": "Select what finds files by meaning.",
+      "method": "Method",
+      "methods": {
+        "combined": {
+          "name": "Embeddings and AI comparison",
+          "description": "Embeddings find the nearest files in the library. The AI model then compares them with the search."
+        },
+        "embeddings": {
+          "name": "Embeddings only",
+          "description": "Embeddings find files with a similar meaning. The AI model does not compare files."
+        },
+        "ai": {
+          "name": "AI comparison only",
+          "description": "Words select the files, and the AI model compares them with the search."
+        }
+      },
+      "pros": "Pros",
+      "cons": "Cons",
+      "points": {
+        "checked": "Best for a large library: it looks at all files, and the AI model checks the nearest ones.",
+        "language": "Understands sentences, typing errors and other languages.",
+        "percent": "Shows a percentage and a reason for each file.",
+        "resilient": "Continues to work when one of the models does not answer.",
+        "twoModels": "Needs an embedding model and an assistant model.",
+        "cost": "Each new search costs tokens of the AI model.",
+        "slow": "The percentages show after some seconds.",
+        "sends": "Sends the descriptions of the compared files to the AI provider.",
+        "fast": "Shows the results at once.",
+        "cheap": "Each search costs very little.",
+        "complete": "Looks at all files, also in a very large library.",
+        "embeddingModel": "Needs an embedding model, which also makes a vector for each file.",
+        "loose": "Can show files that are only a little similar.",
+        "noPercent": "Shows no percentages and no reasons.",
+        "oneModel": "Needs no embedding model.",
+        "limit": "Compares only the selected number of files, so it can miss files in a large library."
+      },
+      "needsAssistant": "Select a provider for the Assistant task first.",
+      "needsEmbeddings": "Add an embedding model in the configuration file first.",
+      "active": {
+        "embeddings": "No assistant model is configured. Search uses only the embeddings now.",
+        "ai": "No embedding model is configured. Search uses only the AI comparison now.",
+        "words": "The models for this method are not configured. Search uses only words now."
+      },
+      "files": "Files that the AI model compares",
+      "filesValue_one": "{{count}} file for each search",
+      "filesValue_other": "{{count}} files for each search",
+      "filesLabel": "Files that the AI model compares for one search",
+      "filesHint": "From {{min}} to {{max}}. More files find more, but each search costs more and takes longer.",
+      "filesInvalid": "Enter a whole number from {{min}} to {{max}}.",
+      "tokens": "Each new search sends up to about {{tokens}} tokens to the AI model.",
+      "price": "With your input price, this is about {{cost}}.",
+      "tooLarge": "The largest library has {{library}} files, but the AI model compares only {{files}} files for one search. Search can miss files.",
+      "selectCombined": "Select Embeddings and AI comparison, or increase the number of files.",
+      "addEmbeddings": "Add an embedding model in the configuration file, or increase the number of files.",
+      "confirmConfig": "Remove the search method of this page? The method of the configuration file applies again."
+    }
   },
   "usage": {
     "title": "Usage of {{organization}}",
@@ -771,6 +832,9 @@
     "comparedAll_other": "The AI model compared your search with {{count}} files.",
     "comparedNear_one": "The AI model compared your search with the nearest file.",
     "comparedNear_other": "The AI model compared your search with the {{count}} nearest files.",
+    "limited": "Your library has more files than the AI model compares for one search. Search can miss files.",
+    "limitedAsk": "Ask an instance admin to add an embedding model or to increase the number of files.",
+    "limitedChange": "Add an embedding model or increase the number of files.",
     "matchingPrivacy": "Framevory sends the search and the descriptions to the AI provider of your organization. AI answers can contain errors.",
     "percent": "{{percent}}% match",
     "others": "Results without a percentage",

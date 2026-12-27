@@ -10,8 +10,9 @@ from httpx import AsyncClient, Response
 from fake_ai import FakeProvider, scene
 from framevory.config.schema import MatchingConfig
 from framevory.search.matching import SearchMatcher
+from framevory.search.settings import SearchSettingsLoader
 from framevory_api.services import Services
-from integration.search_support import add_library, alpha_members, names, search
+from integration.search_support import LIBRARY, add_library, alpha_members, names, search
 from integration.support import ClientFactory, MakeUser, run_jobs, sign_in, upload_file
 from media_files import jpeg
 
@@ -31,11 +32,11 @@ def _rated(result: dict[str, Any]) -> list[tuple[str, int]]:
     return [(match["hit"]["asset"]["name"], match["percent"]) for match in result["matches"]]
 
 
-def _use_settings(app: FastAPI, **settings: Any) -> None:
-    """Replace the matching settings of a running application."""
+def _compare_files(app: FastAPI, count: int) -> None:
+    """Let the model compare fewer files than an admin can select."""
     services = cast("Services", app.state.services)
     config = services.config.search.model_copy(
-        update={"matching": MatchingConfig.model_construct(**settings)}
+        update={"matching": MatchingConfig.model_construct(max_candidates=count)}
     )
     matcher = SearchMatcher(
         config,
@@ -44,6 +45,7 @@ def _use_settings(app: FastAPI, **settings: Any) -> None:
         services.ai.gateway,
         services.redis,
         services.search,
+        SearchSettingsLoader(config, editable=False),
     )
     app.state.services = replace(services, matcher=matcher)
 
@@ -87,13 +89,31 @@ async def test_large_selections_use_related_words(
     root, viewer, alpha = await alpha_members(search_clients, make_user)
     await add_library(search_app, root, alpha)
     fake_provider.embeddings.mock(return_value=Response(400, json={"error": {"message": "no"}}))
-    _use_settings(search_app, max_candidates=2)
+    _compare_files(search_app, 2)
     fake_provider.matcher.words = ["beach"]
 
     assert names(await search(viewer, alpha, "platja")) == []
     found = await _matches(viewer, alpha, "platja")
     assert _rated(found) == [("beach-holiday.jpg", 100)]
     assert (len(found["compared"]), found["complete"]) == (1, False)
+
+
+async def test_many_files_are_compared_in_batches(
+    search_app: FastAPI,
+    search_clients: ClientFactory,
+    make_user: MakeUser,
+    fake_provider: FakeProvider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each batch has its own numbers, and the results come back as one list."""
+    root, viewer, alpha = await alpha_members(search_clients, make_user)
+    await add_library(search_app, root, alpha)
+    monkeypatch.setattr("framevory.search.matching.BATCH_FILES", 2)
+    calls = fake_provider.chat.call_count
+    found = await _matches(viewer, alpha, "description")
+    assert fake_provider.chat.call_count == calls + 2
+    assert sorted(_rated(found)) == sorted((name, 100) for name, *_ in LIBRARY)
+    assert (len(found["compared"]), found["complete"]) == (3, True)
 
 
 async def test_matches_never_show_hidden_assets(
@@ -131,7 +151,7 @@ async def test_matches_never_show_hidden_assets(
     assert (unprotected.status_code, unprotected.json()["code"]) == (403, "csrf_failed")
 
 
-async def test_unusable_answers_and_the_off_switch(
+async def test_unusable_answers_become_an_error(
     search_app: FastAPI,
     search_clients: ClientFactory,
     make_user: MakeUser,
@@ -149,9 +169,3 @@ async def test_unusable_answers_and_the_off_switch(
     path = f"orgs/{alpha}/search/matches"
     refused = await viewer.post(path, json={"query": "fast car"})
     assert (refused.status_code, refused.json()["code"]) == (502, "ai_invalid_output")
-
-    _use_settings(search_app, enabled=False)
-    off = await viewer.post(path, json={"query": "car"})
-    assert (off.status_code, off.json()["code"]) == (409, "ai_not_configured")
-    features = (await viewer.get(f"orgs/{alpha}/search/features")).json()
-    assert (features["matching"], features["assistant"]) == (False, True)
