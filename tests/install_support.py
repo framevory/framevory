@@ -11,6 +11,17 @@ OPENAI_AI: dict[str, Any] = {
     "api_key": "sk-test-key",
     "models": {"vision": "vision-model", "embedding": "embed-model", "embedding_dimensions": 8},
 }
+TWO_PROVIDERS: dict[str, Any] = {
+    "provider": "anthropic",
+    "api_key": "sk-main-key",
+    "models": {"vision": "chat-model", "assistant": "chat-model"},
+    "search": {
+        "provider": "openai",
+        "api_key": "sk-search-key",
+        "model": "embed-model",
+        "dimensions": 8,
+    },
+}
 
 
 def answers(**changes: Any) -> InstallAnswers:

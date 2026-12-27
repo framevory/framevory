@@ -6,7 +6,7 @@ import pytest
 from framevory.install.answers import InstallAnswers
 from framevory.install.defaults import current_defaults, stored_secrets
 from framevory.install.files import InstallDir
-from install_support import OPENAI_AI, answers, install
+from install_support import OPENAI_AI, TWO_PROVIDERS, answers, install
 
 
 @pytest.fixture
@@ -69,6 +69,7 @@ def test_defaults_repeat_the_earlier_answers(folder: InstallDir) -> None:
         "storage_access_key": True,
         "storage_secret_key": True,
         "ai_default": True,
+        "ai_search": False,
         "backup_target": True,
         "backup_s3_access_key": False,
         "google_drive_client_secret": False,
@@ -84,6 +85,36 @@ def test_custom_ai_settings_are_kept_as_they_are(folder: InstallDir) -> None:
     install(folder, ai=OPENAI_AI)
     models = {**OPENAI_AI["models"], "embedding": "embed-v2"}
     install(folder, ai={"provider": "openai", "models": models})
+
+    assert current_defaults(folder)["ai"] == {"keep": True}
+
+
+def test_a_second_provider_for_search_is_a_default(folder: InstallDir) -> None:
+    """Two providers are offered again, each without its key."""
+    install(folder, ai=TWO_PROVIDERS)
+
+    defaults = current_defaults(folder)["ai"]
+
+    assert defaults == {
+        "provider": "anthropic",
+        "models": {"vision": "chat-model", "assistant": "chat-model"},
+        "search": {
+            "provider": "openai",
+            "model": "embed-model",
+            "dimensions": 8,
+            "profile": "openai-embed-model-8",
+        },
+    }
+    assert stored_secrets(folder)["ai_search"]
+    install(folder, ai=defaults)
+    assert current_defaults(folder)["ai"] == defaults
+
+
+def test_other_secrets_keep_the_ai_settings(folder: InstallDir) -> None:
+    """A key that the installer does not store keeps the settings as they are."""
+    install(folder, ai=TWO_PROVIDERS)
+    text = folder.config_path.read_text(encoding="utf-8")
+    folder.config_path.write_text(text.replace("ai_search", "my_own_key"), encoding="utf-8")
 
     assert current_defaults(folder)["ai"] == {"keep": True}
 

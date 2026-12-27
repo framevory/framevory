@@ -2,6 +2,7 @@ from typing import Any
 
 from framevory.install.files import InstallDir
 from framevory.install.render import (
+    AI_SEARCH_SECRET,
     AI_SECRET,
     BACKUP_S3_ACCESS,
     BACKUP_TARGET,
@@ -14,31 +15,47 @@ STORED_SECRETS = (
     "storage_access_key",
     "storage_secret_key",
     AI_SECRET,
+    AI_SEARCH_SECRET,
     BACKUP_TARGET,
     BACKUP_S3_ACCESS,
 )
 
 
+def _provider(tasks: list[dict[str, Any]], secret: str) -> dict[str, Any] | None:
+    """Return the one provider of some tasks, or nothing when the questions cannot express it."""
+    used = {(task.get("provider"), task.get("base_url")) for task in tasks}
+    secrets = {task.get("secret_ref") for task in tasks} - {None, secret}
+    if len(used) != 1 or secrets or any(task.get("fallback") for task in tasks):
+        return None
+    provider, base_url = used.pop()
+    return {"provider": provider, **({"base_url": base_url} if base_url else {})}
+
+
 def _ai(section: dict[str, Any]) -> dict[str, Any]:
-    """Describe AI settings as answers when one provider serves every task."""
-    tasks: dict[str, Any] = section.get("tasks") or {}
+    """Describe AI settings as answers: one provider, and a second one only for search."""
+    tasks: dict[str, Any] = dict(section.get("tasks") or {})
     if not tasks:
         return {}
-    providers = {task.get("provider") for task in tasks.values()}
-    base_urls = {task.get("base_url") for task in tasks.values()}
-    custom = len(providers) > 1 or len(base_urls) > 1 or section.get("embedding_next")
-    if custom or any(task.get("fallback") for task in tasks.values()):
-        return {"keep": True}
-    models: dict[str, Any] = {name: task["model"] for name, task in tasks.items()}
+    custom = {"keep": True}
+    if section.get("embedding_next"):
+        return custom
     embedding = tasks.get("embedding")
-    if embedding:
-        models["embedding_dimensions"] = embedding.get("dimensions")
-        models["embedding_profile"] = embedding.get("profile")
-    answers: dict[str, Any] = {"provider": providers.pop(), "models": models}
-    base_url = base_urls.pop()
-    if base_url:
-        answers["base_url"] = base_url
-    return answers
+    models: dict[str, Any] = {name: task["model"] for name, task in tasks.items()}
+    same = _provider(list(tasks.values()), AI_SECRET)
+    if same is not None:
+        if embedding:
+            models["embedding_dimensions"] = embedding.get("dimensions")
+            models["embedding_profile"] = embedding.get("profile")
+        return {**same, "models": models}
+    if embedding is None:
+        return custom
+    main = _provider([task for name, task in tasks.items() if name != "embedding"], AI_SECRET)
+    search = _provider([embedding], AI_SEARCH_SECRET)
+    if main is None or search is None:
+        return custom
+    models.pop("embedding")
+    details = {key: embedding.get(key) for key in ("model", "dimensions", "profile")}
+    return {**main, "models": models, "search": {**search, **details}}
 
 
 def _connectors(section: dict[str, Any]) -> dict[str, Any]:
