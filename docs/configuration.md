@@ -287,8 +287,20 @@ The AI gateway sends work to providers for four tasks: image descriptions (`visi
 embeddings (`embedding`), the assistant (`assistant`) and transcription (`transcription`).
 A task without configuration is not available; other features continue to work.
 
+There are two ways to set up the providers:
+
+- Instance admins enter them on **Instance > AI providers**. Framevory stores the keys
+  encrypted. A restart is not necessary. See [Administration](administration.md#ai-providers).
+- The installer asks for the first provider and writes it here. You can also write the
+  providers yourself. Then restart Framevory.
+
+A provider, a task or a policy from the page replaces the one in this file. If an instance
+admin removes it, the one in this file is used again. The `embedding` task and the limits come
+only from this file. With `editable: false`, Framevory uses only this file and locks the page.
+
 ```yaml
 ai:
+  editable: true
   mode: external
   tasks:
     vision:
@@ -311,7 +323,7 @@ ai:
 
 | Mode | Providers | Use |
 |---|---|---|
-| `external` | OpenAI, Gemini, Anthropic | No GPU on the server. Media and text go to the hosted providers. |
+| `external` | All except Ollama and vLLM | No GPU on the server. Media and text go to the hosted providers. |
 | `local` | Ollama, vLLM | Inference stays on servers that you run. |
 | `hybrid` | All | Hosted and self-hosted providers. |
 
@@ -325,16 +337,23 @@ mode. The gateway checks the mode again before each request.
 | `openai` | vision, embedding, assistant, transcription | `https://api.openai.com/v1`, or `base_url` |
 | `gemini` | vision, embedding, assistant | `https://generativelanguage.googleapis.com/v1beta`, or `base_url` |
 | `anthropic` | vision, assistant | `https://api.anthropic.com/v1`, or `base_url` |
+| `xai` | vision, assistant | `https://api.grok.com/v1`, or `base_url` |
+| `meta` | vision, assistant | `https://api.meta.ai/v1`, or `base_url` |
+| `mistral` | vision, assistant | `https://api.mistral.ai/v1`, or `base_url` |
+| `deepseek` | vision, assistant | `https://api.deepseek.com`, or `base_url` |
+| `openrouter` | vision, embedding, assistant | `https://openrouter.ai/api/v1`, or `base_url` |
 | `ollama` | vision, embedding, assistant | `base_url` is required, for example `http://ollama:11434` |
 | `vllm` | vision, embedding, assistant, transcription | `base_url` is required, for example `http://vllm:8000/v1` |
+| `other` | vision, embedding, assistant, transcription | `base_url` is required, for example `https://ai.example.com/v1` |
 
 The table shows what the Framevory adapter can send. The model that you select must also
-support the task. `vllm` uses the OpenAI-compatible API, so you can also use it for other
-servers with that API. Transcription needs segment timestamps: the server must return
-`verbose_json` with `segments`. Ollama accepts JPEG and PNG images only.
+support the task. `other` is for every service with the OpenAI API. Framevory sends it only
+the parameters that most of these services accept. Use `vllm` when you run such a server
+yourself: `local` mode permits it. Transcription needs segment timestamps: the server must
+return `verbose_json` with `segments`. Ollama accepts JPEG and PNG images only.
 
-Hosted providers need `secret_ref`. Self-hosted providers need `base_url`; `secret_ref` is
-optional for them.
+Hosted providers need `secret_ref`. For `ollama`, `vllm` and `other`, `secret_ref` is
+optional.
 
 Ollama unloads a model when it needs the memory for another model. Then the next search waits
 until the embedding model loads again, and a search that waits longer than
@@ -387,7 +406,7 @@ commands that fill, measure and activate the new profile.
 |---|---|---|
 | `allow_org_overrides` | `false` | Let organization admins choose their own provider for vision, assistant and transcription. |
 | `org_providers` | none | Providers that organizations can choose. They must be allowed by the mode. |
-| `org_endpoints` | none | Addresses that organizations can use. Self-hosted providers need one of them. |
+| `org_endpoints` | none | Addresses that organizations can use. `ollama`, `vllm` and `other` need one of them. |
 
 Embeddings always use the instance model, so that all search vectors stay compatible.
 Framevory encrypts organization API keys and never shows them again. An organization

@@ -73,6 +73,11 @@ response does not show whether a resource exists in another organization.
 | 409 | `job_not_failed` | Only failed jobs can be retried. |
 | 409 | `job_not_active` | Only waiting or running jobs can be cancelled. |
 | 409 | `ai_not_configured` | No AI provider is configured for the task, or its secret is missing. |
+| 409 | `ai_settings_locked` | `ai.editable: false` in the configuration file locks the AI settings. |
+| 409 | `ai_connection_exists` | The hosted provider is already connected. Change that connection. |
+| 409 | `ai_connection_in_file` | The connection is in the configuration file. Remove it there. |
+| 409 | `ai_connection_in_use` | A task uses the connection. Change the task first. |
+| 409 | `ai_mode_in_use` | A task uses a provider that the mode does not allow. Change the task first. |
 | 409 | `edit_conflict` | Someone changed the item after you read it. Read it again and use the new `revision`. |
 | 409 | `collection_name_taken` | A collection with this name exists. |
 | 409 | `directory_ref_taken` | Another person has this directory reference. |
@@ -116,7 +121,11 @@ response does not show whether a resource exists in another organization.
 | 422 | `digest_required` | Send the SHA-256 of the part in a `Content-Digest` header. |
 | 422 | `checksum_mismatch` | The data does not match its SHA-256. |
 | 422 | `endpoint_required` | The AI provider needs an address. |
+| 422 | `endpoint_fixed` | The address of a hosted AI provider cannot change. Use the provider `other`. |
 | 422 | `api_key_required` | The AI provider needs an API key. |
+| 422 | `api_key_invalid` | The API key has spaces or other characters that a key cannot have. |
+| 422 | `ai_model_refused` | A model did not pass the test, so the task did not change. The detail has the reason. |
+| 422 | `ai_task_fixed` | Only the configuration file sets the embedding model. |
 | 422 | `ai_capability_unsupported` | The AI provider cannot do this task. |
 | 422 | `ai_input_unsupported` | The AI provider does not accept this input, for example an image format. |
 | 422 | `ai_input_too_large` | The input is larger than `max_input_bytes` of the task. |

@@ -19,6 +19,13 @@ This file lists the notable changes of each Framevory release. The format follow
 - Organization admins select the storage of uploads on the **Sources** page: the internal S3
   storage or an external S3 bucket. Framevory tests the bucket, and can move the current
   uploads and add the photos that are already in the bucket.
+- Instance admins change the AI providers on **Instance > AI providers**, without a restart:
+  the keys, the model of each task, fallbacks, prices, the mode and the organization policy.
+  The list of models comes from the provider. Framevory tests each model before it saves.
+  `ai.editable: false` in the configuration file locks the page.
+- New AI providers: xAI, Meta, Mistral, DeepSeek, OpenRouter, and **Other service** for every
+  service with the OpenAI API.
+- Organization admins select the model of their own AI provider from a list.
 
 ### Changed
 

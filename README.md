@@ -11,7 +11,8 @@ Framevory is being built to:
 
 - Index images (including RAW and SVG) and videos from local folders, S3-compatible storage,
   Google Drive, OneDrive and SharePoint. Originals stay where they are.
-- Describe media with the AI provider you choose: OpenAI, Gemini, Anthropic, Ollama or vLLM.
+- Describe media with the AI provider you choose: Anthropic, OpenAI, Gemini, xAI, Meta,
+  Mistral, DeepSeek, OpenRouter, Ollama, vLLM or another service with the OpenAI API.
   No GPU is required when you use an external provider.
 - Find assets with natural-language search that combines keyword and semantic retrieval, and
   return video timestamps.
@@ -37,7 +38,7 @@ See [Installation](docs/installation.md) and [Operations](docs/operations.md).
 Some integrations have only automatic tests with prepared answers or fake servers. Nobody has
 tested them with the real service yet:
 
-- **AI providers:** OpenAI, Gemini, Anthropic and vLLM
+- **AI providers:** every provider except Ollama
 - **Cloud folders:** Google Drive, OneDrive and SharePoint
 - **Sign-in:** OpenID Connect
 

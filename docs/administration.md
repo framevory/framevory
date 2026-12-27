@@ -431,22 +431,46 @@ Keep the previous model in the configuration until you do not need to go back.
 
 ## AI providers
 
-Instance admins see the AI configuration on **Instance > AI providers**: the mode, the
-provider and model of each task, the limits, the prices and the organization policy.
+Instance admins set up AI on **Instance > AI providers**. Changes work at once, without a
+restart:
+
+1. Connect a provider in the **Providers** card. Anthropic, OpenAI, Google Gemini, xAI, Meta,
+   Mistral, DeepSeek and OpenRouter need only a key. Ollama and vLLM need the address of your
+   server. **Other service** is for every other service with the OpenAI API: enter its address
+   and, if it needs one, its key. Framevory reads the list of models to test the connection.
+2. Select **Edit** or **Choose a provider** on a task. Select the provider and the model. The
+   list of models comes from the provider at that moment, so new models show without an update
+   of Framevory. **Type a model ID** accepts a model that the list does not have.
+3. Add a fallback and prices if you want them. The AI cost limit of an organization needs
+   prices.
+
+Framevory saves a task only when each model answers a small request. The provider can charge
+you for this request. Keys are stored encrypted and are never shown again.
+
+Some providers do not tell which models accept images. Then the list also shows models that
+fail the test.
+
+The settings of this page replace the ones in the configuration file, also after you run the
+installer again. **Remove** and **Use the configuration file** bring the settings of the file
+back. The embedding model of search, the limits and the timeouts stay in the
+[configuration file](configuration.md#ai). To lock the page, set `ai.editable: false` there.
+
+**Instance policy** sets where AI can run and which providers organizations can choose. A mode
+that stops a task is refused: change the provider of the task first.
+
 **Test** sends a small request to each endpoint of a task and shows the time or the error.
-Change the providers in the configuration file and restart Framevory.
 
 From a shell on the server, `framevory-admin ai check` tests all configured tasks. Add
 `--task vision` to test one task. The command exits with code 1 when a test fails.
 
 Organization admins see **AI providers** for their organization. When the instance policy
 allows it, they can choose their own provider, model, approved address and API key for image
-descriptions, the assistant and transcription. **Use the instance default** removes the
-organization provider.
+descriptions, the assistant and transcription. **Load the models** shows the models that the
+key can use. **Use the instance default** removes the organization provider.
 
 **Usage and limits** shows the limits of the organization and the AI requests, failures, tokens, audio minutes and estimated costs of the
 organization for the last 7, 30 or 90 days. Requests that the rate limit refuses count as
 failures. Estimated costs use the prices of the instance configuration; organization keys
-have no price. The audit log records each provider test and each change of an organization
-provider, without keys.
+have no price. The audit log records each provider test and each change of a provider, a task
+or the policy, without keys.
 
