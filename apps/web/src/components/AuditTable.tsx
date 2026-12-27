@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 
 import type { Schemas } from "../lib/api/client";
 import { errorMessage } from "../lib/errors";
-import { Alert, Button, Spinner } from "./ui";
+import { State } from "./State";
+import { Table } from "./Table";
+import { Alert, Button, Card, Spinner } from "./ui";
 
 type Page = Schemas["AuditPage"];
 
@@ -31,47 +33,37 @@ export function AuditTable({
   });
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto">
-        <table className="min-w-full text-left text-sm">
-          <thead className="text-xs uppercase text-neutral-500">
-            <tr>
-              <th scope="col" className="py-2 pr-4">
-                {t("audit.time")}
-              </th>
-              <th scope="col" className="py-2 pr-4">
-                {t("audit.action")}
-              </th>
-              <th scope="col" className="py-2 pr-4">
-                {t("audit.result")}
-              </th>
-              <th scope="col" className="py-2 pr-4">
-                {t("audit.target")}
-              </th>
-              <th scope="col" className="py-2">
-                {t("audit.actor")}
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+      {items.length > 0 && (
+        <Card flush>
+          <Table
+            caption={t("audit.events")}
+            columns={[
+              { key: "time", label: t("audit.time") },
+              { key: "action", label: t("audit.action") },
+              { key: "result", label: t("audit.result") },
+              { key: "target", label: t("audit.target") },
+              { key: "actor", label: t("audit.actor") },
+            ]}
+          >
             {items.map((event) => (
               <tr key={event.id}>
-                <td className="whitespace-nowrap py-2 pr-4">
-                  {format.format(new Date(event.created_at))}
+                <td className="whitespace-nowrap">{format.format(new Date(event.created_at))}</td>
+                <td className="font-mono text-xs text-ink">{event.action}</td>
+                <td>
+                  <State tone={event.result === "success" ? "ok" : "warning"}>
+                    {t(`audit.results.${event.result}`, { defaultValue: event.result })}
+                  </State>
                 </td>
-                <td className="py-2 pr-4 font-mono text-xs">{event.action}</td>
-                <td className="py-2 pr-4">
-                  {t(`audit.results.${event.result}`, { defaultValue: event.result })}
-                </td>
-                <td className="py-2 pr-4 font-mono text-xs">
+                <td className="font-mono text-xs">
                   {event.target_type ? `${event.target_type}:${event.target_id ?? ""}` : "—"}
                 </td>
-                <td className="py-2 font-mono text-xs">{event.actor_user_id ?? "—"}</td>
+                <td className="font-mono text-xs">{event.actor_user_id ?? "—"}</td>
               </tr>
             ))}
-          </tbody>
-        </table>
-      </div>
-      {items.length === 0 && <p className="text-sm text-neutral-500">{t("audit.empty")}</p>}
+          </Table>
+        </Card>
+      )}
+      {items.length === 0 && <p className="text-sm text-muted">{t("audit.empty")}</p>}
       {events.hasNextPage && (
         <Button
           variant="secondary"

@@ -3,6 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { CloudUpload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { State, type StateTone } from "../../components/State";
+import { Table } from "../../components/Table";
 import { Alert, Button, Card, EmptyState, Spinner } from "../../components/ui";
 import { api, type Schemas, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
@@ -15,18 +17,30 @@ const POLL_MS = 5000;
 
 type UploadRecord = Schemas["UploadRecordOut"];
 
+const TONES: Record<UploadRecord["status"], StateTone> = {
+  open: "off",
+  verifying: "busy",
+  completed: "ok",
+  failed: "danger",
+  aborted: "off",
+};
+
 /** State of a recorded upload, with the reason when it did not finish. */
 function RecordStatus({ record }: { record: UploadRecord }) {
   const { t } = useTranslation();
   if (record.status === "failed") {
     const code = record.error_code ?? "upload_failed";
     return (
-      <span className="text-red-700 dark:text-red-300">
+      <State tone="danger">
         {t(`errors.${code}`, { defaultValue: t("errors.upload_failed") })}
-      </span>
+      </State>
     );
   }
-  return t(`uploads.statuses.${record.error_code === "expired" ? "expired" : record.status}`);
+  return (
+    <State tone={TONES[record.status]}>
+      {t(`uploads.statuses.${record.error_code === "expired" ? "expired" : record.status}`)}
+    </State>
+  );
 }
 
 /** The member's own uploads from the server, newest first, without the files of the queue. */
@@ -62,7 +76,7 @@ export function UploadHistory({ organization }: { organization: Organization }) 
     if (uploads.items.length > 0) return null;
     return (
       <EmptyState
-        icon={<CloudUpload aria-hidden className="size-10 text-neutral-400" />}
+        icon={<CloudUpload aria-hidden className="size-6" />}
         title={t("uploads.emptyTitle")}
       >
         {t("uploads.empty")}
@@ -71,56 +85,41 @@ export function UploadHistory({ organization }: { organization: Organization }) 
   }
   return (
     <>
-      <Card title={t("uploads.history")}>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">{t("uploads.history")}</caption>
-            <thead className="text-xs uppercase text-neutral-500">
-              <tr>
-                <th scope="col" className="py-2 pr-4">
-                  {t("library.name")}
-                </th>
-                <th scope="col" className="py-2 pr-4">
-                  {t("library.size")}
-                </th>
-                <th scope="col" className="py-2 pr-4">
-                  {t("library.status")}
-                </th>
-                <th scope="col" className="py-2">
-                  {t("uploads.started")}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-              {records.map((record) => (
-                <tr key={record.id}>
-                  <td className="max-w-xs truncate py-2 pr-4" title={record.name}>
-                    {record.asset_id ? (
-                      <Link
-                        to="/app/$orgSlug/assets/$assetId"
-                        params={{ orgSlug: organization.slug, assetId: record.asset_id }}
-                        className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-                      >
-                        {record.name}
-                      </Link>
-                    ) : (
-                      record.name
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap py-2 pr-4">
-                    {formatBytes(record.size, i18n.language)}
-                  </td>
-                  <td className="py-2 pr-4">
-                    <RecordStatus record={record} />
-                  </td>
-                  <td className="whitespace-nowrap py-2">
-                    {formatDateTime(record.created_at, i18n.language)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <Card flush title={t("uploads.history")}>
+        <Table
+          caption={t("uploads.history")}
+          columns={[
+            { key: "name", label: t("library.name") },
+            { key: "size", label: t("library.size") },
+            { key: "status", label: t("library.status") },
+            { key: "started", label: t("uploads.started") },
+          ]}
+        >
+          {records.map((record) => (
+            <tr key={record.id}>
+              <td className="max-w-xs truncate text-ink" title={record.name}>
+                {record.asset_id ? (
+                  <Link
+                    to="/app/$orgSlug/assets/$assetId"
+                    params={{ orgSlug: organization.slug, assetId: record.asset_id }}
+                    className="font-medium text-ink hover:underline"
+                  >
+                    {record.name}
+                  </Link>
+                ) : (
+                  record.name
+                )}
+              </td>
+              <td className="whitespace-nowrap">{formatBytes(record.size, i18n.language)}</td>
+              <td className="min-w-48">
+                <RecordStatus record={record} />
+              </td>
+              <td className="whitespace-nowrap">
+                {formatDateTime(record.created_at, i18n.language)}
+              </td>
+            </tr>
+          ))}
+        </Table>
       </Card>
       {history.hasNextPage && (
         <div className="flex justify-center">
