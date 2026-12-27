@@ -936,6 +936,16 @@
     "restricted": "Restricted",
     "create": "New collection",
     "createSubmit": "Create collection",
+    "color": "Color",
+    "colors": {
+      "blue": "Blue",
+      "clay": "Terracotta",
+      "teal": "Teal",
+      "violet": "Violet",
+      "pink": "Pink",
+      "sand": "Sand"
+    },
+    "inside": "In {{names}}",
     "edit": "Edit collection",
     "back": "All collections",
     "emptyTitle": "No collections yet",

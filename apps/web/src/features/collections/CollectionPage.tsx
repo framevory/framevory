@@ -19,6 +19,7 @@ import { OrgPage } from "../library/OrgPage";
 import { ShareDialog } from "../sharing/ShareDialog";
 import { CollectionAccess } from "./CollectionAccess";
 import type { Collection } from "./collections";
+import { ColorMark, ColorPicker } from "./colors";
 
 type Panel = "edit" | "access" | "share";
 
@@ -84,6 +85,7 @@ function CollectionContent({
   const navigate = useNavigate();
   const policies = usePolicies(organization.id);
   const [panel, setPanel] = useState<Panel>();
+  const [color, setColor] = useState(collection.color);
   const close = () => {
     setPanel(undefined);
   };
@@ -92,12 +94,17 @@ function CollectionContent({
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["collection", organization.id] });
     await queryClient.invalidateQueries({ queryKey: ["collections", organization.id] });
+    await queryClient.invalidateQueries({ queryKey: ["assets", organization.id] });
+    await queryClient.invalidateQueries({ queryKey: ["home", organization.id] });
   };
 
   const update = useMutation({
     mutationFn: (body: NameValues) =>
       unwrap(
-        api.PATCH("/api/v1/orgs/{org_id}/collections/{collection_id}", { params: { path }, body }),
+        api.PATCH("/api/v1/orgs/{org_id}/collections/{collection_id}", {
+          params: { path },
+          body: { ...body, color },
+        }),
       ),
     onSuccess: async () => {
       close();
@@ -119,10 +126,7 @@ function CollectionContent({
           params: { path: { ...path, asset_id: assetId } },
         }),
       ),
-    onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["assets", organization.id] });
-      await refresh();
-    },
+    onSettled: refresh,
   });
 
   const actions: MenuItem[] = [];
@@ -132,6 +136,7 @@ function CollectionContent({
       label: t("common.edit"),
       icon: <Pencil aria-hidden className="size-4" />,
       onSelect: () => {
+        setColor(collection.color);
         setPanel("edit");
       },
     });
@@ -163,6 +168,7 @@ function CollectionContent({
     <>
       <PageHeader
         title={collection.name}
+        mark={<ColorMark color={collection.color} className="mr-2.5 size-3.5 rounded-sm" />}
         intro={t("collections.count", { count: collection.asset_count })}
         actions={
           <div className="flex flex-wrap gap-2">
@@ -243,7 +249,9 @@ function CollectionContent({
             onSubmit={(values) => {
               update.mutate(values);
             }}
-          />
+          >
+            <ColorPicker value={color} onChange={setColor} />
+          </NameForm>
         </Dialog>
       )}
       {panel === "access" && (

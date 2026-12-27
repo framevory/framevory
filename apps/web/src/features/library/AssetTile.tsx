@@ -4,10 +4,11 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Organization } from "../../lib/session";
+import { CollectionMarks } from "../collections/colors";
 import type { Asset } from "./assets";
 import { AssetThumbnail } from "./AssetThumbnail";
 
-/** One asset in the grid: thumbnail, name and a download link that shows on hover or focus. */
+/** One asset in the grid: thumbnail, name, collection colors and a download link on hover. */
 export function AssetTile({
   asset,
   organization,
@@ -40,7 +41,7 @@ export function AssetTile({
           >
             {asset.name}
           </Link>
-          {aside}
+          {aside ?? <CollectionMarks collections={asset.collections} />}
         </div>
         {download && asset.status !== "missing" && (
           <a

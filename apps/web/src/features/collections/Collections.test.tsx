@@ -52,12 +52,43 @@ describe("collections", () => {
     expect(await within(dialog).findByText("Enter 1 to 200 characters.")).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: " Launch " } });
     fireEvent.change(within(dialog).getByLabelText("Description"), { target: { value: "Spring" } });
+    expect(within(dialog).getByRole("radio", { name: "Terracotta" })).toBeChecked();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Pink" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Create collection" }));
     expect(await screen.findByRole("heading", { name: "Launch" })).toBeInTheDocument();
     expect(await screen.findByText("This collection is empty")).toBeInTheDocument();
     const post = calls.find((request) => request.method === "POST");
-    expect(await post?.json()).toEqual({ name: "Launch", description: "Spring" });
+    expect(await post?.json()).toEqual({
+      name: "Launch",
+      description: "Spring",
+      color: "pink",
+    });
     await expectAccessible();
+  });
+
+  it("changes the color of a collection and marks its files", async () => {
+    const inside = { id: ID, name: "Launch", color: "teal" as const };
+    const calls = renderAt(`/app/studio/collections/${ID}`, "editor", {
+      [`GET ${ORG}/collections/${ID}`]: () =>
+        Response.json(collectionOut(ID, "Launch", { asset_count: 1, color: "teal" })),
+      [`GET ${ORG}/collections/${ID}/assets`]: () =>
+        Response.json({ items: [{ ...BEACH, collections: [inside] }], next_cursor: null }),
+      [`PATCH ${ORG}/collections/${ID}`]: () =>
+        Response.json(collectionOut(ID, "Launch", { color: "sand" })),
+    });
+    const grid = await screen.findByRole("grid", { name: "Launch" });
+    expect(await within(grid).findByText("In Launch")).toBeInTheDocument();
+    await selectAction("More actions", "Edit");
+    const dialog = await screen.findByRole("dialog", { name: "Edit collection" });
+    expect(within(dialog).getByRole("radio", { name: "Teal" })).toBeChecked();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Sand" }));
+    await expectAccessible();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    const patch = calls.find((request) => request.method === "PATCH");
+    expect(await patch?.json()).toEqual({ name: "Launch", description: "", color: "sand" });
   });
 
   it("shows viewers the collections without changes", async () => {

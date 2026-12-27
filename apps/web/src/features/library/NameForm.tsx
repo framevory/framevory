@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -13,18 +14,20 @@ const schema = z.object({
 
 export type NameValues = z.infer<typeof schema>;
 
-/** Name and description of a collection or an event. */
+/** Name and description of a collection or an event; children are more fields. */
 export function NameForm({
   defaults = { name: "", description: "" },
   submitLabel,
   busy,
   error,
+  children,
   onSubmit,
 }: {
   defaults?: NameValues;
   submitLabel: string;
   busy: boolean;
   error: unknown;
+  children?: ReactNode;
   onSubmit: (values: NameValues) => void;
 }) {
   const { t } = useTranslation();
@@ -54,6 +57,7 @@ export function NameForm({
           />
         )}
       </Field>
+      {children}
       {error !== null && error !== undefined && <Alert>{errorMessage(error, t)}</Alert>}
       <div className="flex justify-end">
         <Button type="submit" busy={busy}>

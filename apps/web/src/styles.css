@@ -36,6 +36,24 @@
   --match-possible-ink: #24604c;
   --match-weak: #eceff1;
   --match-weak-ink: #55606a;
+  --blue: #dce8f7;
+  --blue-ink: #24497a;
+  --blue-mark: #7ea6db;
+  --clay: #f8e1d5;
+  --clay-ink: #7d4022;
+  --clay-mark: #de9874;
+  --teal: #d6ece8;
+  --teal-ink: #1c5850;
+  --teal-mark: #62b0a3;
+  --violet: #e6e1f7;
+  --violet-ink: #4c3f8a;
+  --violet-mark: #a294dd;
+  --pink: #f5dfea;
+  --pink-ink: #7c2f59;
+  --pink-mark: #db8db5;
+  --sand: #f3e6cd;
+  --sand-ink: #694912;
+  --sand-mark: #d8ac5b;
 }
 
 :root.dark {
@@ -70,6 +88,18 @@
   --match-possible-ink: #a9d6c3;
   --match-weak: #282e34;
   --match-weak-ink: #a9b3bc;
+  --blue: #263a52;
+  --blue-ink: #bad3f2;
+  --clay: #4a3024;
+  --clay-ink: #f3c6b0;
+  --teal: #1f403b;
+  --teal-ink: #afdfd6;
+  --violet: #363056;
+  --violet-ink: #d0c8f5;
+  --pink: #4a2d3d;
+  --pink-ink: #f1c4da;
+  --sand: #443720;
+  --sand-ink: #efd39e;
 }
 
 @theme inline {
@@ -107,6 +137,25 @@
   --color-match-possible-ink: var(--match-possible-ink);
   --color-match-weak: var(--match-weak);
   --color-match-weak-ink: var(--match-weak-ink);
+
+  --color-blue: var(--blue);
+  --color-blue-ink: var(--blue-ink);
+  --color-blue-mark: var(--blue-mark);
+  --color-clay: var(--clay);
+  --color-clay-ink: var(--clay-ink);
+  --color-clay-mark: var(--clay-mark);
+  --color-teal: var(--teal);
+  --color-teal-ink: var(--teal-ink);
+  --color-teal-mark: var(--teal-mark);
+  --color-violet: var(--violet);
+  --color-violet-ink: var(--violet-ink);
+  --color-violet-mark: var(--violet-mark);
+  --color-pink: var(--pink);
+  --color-pink-ink: var(--pink-ink);
+  --color-pink-mark: var(--pink-mark);
+  --color-sand: var(--sand);
+  --color-sand-ink: var(--sand-ink);
+  --color-sand-mark: var(--sand-mark);
 
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.5;
