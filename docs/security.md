@@ -15,7 +15,28 @@ To report a vulnerability, see [SECURITY.md](../SECURITY.md).
 | Cloud folders | Read-only scopes, PKCE and a single-use state that belongs to the admin who started the connection. Framevory only reads files. It refuses access to a file when it cannot match the upstream permissions to a member. |
 | AI assistant | The assistant can only search, with the access of the member who asks. Framevory checks each cited asset. Text from the library counts as untrusted data. |
 | Web | Content Security Policy without inline scripts, `X-Frame-Options: DENY`, `nosniff`, and HSTS on HTTPS. Share links carry their token after `#`, so servers do not receive it in the address. |
-| Telemetry | None. Framevory sends no usage data. |
+| Updates | The server installs only releases that the project signed, and no older version. See [Update button](#update-button). |
+| Telemetry | None. Framevory sends no usage data. It asks GitHub one time each day for new versions, without data about the server. An instance admin can turn this off. |
+
+## Update button
+
+The app can only ask for an update. It has no access to Docker or to the files of the
+installation:
+
+- An instance admin confirms the start with a password. The audit log records it.
+- The scheduler writes a request with a version, the type of the start and an identifier to a
+  folder that belongs to it. The API container has no access to this folder.
+- A systemd service on the server reads the request as root. It follows no links, reads 160
+  bytes at most, and ignores a request that has another format or is older than 10 minutes.
+- The service downloads that version from the address in the installed, signed release. The
+  request cannot change the address. The checks are the same as for `framevory update`: the
+  signature with the installed key, the checksums, and no older version.
+
+A person who takes over the containers can thus only start an update to a newer release that
+the project signed. `framevory update-button off` removes the service.
+
+While an update runs, `/update-progress.json` shows its state and its step without a sign-in,
+because the API is stopped. The file has no version and no error text.
 
 ## Operator checklist
 

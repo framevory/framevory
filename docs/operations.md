@@ -7,11 +7,12 @@ installation in `/opt/framevory`, or in the folder that holds its release.
 |---|---|
 | `framevory status` | Show the version, the containers, the API health and the last backup. |
 | `framevory logs [SERVICE...] [-f]` | Show the container logs. |
-| `framevory doctor` | Check Docker, the API, free disk, the last backup and the backup timer. |
+| `framevory doctor` | Check Docker, the API, free disk, the last backup, the backup timer and the update button. |
 | `framevory setup-link` | Print a one-time link for the first administrator. |
 | `framevory backup [run\|init\|list\|check\|drill]` | Make, prepare, list, check or test backups. |
 | `framevory restore [SNAPSHOT] --confirm` | Replace all data with a snapshot. |
-| `framevory update BUNDLE [--force]` | Install a newer signed release. |
+| `framevory update VERSION\|BUNDLE [--force]` | Install a newer signed release. |
+| `framevory update-button on\|off` | Turn the update button of the app on or off. |
 | `framevory uninstall [--purge --confirm]` | Remove Framevory. |
 | `framevory compose ARGUMENTS...` | Run `docker compose` for this installation. |
 | `framevory version` | Print the installed version. |
@@ -131,6 +132,16 @@ To move Framevory to a new server:
 
 ## Update
 
+Instance admins can update in the app, see
+[Administration](administration.md#updates). The same update runs with a command:
+
+```bash
+framevory update 1.1.0
+```
+
+This downloads the release from the address in the installed release. You can also download
+the bundle yourself and give its path:
+
 ```bash
 framevory update framevory-1.1.0.tar.gz
 ```
@@ -139,14 +150,38 @@ The update:
 
 1. Checks the signature with the installed release key, and the checksums.
 2. Refuses an older version. The same version needs `--force`.
-3. Pulls the new images.
-4. Writes a database dump to `/opt/framevory/backup/pre-update/`, and a backup snapshot when
-   backups are configured.
-5. Starts the new release. The database migrations run at the start.
+3. Pulls the new images. Framevory continues to run during this time.
+4. Makes a backup snapshot when backups are configured.
+5. Stops Framevory, and writes a database dump to `/opt/framevory/backup/pre-update/`.
+6. Starts the new release. The database migrations run at the start.
+7. Removes the images of the old release, and keeps the three newest dumps.
+
+Only one update, restore or backup runs at the same time.
 
 When the new release does not become healthy, the update goes back to the previous release
 and, if the migrations changed the database, restores the dump. The command then fails with
 the message that the old version runs again.
+
+If the server stops during an update, for example without power, start Framevory again with
+`framevory compose up -d`. Then look at `framevory status`, and update again.
+
+### Update button
+
+The button of the app needs systemd. The installer turns it on. To turn it off or on again:
+
+```bash
+framevory update-button off
+framevory update-button on
+```
+
+`on` adds two systemd units, `framevory-update.path` and `framevory-update.service`. They
+wait for a request of the app and then run the update as root on the server. The app has no
+access to Docker. [Security](security.md#update-button) describes the limits of a request.
+`off` removes the units; updates then need the command. To see the log of an update that the
+app started, run `journalctl -u framevory-update`.
+
+An installation with 0.1.0-beta.2 or older has no button. Update it one time with the bundle
+and the command, then run `framevory update-button on`.
 
 Updates that need a new release key are not possible with `framevory update`. Install such a
 release by hand after you check the new key.

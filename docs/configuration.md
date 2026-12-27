@@ -497,6 +497,15 @@ Links use `instance.public_url`, for example `https://media.example.com/s#TOKEN`
 is in the fragment, so browsers do not send it to servers or in `Referer` headers. Framevory
 keeps only a hash of the token and an Argon2 hash of the password.
 
+## `updates`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `check` | `true` | Let instance admins turn the daily check for new versions on or off. `false` turns the check and automatic updates off and locks the switch. |
+| `releases_url` | The GitHub releases of Framevory | Address of the list of releases, in the format of the GitHub API. Framevory only shows versions from this list. The server downloads a version from the address in its installed release. |
+
+See [Updates](administration.md#updates).
+
 ## `backup`
 
 The installer writes this section. The `framevory` command reads it to plan backups. See

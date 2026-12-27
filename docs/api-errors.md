@@ -34,6 +34,7 @@ response does not show whether a resource exists in another organization.
 | 401 | `share_password_invalid` | The password of the link is not correct. |
 | 401 | `share_session_required` | The browser has no open link. Open the link again. |
 | 403 | `forbidden` | You do not have the necessary role. |
+| 403 | `sign_in_again` | The account has no password. Sign in again and repeat the action within 10 minutes. |
 | 403 | `csrf_failed` | The `X-CSRF-Token` header is missing or wrong. |
 | 403 | `invitation_email_mismatch` | The invitation is for another email address. |
 | 403 | `provider_not_allowed` | The instance policy does not allow this AI provider for the task. |
@@ -50,6 +51,11 @@ response does not show whether a resource exists in another organization.
 | 404 | `keyframe_not_found` | The scene has no keyframe. |
 | 404 | `share_unavailable` | The link does not exist, has expired, was revoked or its creator lost access. |
 | 409 | `conflict` | The request conflicts with the current state. |
+| 409 | `update_button_off` | The server has no update service. |
+| 409 | `update_running` | An update is requested or runs. |
+| 409 | `update_version_changed` | The newest version is not the version of the request. |
+| 409 | `check_locked` | The configuration file turns the check for new versions off. |
+| 409 | `check_needed` | Automatic updates need the check for new versions. |
 | 409 | `email_taken` | An account with this email address exists. |
 | 409 | `slug_taken` | The organization address is in use. |
 | 409 | `group_name_taken` | A group with this name exists. |
@@ -90,6 +96,7 @@ response does not show whether a resource exists in another organization.
 | 409 | `organization_deleting` | The organization is being deleted. |
 | 422 | `validation_error` | A field is missing or has the wrong type. `errors` lists the fields. |
 | 422 | `invalid_input` | A value is not accepted. |
+| 422 | `unknown_time_zone` | The time zone is not in the IANA list of the server. |
 | 422 | `invalid_email` | The email address is not valid. |
 | 422 | `invalid_slug` | Use lowercase letters, digits and hyphens. |
 | 422 | `password_too_short` | The password is shorter than the configured minimum. |
