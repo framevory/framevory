@@ -6,6 +6,8 @@ This file lists the notable changes of each Framevory release. The format follow
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] - 2026-12-27
+
 ### Added
 
 - The AI model of the assistant compares each search with the descriptions of the files. The
@@ -79,6 +81,14 @@ This file lists the notable changes of each Framevory release. The format follow
 
 - The sidebar keeps its scroll position when you open another page.
 - The list of background jobs shows a name for each type of job.
+
+### Known limits
+
+- Only Anthropic, Ollama and OpenRouter had a test with the real service, and only in part.
+  The other AI providers, the Google Drive and Microsoft 365 connectors and OpenID Connect
+  sign-in are not tested with the real services yet. See
+  [provider tests](https://github.com/framevory/framevory/blob/develop/docs/provider-tests.md).
+- An external bucket for uploads is tested only with RustFS, not with other S3 services.
 
 ## [0.1.0-beta.1] - 2026-12-23
 
