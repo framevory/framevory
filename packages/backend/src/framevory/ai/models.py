@@ -14,6 +14,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from framevory.common.clock import utcnow
@@ -51,6 +52,64 @@ class AiOverride(Base):
     model: Mapped[str] = mapped_column(String(200))
     base_url: Mapped[str | None] = mapped_column(String(2048))
     credentials: Mapped[bytes | None] = mapped_column(LargeBinary)
+    updated_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(
+        default=utcnow, server_default=func.now(), onupdate=utcnow
+    )
+
+
+class AiConnection(Base):
+    """An account or a server of an AI provider that an instance admin connected."""
+
+    __tablename__ = "ai_connections"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(16))
+    name: Mapped[str | None] = mapped_column(String(100))
+    base_url: Mapped[str | None] = mapped_column(String(2048))
+    credentials: Mapped[bytes | None] = mapped_column(LargeBinary)
+    updated_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(
+        default=utcnow, server_default=func.now(), onupdate=utcnow
+    )
+
+
+class AiTaskChoice(Base):
+    """What serves one AI task of the instance; a connection can be in the configuration file."""
+
+    __tablename__ = "ai_task_choices"
+    __table_args__ = (
+        CheckConstraint("task IN ('vision', 'assistant', 'transcription')", name="task"),
+    )
+
+    task: Mapped[str] = mapped_column(String(16), primary_key=True)
+    connection_id: Mapped[str] = mapped_column(String(64))
+    model: Mapped[str] = mapped_column(String(200))
+    fallback_connection_id: Mapped[str | None] = mapped_column(String(64))
+    fallback_model: Mapped[str | None] = mapped_column(String(200))
+    currency: Mapped[str | None] = mapped_column(String(3))
+    input_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    output_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    updated_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(
+        default=utcnow, server_default=func.now(), onupdate=utcnow
+    )
+
+
+class AiInstancePolicy(Base):
+    """Where inference may run and what organizations may choose; one row at most."""
+
+    __tablename__ = "ai_policy"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="single_row"),
+        CheckConstraint("mode IN ('external', 'hybrid', 'local')", name="mode"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    mode: Mapped[str] = mapped_column(String(16))
+    allow_org_overrides: Mapped[bool]
+    org_providers: Mapped[list[str]] = mapped_column(JSONB)
+    org_endpoints: Mapped[list[str]] = mapped_column(JSONB)
     updated_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     updated_at: Mapped[datetime] = mapped_column(
         default=utcnow, server_default=func.now(), onupdate=utcnow

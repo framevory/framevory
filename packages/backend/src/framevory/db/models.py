@@ -1,4 +1,10 @@
-from framevory.ai.models import AiOverride, UsageEvent
+from framevory.ai.models import (
+    AiConnection,
+    AiInstancePolicy,
+    AiOverride,
+    AiTaskChoice,
+    UsageEvent,
+)
 from framevory.assets.models import Asset, Favorite
 from framevory.audit.models import AuditEvent
 from framevory.auth.models import OidcIdentity, PasswordReset, User, UserSession
@@ -40,7 +46,10 @@ from framevory.system.models import SetupToken
 from framevory.uploads.models import Upload, UploadPart
 
 __all__ = [
+    "AiConnection",
+    "AiInstancePolicy",
     "AiOverride",
+    "AiTaskChoice",
     "Asset",
     "AssetPerson",
     "AssetPrincipal",
