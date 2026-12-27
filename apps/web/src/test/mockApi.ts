@@ -84,7 +84,7 @@ export function collectionOut(id: string, name: string, change: Record<string, u
     color: "blue",
     restricted: false,
     asset_count: 0,
-    cover_url: null as string | null,
+    cover_urls: [] as string[],
     can_manage: true,
     created_at: "2026-12-08T10:00:00Z",
     updated_at: "2026-12-08T10:00:00Z",

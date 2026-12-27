@@ -25,7 +25,7 @@ async def collection_outs(
     db: Db, access: OrgAccess, summaries: list[CollectionSummary]
 ) -> list[CollectionOut]:
     """Describe collections with their cover thumbnails."""
-    covers = [item.cover for item in summaries if item.cover is not None]
+    covers = [cover for item in summaries for cover in item.covers]
     versions = await MediaService.current_derivatives(db, access.tenant_id, covers)
     return [
         CollectionOut(
@@ -35,7 +35,9 @@ async def collection_outs(
             color=CollectionColor(item.collection.color),
             restricted=item.collection.restricted,
             asset_count=item.asset_count,
-            cover_url=thumbnail_url(item.cover, versions),
+            cover_urls=[
+                url for cover in item.covers if (url := thumbnail_url(cover, versions)) is not None
+            ],
             can_manage=access.role == Role.ADMIN
             or (access.role == Role.EDITOR and item.collection.created_by == access.user_id),
             created_at=item.collection.created_at,

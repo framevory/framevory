@@ -82,7 +82,7 @@ class CollectionOut(ApiModel):
     color: CollectionColor
     restricted: bool
     asset_count: int
-    cover_url: str | None
+    cover_urls: list[str]
     can_manage: bool
     created_at: datetime
     updated_at: datetime

@@ -18,7 +18,7 @@ export function CollectionCard({
   const { t } = useTranslation();
   return (
     <AlbumCard
-      coverUrl={collection.cover_url}
+      covers={collection.cover_urls}
       link={
         <Link
           to="/app/$orgSlug/collections/$collectionId"

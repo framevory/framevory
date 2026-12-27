@@ -49,7 +49,8 @@ async def test_editors_build_collections_and_viewers_only_read(
     assert [(item["name"], item["asset_count"], item["can_manage"]) for item in listed] == [
         ("Trade fair", 2, False)
     ]
-    assert listed[0]["cover_url"] is not None
+    newest = sorted((ids[CAR], ids[BEACH]), reverse=True)
+    assert [url.split("?")[0].split("/")[-2] for url in listed[0]["cover_urls"]] == newest
     contents = (await viewer.get(f"orgs/{alpha}/collections/{fair}/assets")).json()
     assert {item["name"] for item in contents["items"]} == {CAR, BEACH}
     assert (
