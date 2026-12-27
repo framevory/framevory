@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
@@ -35,6 +35,8 @@ export function SetupPage() {
     if (token) clearFragment();
   }, [token]);
   const form = useForm<Values>({ resolver: zodResolver(schema) });
+  const slug = useWatch({ control: form.control, name: "organization_slug" });
+  const [editing, setEditing] = useState(false);
   const complete = useMutation({
     mutationFn: (values: Values) =>
       unwrap(api.POST("/api/v1/setup/complete", { body: { ...values, token: token ?? "" } })),
@@ -44,12 +46,13 @@ export function SetupPage() {
     },
   });
   const errors = form.formState.errors;
+  const showAddress = editing || !!errors.organization_slug;
 
   if (status.isPending) return <Spinner label={t("common.loading")} />;
   if (status.data && !status.data.setup_required && !complete.isSuccess) return <Navigate to="/" />;
 
   return (
-    <AuthLayout title={t("setup.title")}>
+    <AuthLayout title={t("setup.title")} intro={token && t("setup.intro")}>
       {!token ? (
         <Alert tone="info">{t("setup.needsToken")}</Alert>
       ) : (
@@ -62,7 +65,6 @@ export function SetupPage() {
             })(event)
           }
         >
-          <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("setup.intro")}</p>
           {complete.isError && <Alert>{errorMessage(complete.error, t)}</Alert>}
           <Field
             label={t("fields.displayName")}
@@ -105,6 +107,23 @@ export function SetupPage() {
           </Field>
           <Field
             label={t("fields.organizationName")}
+            hint={
+              slug &&
+              !showAddress && (
+                <>
+                  {t("setup.address", { address: `${globalThis.location.host}/app/${slug}` })}{" "}
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      setEditing(true);
+                    }}
+                  >
+                    {t("setup.changeAddress")}
+                  </button>
+                </>
+              )
+            }
             error={errors.organization_name && t("validation.required")}
           >
             {(id, describedBy) => (
@@ -113,7 +132,7 @@ export function SetupPage() {
                 aria-describedby={describedBy}
                 {...form.register("organization_name", {
                   onChange: (event: { target: { value: string } }) => {
-                    if (!form.getFieldState("organization_slug").isDirty) {
+                    if (!editing) {
                       form.setValue("organization_slug", slugify(event.target.value));
                     }
                   },
@@ -121,19 +140,21 @@ export function SetupPage() {
               />
             )}
           </Field>
-          <Field
-            label={t("fields.organizationSlug")}
-            hint={t("validation.slugHint")}
-            error={errors.organization_slug && t("validation.slugHint")}
-          >
-            {(id, describedBy) => (
-              <Input
-                id={id}
-                aria-describedby={describedBy}
-                {...form.register("organization_slug")}
-              />
-            )}
-          </Field>
+          {showAddress && (
+            <Field
+              label={t("fields.organizationSlug")}
+              hint={t("validation.slugHint")}
+              error={errors.organization_slug && t("validation.slugHint")}
+            >
+              {(id, describedBy) => (
+                <Input
+                  id={id}
+                  aria-describedby={describedBy}
+                  {...form.register("organization_slug")}
+                />
+              )}
+            </Field>
+          )}
           <Button type="submit" className="w-full" busy={complete.isPending}>
             {t("setup.submit")}
           </Button>

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Alert, PageHeader } from "../../components/ui";
 import type { Organization } from "../../lib/session";
 import { OrgPage } from "../library/OrgPage";
-import { UploadButtons } from "./UploadButtons";
+import { UploadButton } from "./UploadButton";
 import { UploadHistory } from "./UploadHistory";
 import { UploadList } from "./UploadList";
 
@@ -24,12 +24,10 @@ function Uploads({ organization }: { organization: Organization }) {
     <>
       <PageHeader
         title={t("nav.uploads")}
-        actions={<UploadButtons orgId={organization.id} folder />}
+        intro={t("uploads.intro")}
+        actions={<UploadButton orgId={organization.id} folder />}
       />
-      <div className="space-y-4">
-        <p className="max-w-3xl text-sm text-neutral-600 dark:text-neutral-300">
-          {t("uploads.intro")}
-        </p>
+      <div className="space-y-8">
         <UploadList orgId={organization.id} />
         <UploadHistory organization={organization} />
       </div>

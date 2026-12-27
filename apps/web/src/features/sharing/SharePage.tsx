@@ -4,8 +4,9 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AboutLine } from "../../components/AboutLine";
+import { Logo } from "../../components/Logo";
 import { Dialog } from "../../components/Dialog";
-import { Alert, Button, Card, Field, Input, Spinner } from "../../components/ui";
+import { Alert, Button, buttonClass, Card, Field, Input, Spinner } from "../../components/ui";
 import { api, ApiProblem, type Schemas, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { clearFragment } from "../../lib/fragment";
@@ -32,12 +33,13 @@ function codeOf(error: unknown): string | undefined {
 function PublicLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
-      <header className="border-b border-neutral-200 bg-white px-4 py-3 sm:px-6 dark:border-neutral-800 dark:bg-neutral-900">
-        <p className="text-lg font-semibold tracking-tight">{t("app.name")}</p>
+    <div className="flex min-h-screen flex-col bg-panel">
+      <header className="flex items-center gap-2.5 border-b border-line px-4 py-3.5 text-sm font-semibold text-ink sm:px-6">
+        <Logo className="size-5.5" />
+        {t("app.name")}
       </header>
-      <main className="mx-auto max-w-7xl p-4 sm:p-6">{children}</main>
-      <footer className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">{children}</main>
+      <footer className="mx-auto w-full max-w-7xl px-4 pb-6 sm:px-6">
         <AboutLine />
       </footer>
     </div>
@@ -48,13 +50,13 @@ function PublicLayout({ children }: { children: ReactNode }) {
 function Unavailable({ message }: { message: string }) {
   const { t } = useTranslation();
   return (
-    <Card>
-      <div className="flex flex-col items-center gap-3 py-10 text-center">
-        <Link2Off aria-hidden className="size-10 text-neutral-400" />
-        <h1 className="text-lg font-semibold">{t("publicShare.unavailableTitle")}</h1>
-        <p className="max-w-md text-sm text-neutral-600 dark:text-neutral-300">{message}</p>
+    <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
+      <div className="flex size-14 items-center justify-center rounded-2xl bg-hover text-muted">
+        <Link2Off aria-hidden className="size-6" />
       </div>
-    </Card>
+      <h1 className="text-title text-ink">{t("publicShare.unavailableTitle")}</h1>
+      <p className="max-w-md text-sm text-muted">{message}</p>
+    </div>
   );
 }
 
@@ -162,12 +164,10 @@ function PasswordForm({
           }}
         >
           <div className="flex items-center gap-2">
-            <LockKeyhole aria-hidden className="size-5 text-neutral-500" />
-            <h1 className="text-lg font-semibold">{t("publicShare.passwordTitle")}</h1>
+            <LockKeyhole aria-hidden className="size-5 text-muted" />
+            <h1 className="text-title text-ink">{t("publicShare.passwordTitle")}</h1>
           </div>
-          <p className="text-sm text-neutral-600 dark:text-neutral-300">
-            {t("publicShare.passwordIntro")}
-          </p>
+          <p className="text-sm text-muted">{t("publicShare.passwordIntro")}</p>
           <Field label={t("fields.password")}>
             {(id) => (
               <Input
@@ -204,31 +204,31 @@ function PublicTile({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="h-full rounded-lg bg-white p-2 shadow-sm ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-800">
-      <button
-        type="button"
-        tabIndex={focusable ? 0 : -1}
-        data-grid-focus
-        aria-label={t("publicShare.view", { name: asset.name })}
-        onClick={onOpen}
-        className="block w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-      >
-        <span className="flex aspect-square items-center justify-center overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-800">
-          {asset.thumbnail_url ? (
-            <img
-              src={asset.thumbnail_url}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className="size-full object-cover"
-            />
-          ) : (
-            <ImageIcon aria-hidden className="size-8 text-neutral-400" />
-          )}
-        </span>
-        <span className="mt-2 block truncate px-1 text-sm font-medium">{asset.name}</span>
-      </button>
-    </div>
+    <button
+      type="button"
+      tabIndex={focusable ? 0 : -1}
+      data-grid-focus
+      aria-label={t("publicShare.view", { name: asset.name })}
+      onClick={onOpen}
+      className="group block w-full rounded-lg text-left"
+    >
+      <span className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg bg-hover">
+        {asset.thumbnail_url ? (
+          <img
+            src={asset.thumbnail_url}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="size-full object-cover"
+          />
+        ) : (
+          <ImageIcon aria-hidden className="size-7 text-muted" />
+        )}
+      </span>
+      <span className="mt-2 block truncate text-sm font-medium text-ink group-hover:underline">
+        {asset.name}
+      </span>
+    </button>
   );
 }
 
@@ -261,9 +261,9 @@ function Gallery({ share, onClose }: { share: PublicShare; onClose: () => void }
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-sm text-neutral-500">{t(`publicShare.kinds.${share.target_type}`)}</p>
-          <h1 className="text-2xl font-semibold tracking-tight">{share.name}</h1>
-          <p className="text-sm text-neutral-600 dark:text-neutral-300">
+          <p className="text-sm text-muted">{t(`publicShare.kinds.${share.target_type}`)}</p>
+          <h1 className="text-title wrap-anywhere text-ink">{share.name}</h1>
+          <p className="text-sm text-muted">
             {t("publicShare.expires", { date: formatDateTime(share.expires_at, i18n.language) })}
           </p>
         </div>
@@ -280,9 +280,7 @@ function Gallery({ share, onClose }: { share: PublicShare; onClose: () => void }
       {assets.isPending && <Spinner label={t("common.loading")} />}
       {assets.isError && <Alert>{errorMessage(assets.error, t)}</Alert>}
       {assets.data && items.length === 0 && (
-        <Card>
-          <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("publicShare.empty")}</p>
-        </Card>
+        <p className="py-10 text-center text-sm text-muted">{t("publicShare.empty")}</p>
       )}
       {items.length > 0 && (
         <AssetGrid
@@ -311,7 +309,7 @@ function Gallery({ share, onClose }: { share: PublicShare; onClose: () => void }
           }}
         >
           <div className="space-y-4">
-            <div className="flex justify-center rounded-lg bg-neutral-100 p-2 dark:bg-neutral-800">
+            <div className="flex justify-center rounded-lg bg-soft p-2">
               {shown.proxy_url ? (
                 <video
                   src={shown.proxy_url}
@@ -328,14 +326,11 @@ function Gallery({ share, onClose }: { share: PublicShare; onClose: () => void }
                   className="max-h-[70vh] max-w-full object-contain"
                 />
               ) : (
-                <p className="p-10 text-sm text-neutral-500">{t("asset.noPreview")}</p>
+                <p className="p-10 text-sm text-muted">{t("asset.noPreview")}</p>
               )}
             </div>
             {shown.download_url && (
-              <a
-                href={shown.download_url}
-                className="inline-flex items-center gap-2 rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-              >
+              <a href={shown.download_url} className={buttonClass()}>
                 <Download aria-hidden className="size-4" />
                 {t("library.download")}
               </a>
@@ -343,7 +338,7 @@ function Gallery({ share, onClose }: { share: PublicShare; onClose: () => void }
           </div>
         </Dialog>
       )}
-      <p className="text-xs text-neutral-500">{t("publicShare.footer")}</p>
+      <p className="text-xs text-muted">{t("publicShare.footer")}</p>
     </div>
   );
 }

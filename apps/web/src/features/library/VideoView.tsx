@@ -78,7 +78,7 @@ export function VideoView({
       {segments.isError && <Alert>{errorMessage(segments.error, t)}</Alert>}
       {scenes.length > 0 && (
         <Card title={t("video.scenes")}>
-          <ol className="flex gap-2 overflow-x-auto pb-2">
+          <ol className="-m-1 flex gap-2 overflow-x-auto p-1 pb-3">
             {scenes.map((item, index) => {
               const active = item.id === scene?.id;
               return (
@@ -94,9 +94,9 @@ export function VideoView({
                       seek(item);
                     }}
                     disabled={!asset.proxy_url}
-                    className={`block w-full rounded-md p-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 enabled:hover:bg-neutral-100 dark:enabled:hover:bg-neutral-800 ${active ? "ring-2 ring-indigo-600" : ""}`}
+                    className={`block w-full rounded-lg p-1 text-left enabled:hover:bg-hover ${active ? "ring-2 ring-ink" : ""}`}
                   >
-                    <span className="flex aspect-video items-center justify-center overflow-hidden rounded bg-neutral-100 dark:bg-neutral-800">
+                    <span className="flex aspect-video items-center justify-center overflow-hidden rounded-md bg-hover">
                       {item.keyframe_url ? (
                         <img
                           src={item.keyframe_url}
@@ -106,10 +106,10 @@ export function VideoView({
                           className="size-full object-cover"
                         />
                       ) : (
-                        <Film aria-hidden className="size-6 text-neutral-400" />
+                        <Film aria-hidden className="size-6 text-muted" />
                       )}
                     </span>
-                    <span className="mt-1 block text-xs tabular-nums text-neutral-600 dark:text-neutral-300">
+                    <span className="mt-1 block text-xs tabular-nums text-muted">
                       {formatDuration(item.start_ms)}–{formatDuration(item.end_ms)}
                     </span>
                   </button>
@@ -118,7 +118,7 @@ export function VideoView({
             })}
           </ol>
           {scene?.description && (
-            <p className="mt-2 flex gap-2 text-sm text-neutral-700 dark:text-neutral-200">
+            <p className="mt-2 flex gap-2 text-sm text-body">
               <span className="font-medium tabular-nums">{formatDuration(scene.start_ms)}</span>
               <span className="whitespace-pre-line">{scene.description}</span>
             </p>
@@ -150,7 +150,7 @@ function NoPlayer({ asset }: { asset: AssetDetail }) {
   return (
     <div className="space-y-2">
       {asset.preview_url ? (
-        <div className="flex justify-center rounded-lg bg-neutral-100 p-2 dark:bg-neutral-900">
+        <div className="flex justify-center rounded-lg">
           <img
             src={asset.preview_url}
             alt={t("asset.previewOf", { name: asset.name })}
@@ -158,11 +158,11 @@ function NoPlayer({ asset }: { asset: AssetDetail }) {
           />
         </div>
       ) : (
-        <div className="flex aspect-video items-center justify-center rounded-lg bg-neutral-100 dark:bg-neutral-900">
-          <Film aria-hidden className="size-10 text-neutral-400" />
+        <div className="flex aspect-video items-center justify-center rounded-lg bg-hover text-muted">
+          <Film aria-hidden className="size-6" />
         </div>
       )}
-      <p className="text-sm text-neutral-500">{message}</p>
+      <p className="text-sm text-muted">{message}</p>
     </div>
   );
 }
@@ -190,7 +190,7 @@ function Transcript({
   return (
     <Card title={t("video.transcriptTitle")}>
       {speech.length === 0 ? (
-        <p className="text-sm text-neutral-500">{message}</p>
+        <p className="text-sm text-muted">{message}</p>
       ) : (
         <>
           <ol className="max-h-80 space-y-1 overflow-y-auto text-sm">
@@ -203,9 +203,9 @@ function Transcript({
                   onClick={() => {
                     onSeek(item);
                   }}
-                  className={`flex w-full gap-3 rounded-md px-2 py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 enabled:hover:bg-neutral-100 dark:enabled:hover:bg-neutral-800 ${item.id === active ? "bg-indigo-50 dark:bg-indigo-950" : ""}`}
+                  className={`flex w-full gap-3 rounded-lg px-2 py-1 text-left enabled:hover:bg-hover ${item.id === active ? "bg-hover" : ""}`}
                 >
-                  <span className="shrink-0 font-medium tabular-nums text-indigo-700 dark:text-indigo-300">
+                  <span className="shrink-0 font-medium tabular-nums text-ink">
                     {formatDuration(item.start_ms)}
                   </span>
                   <span className="whitespace-pre-line">{item.text}</span>
@@ -213,7 +213,7 @@ function Transcript({
               </li>
             ))}
           </ol>
-          <p className="mt-3 border-t border-neutral-200 pt-3 text-xs text-neutral-500 dark:border-neutral-800">
+          <p className="mt-3 border-t border-line pt-3 text-xs text-muted">
             {t("asset.aiGenerated", {
               provider: video.transcript_provider ?? "—",
               model: video.transcript_model ?? "—",

@@ -1,13 +1,16 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
+import { ListChecks } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Alert, Button, Card, PageHeader, Spinner } from "../../components/ui";
+import { Table } from "../../components/Table";
+import { Alert, Button, Card, EmptyState, PageHeader, Spinner } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
 import type { Organization } from "../../lib/session";
 import { OrgPage } from "../library/OrgPage";
+import { JobState } from "./JobState";
 
 const PAGE_SIZE = 50;
 const POLL_MS = 5000;
@@ -72,78 +75,60 @@ function Jobs({ organization }: { organization: Organization }) {
         {retry.isError && <Alert>{errorMessage(retry.error, t)}</Alert>}
         {cancel.isError && <Alert>{errorMessage(cancel.error, t)}</Alert>}
         {jobs.data && items.length === 0 && (
-          <Card>
-            <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("jobs.none")}</p>
-          </Card>
+          <EmptyState icon={<ListChecks aria-hidden className="size-6" />} title={t("jobs.none")} />
         )}
         {items.length > 0 && (
-          <Card>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <caption className="sr-only">{t("nav.jobs")}</caption>
-                <thead className="text-xs uppercase text-neutral-500">
-                  <tr>
-                    <th scope="col" className="py-2 pr-4">
-                      {t("jobs.kind")}
-                    </th>
-                    <th scope="col" className="py-2 pr-4">
-                      {t("jobs.state")}
-                    </th>
-                    <th scope="col" className="py-2 pr-4">
-                      {t("jobs.created")}
-                    </th>
-                    <th scope="col" className="py-2">
-                      <span className="sr-only">{t("sharing.actions")}</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                  {items.map((job) => (
-                    <tr key={job.id}>
-                      <td className="py-2 pr-4">
-                        {t(`jobs.kinds.${job.kind}`, { defaultValue: job.kind })}
-                      </td>
-                      <td className="py-2 pr-4">
-                        {t(`jobs.states.${job.state}`)}
-                        {job.error_code && (
-                          <span className="block text-xs text-red-700 dark:text-red-300">
-                            {t(`errors.${job.error_code}`, { defaultValue: job.error_code })}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2 pr-4">{formatDateTime(job.created_at, i18n.language)}</td>
-                      <td className="py-2 text-right">
-                        {job.state === "failed" && (
-                          <Button
-                            variant="secondary"
-                            busy={retry.isPending && retry.variables === job.id}
-                            onClick={() => {
-                              retry.mutate(job.id);
-                            }}
-                          >
-                            {t("jobs.retry")}
-                          </Button>
-                        )}
-                        {ACTIVE_STATES.has(job.state) && (
-                          <Button
-                            variant="secondary"
-                            busy={cancel.isPending && cancel.variables === job.id}
-                            aria-label={t("jobs.cancelKind", {
-                              kind: t(`jobs.kinds.${job.kind}`, { defaultValue: job.kind }),
-                            })}
-                            onClick={() => {
-                              cancel.mutate(job.id);
-                            }}
-                          >
-                            {t("jobs.cancel")}
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <Card flush>
+            <Table
+              caption={t("nav.jobs")}
+              columns={[
+                { key: "kind", label: t("jobs.kind") },
+                { key: "state", label: t("jobs.state") },
+                { key: "created", label: t("jobs.created") },
+                { key: "actions", label: t("sharing.actions"), hidden: true },
+              ]}
+            >
+              {items.map((job) => (
+                <tr key={job.id}>
+                  <td className="text-ink">
+                    {t(`jobs.kinds.${job.kind}`, { defaultValue: job.kind })}
+                  </td>
+                  <td>
+                    <JobState job={job} />
+                  </td>
+                  <td className="whitespace-nowrap">
+                    {formatDateTime(job.created_at, i18n.language)}
+                  </td>
+                  <td className="text-right">
+                    {job.state === "failed" && (
+                      <Button
+                        variant="secondary"
+                        busy={retry.isPending && retry.variables === job.id}
+                        onClick={() => {
+                          retry.mutate(job.id);
+                        }}
+                      >
+                        {t("jobs.retry")}
+                      </Button>
+                    )}
+                    {ACTIVE_STATES.has(job.state) && (
+                      <Button
+                        variant="secondary"
+                        busy={cancel.isPending && cancel.variables === job.id}
+                        aria-label={t("jobs.cancelKind", {
+                          kind: t(`jobs.kinds.${job.kind}`, { defaultValue: job.kind }),
+                        })}
+                        onClick={() => {
+                          cancel.mutate(job.id);
+                        }}
+                      >
+                        {t("jobs.cancel")}
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </Table>
           </Card>
         )}
         {jobs.hasNextPage && (

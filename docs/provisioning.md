@@ -118,7 +118,7 @@ A day without use has no row. The values of a day can still increase until the d
 
 Members can still sign in, view, search and download. Existing shared links still work.
 Members see a notice on each page of the organization. Instance admins see **Suspended** in
-**Instance > Organizations**.
+**Settings > Organizations**.
 
 `POST {slug}/resume` ends the suspension. Framevory then indexes again the files that failed
 with `organization_suspended`. Both calls are safe to repeat.

@@ -4,7 +4,7 @@ This file lists the packages that the Framevory release images run, with the lic
 each package declares. `scripts/check-licenses.sh` writes it from `uv.lock` and
 `apps/web/package-lock.json`, and CI checks that it is current.
 
-Licenses outside this list need a review before a release: 0BSD, Apache-2.0, BSD-2-Clause, BSD-3-Clause, CC0-1.0, HPND, ISC, LGPL-2.1-or-later, LGPL-3.0-or-later, MIT, MIT-0, MIT-CMU, MPL-2.0, PSF-2.0, Unlicense, Zlib.
+Licenses outside this list need a review before a release: 0BSD, Apache-2.0, BSD-2-Clause, BSD-3-Clause, CC0-1.0, HPND, ISC, LGPL-2.1-or-later, LGPL-3.0-or-later, MIT, MIT-0, MIT-CMU, MPL-2.0, OFL-1.1, PSF-2.0, Unlicense, Zlib.
 
 ## Native libraries and images
 
@@ -135,6 +135,7 @@ Redis over the network with the `redis` Python package (MIT).
 
 | Package | Version | License |
 |---|---|---|
+| @fontsource-variable/geist | 5.3.1 | OFL-1.1 |
 | @hookform/resolvers | 7.0.12 | MIT |
 | @noble/hashes | 2.5.0 | MIT |
 | @standard-schema/utils | 0.3.0 | MIT |

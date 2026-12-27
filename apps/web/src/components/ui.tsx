@@ -1,4 +1,4 @@
-import { LoaderCircle } from "lucide-react";
+import { Check, CircleAlert, Info, LoaderCircle, TriangleAlert } from "lucide-react";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -9,17 +9,21 @@ import type {
 import { forwardRef, useId, useState } from "react";
 
 import { AboutLine } from "./AboutLine";
+import { Logo } from "./Logo";
 
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 
 const VARIANTS: Record<Variant, string> = {
-  primary:
-    "bg-indigo-600 text-white hover:bg-indigo-500 focus-visible:outline-indigo-600 disabled:bg-indigo-300",
-  secondary:
-    "bg-white text-neutral-900 ring-1 ring-inset ring-neutral-300 hover:bg-neutral-50 dark:bg-neutral-800 dark:text-neutral-100 dark:ring-neutral-600 dark:hover:bg-neutral-700",
-  danger: "bg-red-600 text-white hover:bg-red-500 focus-visible:outline-red-600",
-  ghost: "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800",
+  primary: "bg-solid text-on-solid hover:not-disabled:bg-solid-hover",
+  secondary: "border border-line-strong bg-raised text-ink hover:not-disabled:bg-hover",
+  danger: "bg-danger text-danger-ink hover:not-disabled:bg-danger-hover",
+  ghost: "text-body hover:not-disabled:bg-hover hover:not-disabled:text-ink",
 };
+
+/** Return the classes of a button, also for links that look like one. */
+export function buttonClass(variant: Variant = "primary"): string {
+  return `inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-55 motion-safe:transition-colors ${VARIANTS[variant]}`;
+}
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
@@ -41,7 +45,7 @@ export function Button({
       type={type}
       disabled={disabled ?? busy}
       aria-busy={busy || undefined}
-      className={`inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 motion-safe:transition-colors ${VARIANTS[variant]} ${className}`}
+      className={`${buttonClass(variant)} ${className}`}
       {...props}
     >
       {busy && <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />}
@@ -51,12 +55,12 @@ export function Button({
 }
 
 const FIELD_CLASS =
-  "block w-full rounded-md border-0 bg-white px-3 py-2 text-sm text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 dark:bg-neutral-900 dark:text-neutral-100 dark:ring-neutral-600";
+  "block min-h-9.5 w-full rounded-lg border border-line-strong bg-raised px-3 py-1.5 text-sm text-ink placeholder:text-muted aria-invalid:border-danger-ink disabled:bg-soft disabled:text-muted";
 
 interface FieldProps {
   label: string;
   error?: string;
-  hint?: string;
+  hint?: ReactNode;
   children: (id: string, describedBy: string | undefined) => ReactNode;
 }
 
@@ -66,15 +70,15 @@ export function Field({ label, error, hint, children }: FieldProps) {
   const messageId = `${id}-message`;
   const message = error ?? hint;
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium">
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
       </label>
       {children(id, message ? messageId : undefined)}
       {message && (
         <p
           id={messageId}
-          className={`text-sm ${error ? "text-red-600 dark:text-red-400" : "text-neutral-500"}`}
+          className={`text-xs ${error ? "font-medium text-danger-ink" : "text-muted"}`}
         >
           {message}
         </p>
@@ -105,52 +109,59 @@ export const Textarea = forwardRef<
   return <textarea ref={ref} className={`${FIELD_CLASS} ${className}`} {...props} />;
 });
 
-/** Framed content block. */
+/** Titled block of a page: the title and actions stand above a framed box. */
 export function Card({
   title,
+  hint,
   children,
   actions,
+  flush = false,
 }: {
   title?: string;
+  hint?: ReactNode;
   children: ReactNode;
   actions?: ReactNode;
+  flush?: boolean;
 }) {
   return (
-    <section className="rounded-lg bg-white p-6 shadow-sm ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-800">
+    <section className="space-y-3">
       {(title ?? actions) && (
-        <div className="mb-4 flex items-center justify-between gap-4">
-          {title && <h2 className="text-base font-semibold">{title}</h2>}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="min-w-0">
+            {title && <h2 className="text-section text-ink">{title}</h2>}
+            {hint && <p className="mt-0.5 max-w-2xl text-sm text-pretty text-muted">{hint}</p>}
+          </div>
           {actions}
         </div>
       )}
-      {children}
+      <div className={`rounded-xl border border-line ${flush ? "" : "p-5"}`}>{children}</div>
     </section>
   );
 }
+
+const ALERTS = {
+  error: { box: "bg-danger text-danger-ink", Icon: CircleAlert },
+  success: { box: "bg-soft text-ink", Icon: Check },
+  info: { box: "bg-info text-info-ink", Icon: Info },
+  warning: { box: "bg-warning text-warning-ink", Icon: TriangleAlert },
+};
 
 /** Message box for errors, warnings and confirmations. */
 export function Alert({
   tone = "error",
   children,
 }: {
-  tone?: "error" | "success" | "info" | "warning";
+  tone?: keyof typeof ALERTS;
   children: ReactNode;
 }) {
-  const tones = {
-    error:
-      "bg-red-50 text-red-800 ring-red-200 dark:bg-red-950 dark:text-red-200 dark:ring-red-900",
-    success:
-      "bg-green-50 text-green-800 ring-green-200 dark:bg-green-950 dark:text-green-200 dark:ring-green-900",
-    info: "bg-indigo-50 text-indigo-800 ring-indigo-200 dark:bg-indigo-950 dark:text-indigo-200 dark:ring-indigo-900",
-    warning:
-      "bg-amber-50 text-amber-900 ring-amber-300 dark:bg-amber-950 dark:text-amber-100 dark:ring-amber-800",
-  };
+  const { box, Icon } = ALERTS[tone];
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`rounded-md p-3 text-sm ring-1 ${tones[tone]}`}
+      className={`flex items-start gap-2.5 rounded-xl px-4 py-3 text-sm ${box}`}
     >
-      {children}
+      <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }
@@ -166,46 +177,67 @@ export function EmptyState({
   children?: ReactNode;
 }) {
   return (
-    <Card>
-      <div className="flex flex-col items-center gap-3 py-10 text-center">
+    <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
+      <div className="flex size-14 items-center justify-center rounded-2xl bg-hover text-muted">
         {icon}
-        <h2 className="text-lg font-semibold">{title}</h2>
-        {children && (
-          <div className="max-w-md text-sm text-neutral-600 dark:text-neutral-300">{children}</div>
-        )}
       </div>
-    </Card>
+      <h2 className="text-section text-ink">{title}</h2>
+      {children && <div className="max-w-md text-sm text-muted">{children}</div>}
+    </div>
   );
 }
 
 /** Centered loading indicator with an accessible label. */
 export function Spinner({ label }: { label: string }) {
   return (
-    <div role="status" className="flex items-center justify-center gap-2 p-8 text-neutral-500">
-      <LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" />
+    <div role="status" className="flex items-center justify-center gap-2 p-8 text-sm text-muted">
+      <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
       <span>{label}</span>
     </div>
   );
 }
 
 /** Narrow centered page for sign-in style flows. */
-export function AuthLayout({ title, children }: { title: string; children: ReactNode }) {
+export function AuthLayout({
+  title,
+  intro,
+  children,
+}: {
+  title: string;
+  intro?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-neutral-50 p-4 dark:bg-neutral-950">
+    <main className="flex min-h-screen items-center justify-center bg-ground p-4">
       <div className="w-full max-w-md space-y-6">
-        <h1 className="text-center text-2xl font-semibold tracking-tight">{title}</h1>
-        <Card>{children}</Card>
+        <div className="rounded-2xl border border-line bg-panel p-6 sm:p-8">
+          <Logo className="mb-5 size-9" />
+          <h1 className="text-setup text-ink">{title}</h1>
+          {intro && <p className="mt-1 text-sm text-muted">{intro}</p>}
+          <div className="mt-6">{children}</div>
+        </div>
         <AboutLine className="text-center" />
       </div>
     </main>
   );
 }
 
-/** Page heading with optional actions. */
-export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
+/** Page heading with an optional introduction and actions. */
+export function PageHeader({
+  title,
+  intro,
+  actions,
+}: {
+  title: string;
+  intro?: ReactNode;
+  actions?: ReactNode;
+}) {
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+      <div className="min-w-0">
+        <h1 className="text-title wrap-anywhere text-ink">{title}</h1>
+        {intro && <p className="mt-1 max-w-2xl text-sm text-pretty text-muted">{intro}</p>}
+      </div>
       {actions}
     </div>
   );
@@ -226,8 +258,8 @@ export function CopyField({
   const id = useId();
   const [copied, setCopied] = useState(false);
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium">
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
       </label>
       <div className="flex gap-2">

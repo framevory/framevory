@@ -46,7 +46,7 @@ export function ConfirmEvent({
           confirm.mutate();
         }}
       >
-        <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("events.confirmHint")}</p>
+        <p className="text-sm text-muted">{t("events.confirmHint")}</p>
         <Field label={t("fields.name")}>
           {(id) => (
             <Input

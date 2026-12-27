@@ -2,12 +2,17 @@ import { Images } from "lucide-react";
 import type { ReactNode } from "react";
 
 /** Grid of collection or event cards. */
-export function AlbumGrid({ label, children }: { label: string; children: ReactNode }) {
+export function AlbumGrid({
+  label,
+  columns = "grid-cols-2 md:grid-cols-3 2xl:grid-cols-4",
+  children,
+}: {
+  label: string;
+  columns?: string;
+  children: ReactNode;
+}) {
   return (
-    <ul
-      aria-label={label}
-      className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
-    >
+    <ul aria-label={label} className={`grid gap-x-4.5 gap-y-6 ${columns}`}>
       {children}
     </ul>
   );
@@ -28,8 +33,8 @@ export function AlbumCard({
   actions?: ReactNode;
 }) {
   return (
-    <li className="relative flex flex-col overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-neutral-200 focus-within:ring-2 focus-within:ring-indigo-600 dark:bg-neutral-900 dark:ring-neutral-800">
-      <div className="flex aspect-[3/2] items-center justify-center bg-neutral-100 dark:bg-neutral-800">
+    <li className="group relative flex flex-col rounded-lg has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-focus">
+      <div className="flex aspect-[3/2] items-center justify-center overflow-hidden rounded-xl bg-hover">
         {coverUrl ? (
           <img
             src={coverUrl}
@@ -39,23 +44,23 @@ export function AlbumCard({
             className="size-full object-cover"
           />
         ) : (
-          <Images aria-hidden className="size-10 text-neutral-400" />
+          <Images aria-hidden className="size-7 text-muted" />
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-1 p-4">
-        <h2 className="truncate font-semibold">{link}</h2>
-        <p className="text-sm text-neutral-600 dark:text-neutral-300">{facts}</p>
-        {badges && <div className="flex flex-wrap gap-1">{badges}</div>}
-        {actions && <div className="relative z-10 mt-2 flex flex-wrap gap-2">{actions}</div>}
+      <div className="flex flex-1 flex-col pt-2.5">
+        <p className="truncate text-sm font-medium text-ink">{link}</p>
+        <p className="text-xs text-muted">{facts}</p>
+        {badges && <div className="mt-1.5 flex flex-wrap gap-1">{badges}</div>}
+        {actions && <div className="relative z-10 mt-3 flex flex-wrap gap-2">{actions}</div>}
       </div>
     </li>
   );
 }
 
-/** Small label such as Restricted or Suggested. */
+/** Small label such as Restricted or a tag. */
 export function Badge({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200">
+    <span className="inline-flex w-fit items-center gap-1 rounded-md bg-hover px-2 py-0.5 text-xs font-medium text-body">
       {icon}
       {children}
     </span>
@@ -63,4 +68,4 @@ export function Badge({ icon, children }: { icon?: ReactNode; children: ReactNod
 }
 
 /** Class for a title link that makes the whole card clickable. */
-export const CARD_LINK = "after:absolute after:inset-0 hover:underline focus-visible:outline-none";
+export const CARD_LINK = "outline-none after:absolute after:inset-0 group-hover:underline";

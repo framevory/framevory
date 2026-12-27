@@ -34,9 +34,7 @@ export function EventsPage() {
 }
 
 const TAB =
-  "rounded-md px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-indigo-600";
-const TAB_ACTIVE =
-  "bg-white shadow-sm ring-1 ring-neutral-200 dark:bg-neutral-800 dark:ring-neutral-700";
+  "-mb-px border-b-2 border-transparent pb-2.5 text-sm font-medium text-muted hover:text-ink aria-[current=page]:border-ink aria-[current=page]:text-ink";
 
 /** Tabs, actions and the list of events. */
 function Events({ organization }: { organization: Organization }) {
@@ -108,18 +106,15 @@ function Events({ organization }: { organization: Organization }) {
           )
         }
       />
-      <div className="space-y-4">
+      <div className="space-y-6">
         {editor && (
-          <nav
-            aria-label={t("events.lists")}
-            className="inline-flex gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900"
-          >
+          <nav aria-label={t("events.lists")} className="flex gap-6 border-b border-line">
             <Link
               to="/app/$orgSlug/events"
               params={{ orgSlug: organization.slug }}
               search={{}}
-              className={`${TAB} ${showing === "confirmed" ? TAB_ACTIVE : ""}`}
-              aria-current={showing === "confirmed" ? "page" : undefined}
+              className={TAB}
+              activeOptions={{ exact: true, includeSearch: true }}
             >
               {t("events.confirmedTab")}
             </Link>
@@ -127,8 +122,8 @@ function Events({ organization }: { organization: Organization }) {
               to="/app/$orgSlug/events"
               params={{ orgSlug: organization.slug }}
               search={{ status: "suggested" }}
-              className={`${TAB} ${showing === "suggested" ? TAB_ACTIVE : ""}`}
-              aria-current={showing === "suggested" ? "page" : undefined}
+              className={TAB}
+              activeOptions={{ exact: true, includeSearch: true }}
             >
               {t("events.suggestedTab")}
             </Link>
@@ -142,7 +137,7 @@ function Events({ organization }: { organization: Organization }) {
         {events.isError && <Alert>{errorMessage(events.error, t)}</Alert>}
         {events.data?.length === 0 && (
           <EmptyState
-            icon={<CalendarDays aria-hidden className="size-10 text-neutral-400" />}
+            icon={<CalendarDays aria-hidden className="size-6" />}
             title={
               showing === "suggested" ? t("events.noSuggestionsTitle") : t("events.emptyTitle")
             }

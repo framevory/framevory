@@ -3,7 +3,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Alert, Button, Card, PageHeader, Spinner } from "../../components/ui";
+import { Alert, Button, EmptyState, PageHeader, Spinner } from "../../components/ui";
 import { api, type Schemas, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { type Organization, useOrganization } from "../../lib/session";
@@ -57,11 +57,8 @@ function Duplicates({ organization }: { organization: Organization }) {
 
   return (
     <>
-      <PageHeader title={t("duplicates.title")} />
+      <PageHeader title={t("duplicates.title")} intro={t("duplicates.intro")} />
       <div className="space-y-4">
-        <p className="max-w-2xl text-sm text-neutral-600 dark:text-neutral-300">
-          {t("duplicates.intro")}
-        </p>
         {dismiss.isError && <Alert>{errorMessage(dismiss.error, t)}</Alert>}
         {duplicates.isPending ? (
           <Spinner label={t("common.loading")} />
@@ -112,23 +109,19 @@ function DuplicateList({
   const { t } = useTranslation();
   if (items.length === 0) {
     return (
-      <Card>
-        <div className="flex flex-col items-center gap-3 py-10 text-center">
-          <Copy aria-hidden className="size-10 text-neutral-400" />
-          <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("duplicates.empty")}</p>
-        </div>
-      </Card>
+      <EmptyState icon={<Copy aria-hidden className="size-6" />} title={t("duplicates.emptyTitle")}>
+        {t("duplicates.empty")}
+      </EmptyState>
     );
   }
   return (
-    <ul className="space-y-4">
+    <ul className="grid gap-4.5 xl:grid-cols-2">
       {items.map((pair) => (
-        <li
-          key={pair.id}
-          className="rounded-lg bg-white p-4 shadow-sm ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-800"
-        >
+        <li key={pair.id} className="rounded-xl border border-line p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-medium">{t(`duplicates.kinds.${pair.kind}`)}</span>
+            <span className="text-sm font-medium text-ink">
+              {t(`duplicates.kinds.${pair.kind}`)}
+            </span>
             {onDismiss && (
               <Button
                 variant="secondary"
@@ -145,7 +138,7 @@ function DuplicateList({
               </Button>
             )}
           </div>
-          <div className="grid max-w-xl grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-4">
             <PairAsset organization={organization} asset={pair.first} />
             <PairAsset organization={organization} asset={pair.second} />
           </div>
@@ -161,10 +154,10 @@ function PairAsset({ organization, asset }: { organization: Organization; asset:
     <Link
       to="/app/$orgSlug/assets/$assetId"
       params={{ orgSlug: organization.slug, assetId: asset.id }}
-      className="block rounded-md focus-visible:outline-2 focus-visible:outline-indigo-600"
+      className="block rounded-lg"
     >
       <AssetThumbnail asset={asset} />
-      <span className="mt-2 block truncate text-sm">{asset.name}</span>
+      <span className="mt-2 block truncate text-sm text-ink">{asset.name}</span>
     </Link>
   );
 }

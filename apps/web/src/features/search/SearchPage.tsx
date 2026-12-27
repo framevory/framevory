@@ -1,19 +1,10 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { SearchX, X } from "lucide-react";
+import { ChevronDown, LoaderCircle, Search, SearchX, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  Alert,
-  Button,
-  Card,
-  Field,
-  Input,
-  PageHeader,
-  Select,
-  Spinner,
-} from "../../components/ui";
+import { Alert, Button, EmptyState, Spinner } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatDay, formatDuration } from "../../lib/format";
@@ -35,11 +26,9 @@ import {
   type SearchParams,
   withoutFilter,
 } from "./search";
-import { SearchBox } from "./SearchBox";
 
 const PAGE_SIZE = 48;
 const MATCHES_FRESH_MS = 60_000;
-const GOOD_MATCH = 70; // percent
 const ROUTE = "/app/$orgSlug/search";
 
 type Translate = ReturnType<typeof useTranslation>["t"];
@@ -52,11 +41,17 @@ export function SearchPage() {
   const { organization, isPending } = useOrganization(orgSlug);
   if (isPending) return <Spinner label={t("common.loading")} />;
   if (!organization) return <Alert>{t("errors.not_found")}</Alert>;
-  return <Search organization={organization} params={params} />;
+  return <SearchView organization={organization} params={params} />;
 }
 
-/** The search form, the filters, the results and the assistant. */
-function Search({ organization, params }: { organization: Organization; params: SearchParams }) {
+/** The filters, the results and the assistant. */
+function SearchView({
+  organization,
+  params,
+}: {
+  organization: Organization;
+  params: SearchParams;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate({ from: ROUTE });
   const features = useQuery({
@@ -71,18 +66,10 @@ function Search({ organization, params }: { organization: Organization; params: 
   });
   const show = (next: SearchParams) => void navigate({ search: next });
   return (
-    <>
-      <PageHeader title={t("search.title")} />
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="min-w-0 space-y-4">
-          <SearchBox
-            key={params.q ?? ""}
-            initial={params.q}
-            autoFocus
-            onSearch={(text) => {
-              show({ ...params, q: text || undefined });
-            }}
-          />
+    <div className="flex flex-1 max-xl:flex-col">
+      <div className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-7">
+        <h1 className="mb-4 text-title text-ink">{t("search.title")}</h1>
+        <div className="space-y-6">
           <FilterBar params={params} onChange={show} />
           <Results
             key={JSON.stringify(params)}
@@ -93,9 +80,84 @@ function Search({ organization, params }: { organization: Organization; params: 
             onChange={show}
           />
         </div>
-        {features.data?.assistant && <AssistantPanel organization={organization} />}
       </div>
-    </>
+      {features.data?.assistant && <AssistantPanel organization={organization} />}
+    </div>
+  );
+}
+
+const CHIP =
+  "inline-flex h-8.5 items-center gap-1.5 rounded-lg border text-sm font-medium focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus";
+
+/** Return the classes of a filter; a filter in use stands out. */
+function chipClass(used: boolean): string {
+  return `${CHIP} ${used ? "border-line-strong bg-hover text-ink" : "border-line text-body hover:bg-soft"}`;
+}
+
+/** Filter with a list of choices; its first choice shows the name of the filter. */
+function ChoiceChip<T extends string>({
+  label,
+  value,
+  choices,
+  onChange,
+}: {
+  label: string;
+  value: T | undefined;
+  choices: readonly { value: T; label: string }[];
+  onChange: (value: T | undefined) => void;
+}) {
+  return (
+    <span className={`relative ${chipClass(value !== undefined)}`}>
+      <select
+        aria-label={label}
+        value={value ?? ""}
+        className="h-full appearance-none rounded-lg bg-transparent pl-3 pr-8 outline-none"
+        onChange={(event) => {
+          onChange(choices.find((choice) => choice.value === event.target.value)?.value);
+        }}
+      >
+        <option value="" className="bg-raised">
+          {label}
+        </option>
+        {choices.map((choice) => (
+          <option key={choice.value} value={choice.value} className="bg-raised">
+            {choice.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 size-3.5" />
+    </span>
+  );
+}
+
+/** Filter with one day. */
+function DayChip({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: string | undefined;
+  min?: string;
+  max?: string;
+  onChange: (value: string | undefined) => void;
+}) {
+  return (
+    <label className={`${chipClass(value !== undefined)} pl-3 pr-2`}>
+      {label}
+      <input
+        type="date"
+        value={value ?? ""}
+        min={min}
+        max={max}
+        className={`bg-transparent font-normal outline-none ${value ? "" : "text-muted"}`}
+        onChange={(event) => {
+          onChange(event.target.value || undefined);
+        }}
+      />
+    </label>
   );
 }
 
@@ -109,73 +171,40 @@ function FilterBar({
 }) {
   const { t } = useTranslation();
   return (
-    <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <fieldset className="flex flex-wrap gap-2">
       <legend className="sr-only">{t("search.filters")}</legend>
-      <Field label={t("search.mediaLabel")}>
-        {(id) => (
-          <Select
-            id={id}
-            value={params.media ?? ""}
-            onChange={(event) => {
-              onChange({ ...params, media: MEDIA.find((item) => item === event.target.value) });
-            }}
-          >
-            <option value="">{t("search.media.any")}</option>
-            {MEDIA.map((item) => (
-              <option key={item} value={item}>
-                {t(`search.media.${item}`)}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      <Field label={t("search.orientationLabel")}>
-        {(id) => (
-          <Select
-            id={id}
-            value={params.orientation ?? ""}
-            onChange={(event) => {
-              onChange({
-                ...params,
-                orientation: ORIENTATIONS.find((item) => item === event.target.value),
-              });
-            }}
-          >
-            <option value="">{t("search.orientation.any")}</option>
-            {ORIENTATIONS.map((item) => (
-              <option key={item} value={item}>
-                {t(`search.orientation.${item}`)}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      <Field label={t("search.from")}>
-        {(id) => (
-          <Input
-            id={id}
-            type="date"
-            value={params.from ?? ""}
-            max={params.to}
-            onChange={(event) => {
-              onChange({ ...params, from: event.target.value || undefined });
-            }}
-          />
-        )}
-      </Field>
-      <Field label={t("search.to")}>
-        {(id) => (
-          <Input
-            id={id}
-            type="date"
-            value={params.to ?? ""}
-            min={params.from}
-            onChange={(event) => {
-              onChange({ ...params, to: event.target.value || undefined });
-            }}
-          />
-        )}
-      </Field>
+      <ChoiceChip
+        label={t("search.mediaLabel")}
+        value={params.media}
+        choices={MEDIA.map((value) => ({ value, label: t(`search.media.${value}`) }))}
+        onChange={(media) => {
+          onChange({ ...params, media });
+        }}
+      />
+      <ChoiceChip
+        label={t("search.orientationLabel")}
+        value={params.orientation}
+        choices={ORIENTATIONS.map((value) => ({ value, label: t(`search.orientation.${value}`) }))}
+        onChange={(orientation) => {
+          onChange({ ...params, orientation });
+        }}
+      />
+      <DayChip
+        label={t("search.from")}
+        value={params.from}
+        max={params.to}
+        onChange={(from) => {
+          onChange({ ...params, from });
+        }}
+      />
+      <DayChip
+        label={t("search.to")}
+        value={params.to}
+        min={params.from}
+        onChange={(to) => {
+          onChange({ ...params, to });
+        }}
+      />
     </fieldset>
   );
 }
@@ -229,9 +258,9 @@ function Results({
   });
   if (!active) {
     return (
-      <Card>
-        <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("search.hint")}</p>
-      </Card>
+      <EmptyState icon={<Search aria-hidden className="size-6" />} title={t("search.startTitle")}>
+        {t("search.hint")}
+      </EmptyState>
     );
   }
   if (results.isPending) return <Spinner label={t("search.searching")} />;
@@ -254,8 +283,8 @@ function Results({
     </div>
   );
   return (
-    <section aria-label={t("search.results")} className="space-y-4">
-      <AppliedFilterChips
+    <section aria-label={t("search.results")} className="space-y-6">
+      <ParsedFilters
         result={first}
         onRemove={(name) => {
           onChange(withoutFilter(first.query, first.filters, name));
@@ -264,7 +293,12 @@ function Results({
       {first.mode === "keyword" && !comparable && (
         <Alert tone="info">{t("search.keywordMode")}</Alert>
       )}
-      {comparing && <Alert tone="info">{t("search.comparing")}</Alert>}
+      {comparing && (
+        <p role="status" className="flex items-center gap-2 text-sm text-muted">
+          <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
+          {t("search.comparing")}
+        </p>
+      )}
       {matches.isError && (
         <Alert tone="info">
           {t("search.notCompared", { reason: errorMessage(matches.error, t) })}
@@ -312,7 +346,18 @@ function LimitedWarning() {
   );
 }
 
-/** Assets that fit the search, with the percentage and the reason of the AI model. */
+const MATCH_GROUPS = [
+  { name: "strong", from: 80, tone: "bg-match-strong text-match-strong-ink" },
+  { name: "possible", from: 50, tone: "bg-match-possible text-match-possible-ink" },
+  { name: "weak", from: 0, tone: "bg-match-weak text-match-weak-ink" },
+] as const; // percent
+
+/** Return the group of a percentage. */
+function matchGroup(percent: number) {
+  return MATCH_GROUPS.find((group) => percent >= group.from) ?? MATCH_GROUPS[2];
+}
+
+/** Assets that fit the search, in groups from strong to weak, with the reason of the AI model. */
 function Matches({
   result,
   matches,
@@ -326,29 +371,45 @@ function Matches({
   const count = matches.compared.length;
   return (
     <>
-      <p className="text-sm text-neutral-600 dark:text-neutral-300">
+      {matches.matches.length === 0 && <NoResults result={result} />}
+      {MATCH_GROUPS.map((group) => {
+        const items = matches.matches.filter((match) => matchGroup(match.percent) === group);
+        if (items.length === 0) return null;
+        const title = t(`search.groups.${group.name}`);
+        return (
+          <section key={group.name} className="space-y-3">
+            <h2 className="flex items-baseline gap-2.5 text-section text-ink">
+              <span
+                aria-hidden
+                className={`size-2.5 rounded-[3px] outline outline-current/60 ${group.tone}`}
+              />
+              {title}
+              <span className="text-sm font-normal text-muted">
+                {t("collections.count", { count: items.length })}
+              </span>
+            </h2>
+            <AssetGrid
+              items={items.map((match) => ({ ...match, id: match.hit.asset_id }))}
+              label={title}
+              renderItem={(match, focusable) => (
+                <HitTile
+                  hit={match.hit}
+                  percent={match.percent}
+                  reason={match.reason}
+                  organization={organization}
+                  focusable={focusable}
+                />
+              )}
+            />
+          </section>
+        );
+      })}
+      <p className="border-t border-line pt-4 text-xs text-muted">
         {matches.complete
           ? t("search.comparedAll", { count })
           : t("search.comparedNear", { count })}{" "}
         {t("search.matchingPrivacy")}
       </p>
-      {matches.matches.length === 0 ? (
-        <NoResults result={result} />
-      ) : (
-        <AssetGrid
-          items={matches.matches.map((match) => ({ ...match, id: match.hit.asset_id }))}
-          label={t("search.results")}
-          renderItem={(match, focusable) => (
-            <HitTile
-              hit={match.hit}
-              percent={match.percent}
-              reason={match.reason}
-              organization={organization}
-              focusable={focusable}
-            />
-          )}
-        />
-      )}
     </>
   );
 }
@@ -360,13 +421,13 @@ function OtherResults({ children }: { children: ReactNode }) {
   if (open) {
     return (
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold">{t("search.others")}</h2>
+        <h2 className="text-section text-ink">{t("search.others")}</h2>
         {children}
       </div>
     );
   }
   return (
-    <div className="flex justify-center">
+    <div>
       <Button
         variant="secondary"
         onClick={() => {
@@ -417,8 +478,8 @@ function filterLabels(result: SearchOut, t: Translate, locale: string): [FilterN
   return labels;
 }
 
-/** Chips for the applied filters; removing one repeats the search without it. */
-function AppliedFilterChips({
+/** Filters that the search found in the words; removing one repeats the search without it. */
+function ParsedFilters({
   result,
   onRemove,
 }: {
@@ -426,24 +487,19 @@ function AppliedFilterChips({
   onRemove: (name: FilterName) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const labels = filterLabels(result, t, i18n.language);
+  const labels = filterLabels(result, t, i18n.language).filter(([name]) =>
+    result.parsed.includes(name),
+  );
   if (labels.length === 0) return null;
   return (
     <ul aria-label={t("search.appliedFilters")} className="flex flex-wrap gap-2">
       {labels.map(([name, label]) => (
-        <li
-          key={name}
-          className="inline-flex items-center gap-1 rounded-full bg-indigo-50 py-1 pl-3 pr-1 text-sm text-indigo-900 ring-1 ring-indigo-200 dark:bg-indigo-950 dark:text-indigo-100 dark:ring-indigo-800"
-        >
+        <li key={name} className={`${chipClass(true)} pl-3 pr-1.5`}>
           <span>{label}</span>
-          {result.parsed.includes(name) && (
-            <span className="text-xs text-indigo-700 dark:text-indigo-300">
-              {t("search.fromYourWords")}
-            </span>
-          )}
+          <span className="font-normal text-muted">{t("search.fromYourWords")}</span>
           <button
             type="button"
-            className="rounded-full p-1 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600 dark:hover:bg-indigo-900"
+            className="rounded-md p-1 text-muted hover:text-ink"
             aria-label={t("search.removeFilter", { filter: label })}
             onClick={() => {
               onRemove(name);
@@ -462,17 +518,11 @@ function NoResults({ result }: { result: SearchOut }) {
   const { t, i18n } = useTranslation();
   const labels = filterLabels(result, t, i18n.language).map(([, label]) => label);
   return (
-    <Card>
-      <div className="flex flex-col items-center gap-3 py-8 text-center">
-        <SearchX aria-hidden className="size-10 text-neutral-400" />
-        <h2 className="text-lg font-semibold">{t("search.noResults")}</h2>
-        <p className="max-w-md text-sm text-neutral-600 dark:text-neutral-300">
-          {labels.length > 0
-            ? t("search.noResultsFilters", { filters: labels.join(", ") })
-            : t("search.noResultsWords")}
-        </p>
-      </div>
-    </Card>
+    <EmptyState icon={<SearchX aria-hidden className="size-6" />} title={t("search.noResults")}>
+      {labels.length > 0
+        ? t("search.noResultsFilters", { filters: labels.join(", ") })
+        : t("search.noResultsWords")}
+    </EmptyState>
   );
 }
 
@@ -489,7 +539,7 @@ function Moments({
   const { t } = useTranslation();
   if (hit.segments.length === 0) return null;
   return (
-    <ul className="mt-1 flex flex-wrap gap-1 px-1" aria-label={t("search.moments")}>
+    <ul className="mt-1.5 flex flex-wrap gap-1" aria-label={t("search.moments")}>
       {hit.segments.map((segment) => {
         const time = formatDuration(segment.start_ms);
         const kind = t(`search.segmentKinds.${segment.kind}`);
@@ -502,7 +552,7 @@ function Moments({
               tabIndex={focusable ? 0 : -1}
               title={segment.text}
               aria-label={t("search.openMoment", { time, kind, name: hit.asset.name })}
-              className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:bg-indigo-950 dark:text-indigo-300 dark:hover:bg-indigo-900"
+              className="inline-flex items-center gap-1 rounded-md bg-hover px-2 py-0.5 text-xs text-body hover:text-ink"
             >
               <span className="font-medium tabular-nums">{time}</span>
               {kind}
@@ -514,26 +564,16 @@ function Moments({
   );
 }
 
-/** Percentage of a match, with the reason below it. */
-function MatchScore({ percent, reason }: { percent: number; reason: string }) {
+/** Percentage of a match; a stronger green is a nearer match. */
+function MatchScore({ percent }: { percent: number }) {
   const { t } = useTranslation();
-  const tone =
-    percent >= GOOD_MATCH
-      ? "bg-green-50 text-green-800 ring-green-200 dark:bg-green-950 dark:text-green-200 dark:ring-green-900"
-      : "bg-neutral-100 text-neutral-700 ring-neutral-200 dark:bg-neutral-800 dark:text-neutral-200 dark:ring-neutral-700";
   return (
-    <div className="mt-1 space-y-1 px-1 text-xs">
-      <p
-        className={`inline-block rounded-full px-2 py-0.5 font-semibold tabular-nums ring-1 ${tone}`}
-      >
-        {t("search.percent", { percent })}
-      </p>
-      {reason && (
-        <p className="line-clamp-3 text-neutral-600 dark:text-neutral-300" title={reason}>
-          {reason}
-        </p>
-      )}
-    </div>
+    <span
+      className={`shrink-0 rounded-md px-1.5 text-xs font-semibold tabular-nums ${matchGroup(percent).tone}`}
+    >
+      <span aria-hidden>{t("search.percentShort", { percent })}</span>
+      <span className="sr-only">{t("search.percent", { percent })}</span>
+    </span>
   );
 }
 
@@ -560,12 +600,18 @@ function HitTile({
       organization={organization}
       focusable={focusable}
       download={canDownload}
+      aside={percent !== undefined && <MatchScore percent={percent} />}
     >
-      {percent !== undefined && <MatchScore percent={percent} reason={reason} />}
-      {fields.length > 0 && (
-        <p className="truncate px-1 text-xs text-neutral-500">
-          {t("search.matched", { fields: fields.join(", ") })}
+      {reason ? (
+        <p className="mt-0.5 line-clamp-3 text-xs text-muted" title={reason}>
+          {reason}
         </p>
+      ) : (
+        fields.length > 0 && (
+          <p className="mt-0.5 truncate text-xs text-muted">
+            {t("search.matched", { fields: fields.join(", ") })}
+          </p>
+        )
       )}
       <Moments hit={hit} organization={organization} focusable={focusable} />
     </AssetTile>

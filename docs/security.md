@@ -26,7 +26,7 @@ To report a vulnerability, see [SECURITY.md](../SECURITY.md).
 - Install updates when they come out. Each release image contains the security updates of its
   base distribution at build time.
 - Keep `storage.allow_private_endpoints` off unless your S3 storage is on a private network.
-- Allow only the AI endpoints that you trust as approved addresses on **Instance > AI providers**
+- Allow only the AI endpoints that you trust as approved addresses on **Settings > AI providers**
   or in `ai.org_endpoints`.
 - Give the Google and Microsoft apps only the scopes in [configuration](configuration.md#connectors).
 - Container logs rotate at 3 files of 10 MB for each service. Keep them for a short time:

@@ -3,10 +3,10 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Organization } from "../../lib/session";
-import { AlbumCard, Badge, CARD_LINK } from "../library/Albums";
+import { AlbumCard, CARD_LINK } from "../library/Albums";
 import { type Event, eventFacts } from "./events";
 
-/** Card that opens an event; suggested events carry a badge and actions. */
+/** Card that opens an event; suggested events carry actions. */
 export function EventCard({
   event,
   organization,
@@ -30,7 +30,6 @@ export function EventCard({
         </Link>
       }
       facts={eventFacts(event, t, i18n.language)}
-      badges={event.status !== "confirmed" && <Badge>{t(`events.statuses.${event.status}`)}</Badge>}
       actions={actions}
     />
   );

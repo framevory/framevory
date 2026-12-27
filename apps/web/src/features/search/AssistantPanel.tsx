@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Alert, Button, Card, Field, Spinner } from "../../components/ui";
+import { Alert, Button, Field, Spinner, Textarea } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import type { Organization } from "../../lib/session";
@@ -62,27 +62,31 @@ export function AssistantPanel({ organization }: { organization: Organization })
     },
   });
   return (
-    <aside aria-label={t("assistant.title")} className="xl:sticky xl:top-6 xl:self-start">
-      <Card
-        title={t("assistant.title")}
-        actions={
-          conversationId && (
-            <Button
-              variant="ghost"
-              busy={clear.isPending}
-              onClick={() => {
-                clear.mutate(conversationId);
-              }}
-            >
-              {t("assistant.clear")}
-            </Button>
-          )
-        }
-      >
-        <div className="space-y-4">
-          <p className="text-xs text-neutral-500">{t("assistant.privacy")}</p>
+    <aside
+      aria-label={t("assistant.title")}
+      className="border-line bg-soft max-xl:border-t xl:w-84 xl:shrink-0 xl:rounded-br-2xl xl:border-l"
+    >
+      <div className="flex flex-col gap-5 px-4 py-6 md:px-6 xl:sticky xl:top-17 xl:h-[calc(100vh-4.75rem)]">
+        <div>
+          <div className="flex min-h-9 items-center justify-between gap-2">
+            <h2 className="text-section text-ink">{t("assistant.title")}</h2>
+            {conversationId && (
+              <Button
+                variant="ghost"
+                busy={clear.isPending}
+                onClick={() => {
+                  clear.mutate(conversationId);
+                }}
+              >
+                {t("assistant.clear")}
+              </Button>
+            )}
+          </div>
+          <p className="text-sm text-muted">{t("assistant.intro")}</p>
+        </div>
+        <div className="flex-1 space-y-4 xl:overflow-y-auto">
           {turns.length > 0 && (
-            <ol aria-live="polite" className="space-y-3">
+            <ol aria-live="polite" className="space-y-4">
               {turns.map((turn) => (
                 <TurnView key={turn.id} turn={turn} organization={organization} />
               ))}
@@ -91,35 +95,35 @@ export function AssistantPanel({ organization }: { organization: Organization })
           {ask.isPending && <Spinner label={t("assistant.thinking")} />}
           {ask.isError && <Alert>{errorMessage(ask.error, t)}</Alert>}
           {clear.isError && <Alert>{errorMessage(clear.error, t)}</Alert>}
-          <form
-            className="space-y-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const text = message.trim();
-              if (text) ask.mutate(text);
-            }}
-          >
-            <Field label={t("assistant.question")}>
-              {(id) => (
-                <textarea
-                  id={id}
-                  rows={3}
-                  maxLength={MAX_MESSAGE_LENGTH}
-                  placeholder={t("assistant.placeholder")}
-                  value={message}
-                  onChange={(event) => {
-                    setMessage(event.target.value);
-                  }}
-                  className="block w-full rounded-md border-0 bg-white px-3 py-2 text-sm shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 dark:bg-neutral-900 dark:ring-neutral-600"
-                />
-              )}
-            </Field>
-            <Button type="submit" busy={ask.isPending} disabled={!message.trim()}>
-              {t("assistant.ask")}
-            </Button>
-          </form>
         </div>
-      </Card>
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const text = message.trim();
+            if (text) ask.mutate(text);
+          }}
+        >
+          <Field label={t("assistant.question")}>
+            {(id) => (
+              <Textarea
+                id={id}
+                rows={2}
+                maxLength={MAX_MESSAGE_LENGTH}
+                placeholder={t("assistant.placeholder")}
+                value={message}
+                onChange={(event) => {
+                  setMessage(event.target.value);
+                }}
+              />
+            )}
+          </Field>
+          <Button type="submit" busy={ask.isPending} disabled={!message.trim()}>
+            {t("assistant.ask")}
+          </Button>
+          <p className="text-xs text-muted">{t("assistant.privacy")}</p>
+        </form>
+      </div>
     </aside>
   );
 }
@@ -130,12 +134,8 @@ function TurnView({ turn, organization }: { turn: Turn; organization: Organizati
   const assets = new Map(turn.assets.map((asset) => [asset.id, asset]));
   const mine = turn.role === "user";
   return (
-    <li
-      className={`rounded-md p-3 text-sm ${mine ? "bg-neutral-100 dark:bg-neutral-800" : "ring-1 ring-neutral-200 dark:ring-neutral-700"}`}
-    >
-      <p className="mb-1 text-xs font-medium text-neutral-500">
-        {mine ? t("assistant.you") : t("assistant.answer")}
-      </p>
+    <li className={`text-sm text-ink ${mine ? "ml-8 w-fit rounded-xl bg-hover px-3 py-2" : ""}`}>
+      <p className="sr-only">{mine ? t("assistant.you") : t("assistant.answer")}</p>
       {mine ? (
         <p className="whitespace-pre-wrap">{turn.content}</p>
       ) : (
@@ -149,7 +149,7 @@ function TurnView({ turn, organization }: { turn: Turn; organization: Organizati
                     key={index}
                     to="/app/$orgSlug/assets/$assetId"
                     params={{ orgSlug: organization.slug, assetId: asset.id }}
-                    className="font-medium text-indigo-600 underline dark:text-indigo-400"
+                    className="link"
                   >
                     {asset.name}
                   </Link>
@@ -159,16 +159,18 @@ function TurnView({ turn, organization }: { turn: Turn; organization: Organizati
         </p>
       )}
       {turn.assets.length > 0 && (
-        <ul aria-label={t("assistant.cited")} className="mt-3 grid grid-cols-3 gap-2">
+        <ul aria-label={t("assistant.cited")} className="mt-3 space-y-2">
           {turn.assets.map((asset) => (
             <li key={asset.id}>
               <Link
                 to="/app/$orgSlug/assets/$assetId"
                 params={{ orgSlug: organization.slug, assetId: asset.id }}
-                aria-label={asset.name}
-                className="block rounded-md focus-visible:outline-2 focus-visible:outline-indigo-600"
+                className="flex items-center gap-2.5 rounded-lg hover:underline"
               >
-                <AssetThumbnail asset={asset} />
+                <span className="w-14 shrink-0">
+                  <AssetThumbnail asset={asset} />
+                </span>
+                <span className="min-w-0 truncate">{asset.name}</span>
               </Link>
             </li>
           ))}

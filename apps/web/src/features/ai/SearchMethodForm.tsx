@@ -3,7 +3,6 @@ import { Minus, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Dialog } from "../../components/Dialog";
 import { Alert, Button, Field, Input } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
@@ -23,33 +22,13 @@ import { TooLargeWarning } from "./TooLargeWarning";
 
 type Option = (typeof METHODS)[number];
 
-/** Dialog that compares the search methods and selects one. */
-export function SearchMethodDialog({
-  search,
-  settings,
-  onClose,
-}: {
-  search: SearchSettings;
-  settings: Settings;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <Dialog title={t("ai.search.edit")} size="xl" onClose={onClose}>
-      <SearchMethodForm search={search} settings={settings} onDone={onClose} />
-    </Dialog>
-  );
-}
-
 /** The methods with their pros and cons, and the number of files that the AI model compares. */
-function SearchMethodForm({
+export function SearchMethodForm({
   search,
   settings,
-  onDone,
 }: {
   search: SearchSettings;
   settings: Settings;
-  onDone: () => void;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -60,11 +39,22 @@ function SearchMethodForm({
   const comparing = method !== "embeddings";
   const active = activeMethod(search, method);
 
-  /** Close the dialog and use the changed settings everywhere. */
-  async function finish(changed?: SearchSettings) {
-    onDone();
-    if (changed) queryClient.setQueryData(SEARCH_KEY, changed);
-    else await queryClient.invalidateQueries({ queryKey: SEARCH_KEY });
+  const changed = method !== search.method || entered !== String(search.compared_files);
+
+  /** Show the stored settings again. */
+  function reset(stored: SearchSettings) {
+    setMethod(stored.method);
+    setEntered(String(stored.compared_files));
+  }
+
+  /** Use the changed settings everywhere. */
+  async function finish(stored?: SearchSettings) {
+    if (stored) queryClient.setQueryData(SEARCH_KEY, stored);
+    else {
+      await queryClient.invalidateQueries({ queryKey: SEARCH_KEY });
+      stored = queryClient.getQueryData<SearchSettings>(SEARCH_KEY);
+    }
+    if (stored) reset(stored);
     await queryClient.invalidateQueries({ queryKey: ["search-features"] });
   }
 
@@ -93,9 +83,7 @@ function SearchMethodForm({
     >
       {error && <Alert>{errorMessage(error, t)}</Alert>}
       <fieldset>
-        <legend className="mb-2 text-sm text-neutral-600 dark:text-neutral-300">
-          {t("ai.search.choose")}
-        </legend>
+        <legend className="sr-only">{t("ai.search.choose")}</legend>
         <div className="grid gap-3 md:grid-cols-3">
           {METHODS.map((option) => (
             <MethodOption
@@ -113,51 +101,68 @@ function SearchMethodForm({
       )}
       {comparing && (
         <>
-          <Field
-            label={t("ai.search.filesLabel")}
-            hint={t("ai.search.filesHint", { min: MIN_FILES, max: MAX_FILES })}
-            error={
-              valid ? undefined : t("ai.search.filesInvalid", { min: MIN_FILES, max: MAX_FILES })
-            }
-          >
-            {(id, describedBy) => (
-              <Input
-                id={id}
-                type="number"
-                className="max-w-32"
-                min={MIN_FILES}
-                max={MAX_FILES}
-                aria-describedby={describedBy}
-                aria-invalid={!valid}
-                value={entered}
-                onChange={(event) => {
-                  setEntered(event.target.value);
-                }}
-              />
-            )}
-          </Field>
-          {valid && <SearchCost settings={settings} files={files} />}
+          <div className="rounded-xl border border-line p-4">
+            <Field
+              label={t("ai.search.filesLabel")}
+              hint={t("ai.search.filesHint", { min: MIN_FILES, max: MAX_FILES })}
+              error={
+                valid ? undefined : t("ai.search.filesInvalid", { min: MIN_FILES, max: MAX_FILES })
+              }
+            >
+              {(id, describedBy) => (
+                <Input
+                  id={id}
+                  type="number"
+                  className="max-w-32"
+                  min={MIN_FILES}
+                  max={MAX_FILES}
+                  aria-describedby={describedBy}
+                  aria-invalid={!valid}
+                  value={entered}
+                  onChange={(event) => {
+                    setEntered(event.target.value);
+                  }}
+                />
+              )}
+            </Field>
+            {valid && <SearchCost settings={settings} files={files} />}
+          </div>
           {valid && missesFiles(search, method, files) && (
             <TooLargeWarning search={search} files={files} />
           )}
         </>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" busy={save.isPending}>
-          {t("common.save")}
-        </Button>
-        {search.origin === "database" && (
-          <Button
-            variant="danger"
-            busy={remove.isPending}
-            onClick={() => {
-              if (confirm(t("ai.search.confirmConfig"))) remove.mutate();
-            }}
-          >
-            {t("ai.useConfig")}
-          </Button>
-        )}
-      </div>
+      {(changed || search.origin === "database") && (
+        <div className="flex flex-wrap items-center gap-2">
+          {changed && (
+            <>
+              <Button type="submit" busy={save.isPending}>
+                {t("ai.search.save")}
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  reset(search);
+                }}
+              >
+                {t("common.cancel")}
+              </Button>
+            </>
+          )}
+          {!changed && (
+            <Button
+              variant="ghost"
+              className="-ml-3.5"
+              busy={remove.isPending}
+              onClick={() => {
+                if (confirm(t("ai.search.confirmConfig"))) remove.mutate();
+              }}
+            >
+              {t("ai.useConfig")}
+            </Button>
+          )}
+        </div>
+      )}
     </form>
   );
 }
@@ -179,8 +184,8 @@ function MethodOption({
   const { method } = option;
   const missing = method !== "combined" && activeMethod(search, method) === "words";
   return (
-    <div className="space-y-3 rounded-lg p-4 text-sm ring-1 ring-neutral-200 has-checked:bg-indigo-50 has-checked:ring-2 has-checked:ring-indigo-600 dark:ring-neutral-700 dark:has-checked:bg-indigo-950">
-      <label className="flex items-start gap-2 font-semibold">
+    <div className="relative space-y-3 rounded-xl p-4 text-sm ring-1 ring-line has-checked:ring-2 has-checked:ring-ink has-enabled:hover:ring-line-strong has-checked:hover:ring-ink">
+      <label className="flex items-start gap-2.5 font-medium text-ink after:absolute after:inset-0">
         <input
           type="radio"
           name="search-method"
@@ -195,10 +200,10 @@ function MethodOption({
         />
         {t(`ai.search.methods.${method}.name`)}
       </label>
-      <p id={hintId}>
+      <p id={hintId} className="text-muted">
         {t(`ai.search.methods.${method}.description`)}
         {missing && (
-          <span className="mt-1 block font-medium">
+          <span className="mt-1 block font-medium text-warning-ink">
             {t(method === "ai" ? "ai.search.needsAssistant" : "ai.search.needsEmbeddings")}
           </span>
         )}
@@ -221,11 +226,11 @@ function Points({
 }) {
   const { t } = useTranslation();
   const Icon = good ? Plus : Minus;
-  const color = good ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400";
+  const color = good ? "text-ink" : "text-muted";
   return (
     <div>
-      <p className="mb-1 font-medium">{title}</p>
-      <ul className="space-y-1">
+      <p className="sr-only">{title}</p>
+      <ul className="space-y-1.5">
         {points.map((point) => (
           <li key={point} className="flex items-start gap-2">
             <Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${color}`} />
@@ -250,7 +255,7 @@ function SearchCost({ settings, files }: { settings: Settings; files: number }) 
       maximumSignificantDigits: 2,
     }).format((tokens / 1_000_000) * Number(pricing.input_per_million_tokens));
   return (
-    <p className="text-sm text-neutral-600 dark:text-neutral-300">
+    <p className="mt-2 text-xs text-muted">
       {t("ai.search.tokens", { tokens: new Intl.NumberFormat(i18n.language).format(tokens) })}{" "}
       {cost && t("ai.search.price", { cost })}
     </p>

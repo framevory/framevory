@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { ArrowLeft, Images, Lock, Pencil, Share2, Trash2, X } from "lucide-react";
+import { Images, Link2, Lock, Pencil, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { BACK_LINK, BackLabel } from "../../components/BackLink";
 import { Dialog } from "../../components/Dialog";
+import { Menu, type MenuItem } from "../../components/Menu";
 import { Alert, Button, EmptyState, PageHeader, Spinner } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
@@ -56,10 +58,9 @@ function CollectionView({
       <Link
         to="/app/$orgSlug/collections"
         params={{ orgSlug: organization.slug }}
-        className="mb-4 inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline dark:text-indigo-400"
+        className={BACK_LINK}
       >
-        <ArrowLeft aria-hidden className="size-4" />
-        {t("collections.back")}
+        <BackLabel>{t("collections.back")}</BackLabel>
       </Link>
       {collection.isPending && <Spinner label={t("common.loading")} />}
       {collection.isError && <Alert>{errorMessage(collection.error, t)}</Alert>}
@@ -107,8 +108,8 @@ function CollectionContent({
     mutationFn: () =>
       unwrap(api.DELETE("/api/v1/orgs/{org_id}/collections/{collection_id}", { params: { path } })),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["collections", organization.id] });
       await navigate({ to: "/app/$orgSlug/collections", params: { orgSlug: organization.slug } });
+      await queryClient.invalidateQueries({ queryKey: ["collections", organization.id] });
     },
   });
   const removeAsset = useMutation({
@@ -124,10 +125,45 @@ function CollectionContent({
     },
   });
 
+  const actions: MenuItem[] = [];
+  if (collection.can_manage) {
+    actions.push({
+      key: "edit",
+      label: t("common.edit"),
+      icon: <Pencil aria-hidden className="size-4" />,
+      onSelect: () => {
+        setPanel("edit");
+      },
+    });
+  }
+  if (organization.role === "admin") {
+    actions.push({
+      key: "access",
+      label: t("collections.access"),
+      icon: <Lock aria-hidden className="size-4" />,
+      onSelect: () => {
+        setPanel("access");
+      },
+    });
+  }
+  if (collection.can_manage) {
+    actions.push({
+      key: "delete",
+      label: t("common.delete"),
+      icon: <Trash2 aria-hidden className="size-4" />,
+      danger: true,
+      onSelect: () => {
+        if (globalThis.confirm(t("collections.confirmDelete", { name: collection.name })))
+          remove.mutate();
+      },
+    });
+  }
+
   return (
     <>
       <PageHeader
         title={collection.name}
+        intro={t("collections.count", { count: collection.asset_count })}
         actions={
           <div className="flex flex-wrap gap-2">
             {editor && policies.data?.sharing_enabled && (
@@ -137,62 +173,22 @@ function CollectionContent({
                   setPanel("share");
                 }}
               >
-                <Share2 aria-hidden className="size-4" />
+                <Link2 aria-hidden className="size-4" />
                 {t("sharing.share")}
               </Button>
             )}
-            {collection.can_manage && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setPanel("edit");
-                }}
-              >
-                <Pencil aria-hidden className="size-4" />
-                {t("common.edit")}
-              </Button>
-            )}
-            {organization.role === "admin" && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setPanel("access");
-                }}
-              >
-                <Lock aria-hidden className="size-4" />
-                {t("collections.access")}
-              </Button>
-            )}
-            {collection.can_manage && (
-              <Button
-                variant="danger"
-                busy={remove.isPending}
-                onClick={() => {
-                  if (globalThis.confirm(t("collections.confirmDelete", { name: collection.name })))
-                    remove.mutate();
-                }}
-              >
-                <Trash2 aria-hidden className="size-4" />
-                {t("common.delete")}
-              </Button>
-            )}
+            {actions.length > 0 && <Menu label={t("common.more")} items={actions} />}
           </div>
         }
       />
       <div className="space-y-6">
-        {(collection.description || collection.restricted) && (
-          <div className="space-y-2">
-            {collection.restricted && (
-              <Badge icon={<Lock aria-hidden className="size-3" />}>
-                {t("collections.restricted")}
-              </Badge>
-            )}
-            {collection.description && (
-              <p className="max-w-3xl whitespace-pre-line text-sm text-neutral-600 dark:text-neutral-300">
-                {collection.description}
-              </p>
-            )}
-          </div>
+        {collection.restricted && (
+          <Badge icon={<Lock aria-hidden className="size-3" />}>
+            {t("collections.restricted")}
+          </Badge>
+        )}
+        {collection.description && (
+          <p className="max-w-2xl whitespace-pre-line text-sm">{collection.description}</p>
         )}
         {(remove.error ?? removeAsset.error) && (
           <Alert>{errorMessage(remove.error ?? removeAsset.error, t)}</Alert>
@@ -211,7 +207,7 @@ function CollectionContent({
           }
           empty={
             <EmptyState
-              icon={<Images aria-hidden className="size-10 text-neutral-400" />}
+              icon={<Images aria-hidden className="size-6" />}
               title={t("collections.noAssetsTitle")}
             >
               {t("collections.noAssets")}
@@ -223,7 +219,7 @@ function CollectionContent({
                   <button
                     type="button"
                     tabIndex={focusable ? 0 : -1}
-                    className="mt-1 inline-flex items-center gap-1 rounded px-1 text-xs text-neutral-600 hover:bg-neutral-100 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-indigo-600 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                    className="mt-1 -ml-1 inline-flex items-center gap-1 rounded-md px-1 text-xs text-muted hover:bg-hover hover:text-ink"
                     aria-label={t("collections.removeAsset", { name: asset.name })}
                     onClick={() => {
                       removeAsset.mutate(asset.id);

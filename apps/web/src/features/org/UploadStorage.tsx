@@ -1,12 +1,14 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Server } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Dialog } from "../../components/Dialog";
+import { Row, RowNote, Rows } from "../../components/Rows";
+import { State } from "../../components/State";
 import { Alert, Button, Card, Spinner } from "../../components/ui";
 import { api, type Schemas, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
-import { ConnectionBadge } from "./ConnectionBadge";
 import { orgPath, useRefresh } from "./sourceShared";
 import { UploadBucket } from "./UploadBucket";
 
@@ -25,34 +27,33 @@ export function UploadStorageCard({ orgId }: { orgId: string }) {
     refetchInterval: (query) => (query.state.data?.moving ? MOVING_POLL_MS : false),
   });
   return (
-    <Card title={t("sources.storage")}>
+    <Card title={t("sources.storage")} hint={t("sources.storageHint")} flush>
       {storage.isPending && <Spinner label={t("common.loading")} />}
-      {storage.isError && <Alert>{errorMessage(storage.error, t)}</Alert>}
+      {storage.isError && (
+        <RowNote>
+          <Alert>{errorMessage(storage.error, t)}</Alert>
+        </RowNote>
+      )}
       {storage.data && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <h3 className="text-sm font-semibold">{t("sources.kinds.managed")}</h3>
-            <ConnectionBadge connected />
-            <p className="min-w-0 truncate text-sm text-neutral-500">
-              {t(`sources.upload.types.${storage.data.type}`)}
-              {storage.data.bucket && ` · ${storage.data.bucket}`}
-            </p>
+        <Rows label={t("sources.storage")}>
+          <Row
+            icon={<Server aria-hidden className="size-4.5" />}
+            title={[t(`sources.upload.types.${storage.data.type}`), storage.data.bucket]
+              .filter(Boolean)
+              .join(" · ")}
+            detail={t(`sources.upload.about.${storage.data.type}`)}
+            below={<MoveState storage={storage.data} />}
+          >
             <Button
               variant="secondary"
-              className="ml-auto"
-              aria-label={t("sources.upload.editLabel")}
               onClick={() => {
                 setEditing(true);
               }}
             >
               {t("sources.upload.edit")}
             </Button>
-          </div>
-          <p className="text-sm text-neutral-600 dark:text-neutral-300">
-            {t("sources.storageHint")}
-          </p>
-          <MoveState storage={storage.data} />
-        </div>
+          </Row>
+        </Rows>
       )}
       {editing && storage.data && (
         <UploadStorageDialog
@@ -72,11 +73,13 @@ function MoveState({ storage }: { storage: Storage }) {
   const { t } = useTranslation();
   if (storage.files_elsewhere === 0 && !storage.moving) return null;
   return (
-    <p role="status" className="text-sm text-neutral-600 dark:text-neutral-300">
-      {t(storage.moving ? "sources.upload.moving" : "sources.upload.elsewhere", {
-        count: storage.files_elsewhere,
-      })}
-    </p>
+    <div role="status" className="mt-2 text-muted sm:pl-13">
+      {storage.moving ? (
+        <State tone="busy">{t("sources.upload.moving", { count: storage.files_elsewhere })}</State>
+      ) : (
+        t("sources.upload.elsewhere", { count: storage.files_elsewhere })
+      )}
+    </div>
   );
 }
 
@@ -97,11 +100,11 @@ function UploadStorageDialog({
       <div className="space-y-4">
         <fieldset>
           <legend className="sr-only">{t("sources.upload.type")}</legend>
-          <div className="grid grid-cols-2 gap-1 rounded-md bg-neutral-100 p-1 dark:bg-neutral-800">
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-soft p-1">
             {TYPES.map((option) => (
               <label
                 key={option}
-                className="cursor-pointer rounded px-3 py-2 text-center text-sm font-medium has-checked:bg-white has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-indigo-600 dark:has-checked:bg-neutral-950"
+                className="cursor-pointer rounded-md px-3 py-1.5 text-center text-sm font-medium text-muted has-checked:bg-raised has-checked:text-ink has-checked:ring-1 has-checked:ring-line-strong has-focus-visible:outline-2 has-focus-visible:outline-focus"
               >
                 <input
                   type="radio"
@@ -161,9 +164,7 @@ function InternalStorage({
       }}
     >
       {save.error && <Alert>{errorMessage(save.error, t)}</Alert>}
-      <p className="text-sm text-neutral-600 dark:text-neutral-300">
-        {t("sources.upload.internalHint")}
-      </p>
+      <p className="text-sm text-muted">{t("sources.upload.internalHint")}</p>
       {storage.external_files > 0 && (
         <label className="flex items-start gap-2 text-sm">
           <input

@@ -58,9 +58,7 @@ export function ConnectorAppSettings({
   const app = apps.data.apps.find((item) => item.provider === provider);
   return (
     <div className="space-y-4">
-      <p className="text-sm text-neutral-600 dark:text-neutral-300">
-        {t(`sources.app.steps.${provider}`)}
-      </p>
+      <p className="text-sm text-muted">{t(`sources.app.steps.${provider}`)}</p>
       <CopyField
         label={t("sources.app.redirect")}
         value={apps.data.redirect_uri}
@@ -68,9 +66,7 @@ export function ConnectorAppSettings({
         copiedLabel={t("common.copied")}
       />
       {app?.origin === "config" && (
-        <p className="text-sm text-neutral-600 dark:text-neutral-300">
-          {t("sources.app.fromConfig")}
-        </p>
+        <p className="text-sm text-muted">{t("sources.app.fromConfig")}</p>
       )}
       <AppForm provider={provider} app={app} onDone={onDone} />
     </div>

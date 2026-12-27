@@ -128,7 +128,9 @@ describe("search page", () => {
       "href",
       `/app/studio/assets/${WALK.id}`,
     );
-    expect(screen.getByRole("link", { name: "Search" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("searchbox", { name: "Search the library" })).toHaveValue(
+      "vertical photos from 2024",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Remove the filter Vertical" }));
     await waitFor(async () => {
       const bodies = await searchBodies(calls);
@@ -192,6 +194,37 @@ describe("search page", () => {
     const request = calls.find((call) => call.url.endsWith("/search/matches"));
     expect(await request?.json()).toMatchObject({ query: "platja", parse_query: true });
     await expectAccessible();
+  });
+
+  it("puts the matches in groups by their percentage", async () => {
+    const [walk] = searchOut().hits;
+    const match = (index: number, percent: number) => {
+      const asset = assetOut(
+        `0190a000-0000-7000-8000-00000000020${String(index)}`,
+        `${String(percent)}.jpg`,
+        "ready",
+      );
+      return { hit: { ...walk, asset_id: asset.id, asset }, percent, reason: "It fits." };
+    };
+    renderAt(
+      "/app/studio/search?q=platja",
+      () => Response.json(searchOut({ mode: "keyword", query: "platja" })),
+      false,
+      () =>
+        Response.json({
+          matches: [match(1, 80), match(2, 79), match(3, 50)],
+          compared: [WALK.id],
+          complete: true,
+        }),
+    );
+    const names = (group: string) =>
+      within(screen.getByRole("grid", { name: group }))
+        .getAllByRole("link", { name: /^\d+\.jpg$/ })
+        .map((link) => link.textContent);
+    await screen.findByText("80% match");
+    expect(names("Strong match")).toEqual(["80.jpg"]);
+    expect(names("Possible match")).toEqual(["79.jpg", "50.jpg"]);
+    expect(screen.queryByRole("grid", { name: "Weak match" })).not.toBeInTheDocument();
   });
 
   it.each([true, false])(

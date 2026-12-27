@@ -10,7 +10,7 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { RequireInstanceAdmin, RequireSession } from "../components/AppShell";
+import { type PageLayout, RequireInstanceAdmin, RequireSession } from "../components/AppShell";
 import { AccountPage } from "../features/account/AccountPage";
 import {
   AdminAuditPage,
@@ -98,12 +98,17 @@ function OrgRedirect() {
 const rootRoute = createRootRoute({ component: Layout });
 
 /** Create a child of the root route; an audience puts the page inside the app shell. */
-function page<P extends string>(path: P, component: () => ReactNode, audience?: Audience) {
+function page<P extends string>(
+  path: P,
+  component: () => ReactNode,
+  audience?: Audience,
+  layout?: PageLayout,
+) {
   return createRoute({
     getParentRoute: () => rootRoute,
     path,
     component,
-    staticData: { audience },
+    staticData: { audience, layout },
   });
 }
 
@@ -130,14 +135,14 @@ const routes = [
     path: "/app/$orgSlug/assets/$assetId",
     validateSearch: assetSearch,
     component: AssetPage,
-    staticData: { audience: "member" },
+    staticData: { audience: "member", layout: "file" },
   }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/app/$orgSlug/search",
     validateSearch: searchParams,
     component: SearchPage,
-    staticData: { audience: "member" },
+    staticData: { audience: "member", layout: "split" },
   }),
   page("/app/$orgSlug/collections", CollectionsPage, "member"),
   page("/app/$orgSlug/collections/$collectionId", CollectionPage, "member"),
@@ -155,7 +160,7 @@ const routes = [
   page("/app/$orgSlug/uploads", UploadsPage, "member"),
   page("/app/$orgSlug/shared", SharedPage, "member"),
   page("/app/$orgSlug/duplicates", DuplicatesPage, "member"),
-  page("/org-admin/$orgSlug/members", MembersPage, "member"),
+  page("/org-admin/$orgSlug/members", MembersPage, "member", "settings"),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/org-admin/$orgSlug/sources",
@@ -164,28 +169,28 @@ const routes = [
       connect_error: pickString(search.connect_error),
     }),
     component: SourcesPage,
-    staticData: { audience: "member" },
+    staticData: { audience: "member", layout: "settings" },
   }),
-  page("/org-admin/$orgSlug/policies", PoliciesPage, "member"),
-  page("/org-admin/$orgSlug/jobs", JobsPage, "member"),
-  page("/org-admin/$orgSlug/ai", OrgAiPage, "member"),
-  page("/org-admin/$orgSlug/usage", UsagePage, "member"),
-  page("/org-admin/$orgSlug/export", ExportPage, "member"),
-  page("/org-admin/$orgSlug/audit", OrgAuditPage, "member"),
-  page("/settings", SettingsPage, "member"),
+  page("/org-admin/$orgSlug/policies", PoliciesPage, "member", "settings"),
+  page("/org-admin/$orgSlug/jobs", JobsPage, "member", "settings"),
+  page("/org-admin/$orgSlug/ai", OrgAiPage, "member", "settings"),
+  page("/org-admin/$orgSlug/usage", UsagePage, "member", "settings"),
+  page("/org-admin/$orgSlug/export", ExportPage, "member", "settings"),
+  page("/org-admin/$orgSlug/audit", OrgAuditPage, "member", "settings"),
+  page("/settings", SettingsPage, "member", "settings"),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/settings/account",
     validateSearch: (search): AccountSearch => ({ linked: pickString(search.linked) }),
     component: AccountPage,
-    staticData: { audience: "member" },
+    staticData: { audience: "member", layout: "settings" },
   }),
-  page("/admin/users", AdminUsersPage, "instanceAdmin"),
-  page("/admin/organizations", AdminOrganizationsPage, "instanceAdmin"),
-  page("/admin/providers", ProvidersPage, "instanceAdmin"),
-  page("/admin/health", AdminHealthPage, "instanceAdmin"),
-  page("/admin/jobs", AdminJobsPage, "instanceAdmin"),
-  page("/admin/audit", AdminAuditPage, "instanceAdmin"),
+  page("/admin/users", AdminUsersPage, "instanceAdmin", "settings"),
+  page("/admin/organizations", AdminOrganizationsPage, "instanceAdmin", "settings"),
+  page("/admin/providers", ProvidersPage, "instanceAdmin", "settings"),
+  page("/admin/health", AdminHealthPage, "instanceAdmin", "settings"),
+  page("/admin/jobs", AdminJobsPage, "instanceAdmin", "settings"),
+  page("/admin/audit", AdminAuditPage, "instanceAdmin", "settings"),
 ] as const;
 
 const routeTree = rootRoute.addChildren(routes);
@@ -201,5 +206,6 @@ declare module "@tanstack/react-router" {
   }
   interface StaticDataRouteOption {
     audience?: Audience;
+    layout?: PageLayout;
   }
 }

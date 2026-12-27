@@ -1,54 +1,32 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Alert, Button, Card, Spinner } from "../../components/ui";
+import { Alert, Spinner } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { Detail, type Settings, Source } from "./aiShared";
-import { SearchMethodDialog } from "./SearchMethodDialog";
+import { SearchMethodForm } from "./SearchMethodForm";
 import { activeMethod, missesFiles, SEARCH_KEY, type SearchSettings } from "./searchMethods";
 import { TooLargeWarning } from "./TooLargeWarning";
 
-/** The search method of the instance, with a dialog to change it. */
+/** The search method of the instance; instance admins change it here when it is not locked. */
 export function SearchMethodCard({ settings }: { settings: Settings }) {
   const { t } = useTranslation();
-  const [editing, setEditing] = useState(false);
   const search = useQuery({
     queryKey: SEARCH_KEY,
     queryFn: () => unwrap(api.GET("/api/v1/admin/search")),
   });
   return (
-    <Card
-      title={t("ai.search.title")}
-      actions={
-        search.data?.editable && (
-          <Button
-            variant="secondary"
-            aria-label={t("ai.search.edit")}
-            onClick={() => {
-              setEditing(true);
-            }}
-          >
-            {t("common.edit")}
-          </Button>
-        )
-      }
-    >
-      <p className="mb-3 text-sm text-neutral-600 dark:text-neutral-300">{t("ai.search.hint")}</p>
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-section text-ink">{t("ai.search.title")}</h2>
+        <p className="mt-0.5 max-w-2xl text-sm text-muted">{t("ai.search.hint")}</p>
+      </div>
       {search.isPending && <Spinner label={t("common.loading")} />}
       {search.isError && <Alert>{errorMessage(search.error, t)}</Alert>}
-      {search.data && <MethodDetails search={search.data} />}
-      {editing && search.data && (
-        <SearchMethodDialog
-          search={search.data}
-          settings={settings}
-          onClose={() => {
-            setEditing(false);
-          }}
-        />
-      )}
-    </Card>
+      {search.data?.editable && <SearchMethodForm search={search.data} settings={settings} />}
+      {search.data && !search.data.editable && <MethodDetails search={search.data} />}
+    </section>
   );
 }
 
@@ -59,7 +37,7 @@ function MethodDetails({ search }: { search: SearchSettings }) {
   const active = activeMethod(search, method);
   return (
     <div className="space-y-3">
-      <dl className="space-y-2 text-sm">
+      <dl className="space-y-1.5 rounded-xl border border-line p-4 text-sm">
         <Detail term={t("ai.search.method")}>{t(`ai.search.methods.${method}.name`)}</Detail>
         {method !== "embeddings" && (
           <Detail term={t("ai.search.files")}>{t("ai.search.filesValue", { count: files })}</Detail>

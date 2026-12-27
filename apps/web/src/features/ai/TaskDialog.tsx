@@ -34,8 +34,12 @@ export function TaskDialog({
 }) {
   const { t } = useTranslation();
   const options = connectionsFor(settings, task, t);
+  const current = settings.tasks.some((item) => item.task === task);
   return (
-    <Dialog title={t("ai.editTask", { task: t(`ai.tasks.${task}`) })} onClose={onClose}>
+    <Dialog
+      title={t(current ? "ai.changeTask" : "ai.setUpTask", { task: t(`ai.tasks.${task}`) })}
+      onClose={onClose}
+    >
       {options.length > 0 ? (
         <TaskForm settings={settings} task={task} options={options} onDone={onClose} />
       ) : (
@@ -139,7 +143,7 @@ function TaskForm({
         />
         <span>
           {t("ai.useFallback")}
-          <span className="block text-neutral-500">{t("ai.useFallbackHint")}</span>
+          <span className="block text-muted">{t("ai.useFallbackHint")}</span>
         </span>
       </label>
       {fallback && (
@@ -164,7 +168,7 @@ function TaskForm({
         />
         <span>
           {t("ai.estimateCosts")}
-          <span className="block text-neutral-500">{t("ai.estimateCostsHint")}</span>
+          <span className="block text-muted">{t("ai.estimateCostsHint")}</span>
         </span>
       </label>
       {prices && <PriceFields prices={prices} onChange={setPrices} checked={checked} />}
@@ -184,7 +188,7 @@ function TaskForm({
           </Button>
         )}
         {save.isPending && (
-          <p role="status" className="text-sm text-neutral-500">
+          <p role="status" className="text-sm text-muted">
             {t("ai.testing")}
           </p>
         )}

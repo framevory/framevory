@@ -12,12 +12,9 @@ export function UploadBadge({ orgId }: { orgId: string }) {
   ).length;
   const count = failed || active;
   if (count === 0) return null;
-  const color =
-    failed > 0
-      ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200"
-      : "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200";
+  const color = failed > 0 ? "bg-danger text-danger-ink" : "bg-info text-info-ink";
   return (
-    <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-semibold ${color}`}>
+    <span className={`ml-auto rounded-md px-1.5 text-xs font-semibold tabular-nums ${color}`}>
       <span aria-hidden>{count}</span>
       <span className="sr-only">
         {t(failed > 0 ? "uploads.failedCount" : "uploads.activeCount", { count })}

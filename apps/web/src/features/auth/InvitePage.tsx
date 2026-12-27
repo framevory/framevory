@@ -151,11 +151,7 @@ export function InvitePage() {
               </Button>
             </form>
             <p className="text-center text-sm">
-              <Link
-                to="/login"
-                search={{ redirect: "/invite" }}
-                className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-              >
+              <Link to="/login" search={{ redirect: "/invite" }} className="link">
                 {t("invite.haveAccount")}
               </Link>
             </p>

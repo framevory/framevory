@@ -110,7 +110,7 @@ storage:
 | `max_upload_bytes` | 50 GiB | Largest file that a person can upload. |
 | `upload_ttl_hours` | `24` | An unfinished upload expires after this time and its parts are deleted. |
 | `deleted_retention_days` | `30` | Files of deleted uploads stay in storage for this time. Then Framevory removes them. |
-| `sync_interval_minutes` | `60` | Framevory reads server folders, buckets and cloud folders again after this time. `0` turns scheduled sync off; **Sync** still works. |
+| `sync_interval_minutes` | `60` | Framevory reads server folders, buckets and cloud folders again after this time. `0` turns scheduled sync off; **Sync now** still works. |
 | `full_rescan_days` | `7` | A cloud folder is read completely after this time. Between full reads, Framevory reads only the changes. A full read also applies permission changes that the service does not report. |
 
 ### Server folders
@@ -128,10 +128,10 @@ does not follow symbolic links and refuses paths outside the folder.
 
 ## `connectors`
 
-Organization admins can add Google Drive and Microsoft 365 (OneDrive and SharePoint)
-folders as sources. Each provider is available only when you register an OAuth app with
-the provider and enter it. Framevory asks only for read access and never writes to or
-deletes from cloud folders.
+Organization admins can add folders of Google Drive, OneDrive and SharePoint as sources.
+Each provider is available only when you register an OAuth app with the provider and
+enter it. Framevory asks only for read access and never writes to or deletes from cloud
+folders.
 
 There are two ways to enter an app:
 
@@ -289,7 +289,7 @@ A task without configuration is not available; other features continue to work.
 
 There are two ways to set up the providers:
 
-- Instance admins enter them on **Instance > AI providers**. Framevory stores the keys
+- Instance admins enter them on **Settings > AI providers**. Framevory stores the keys
   encrypted. A restart is not necessary. See [Administration](administration.md#ai-providers).
 - The installer asks for the first provider and writes it here. You can also write the
   providers yourself. Then restart Framevory.
@@ -429,7 +429,7 @@ FRAMEVORY_CONFIG_FILE=./framevory.fake-ai.yaml \
 The same stack starts `scripts/fake-cloud-provider.py`, a fake Google Drive with OAuth.
 Connect a Google Drive folder with the folder link `fake-shoot`. The consent page
 (`http://localhost:8089/auth`) accepts at once. To test a sync, change a file and select
-**Sync**:
+**Sync now**:
 
 ```bash
 curl -X POST http://localhost:8089/fake/files/beach -d '{"name": "sea.png"}'
@@ -461,7 +461,7 @@ scenes, so a video gets no more weight than an image.
 | `assistant.history_messages` | `20` | Earlier messages that the assistant gets with a question. |
 | `assistant.retention_days` | `30` | Days after the last question before Framevory deletes a conversation. |
 
-What an instance admin selects on **Instance > AI providers** replaces `method` and
+What an instance admin selects on **Settings > AI providers** replaces `method` and
 `matching.max_candidates`. `ai.editable: false` locks them.
 
 Word matches use English word forms. The assistant and the comparison need the `assistant` AI

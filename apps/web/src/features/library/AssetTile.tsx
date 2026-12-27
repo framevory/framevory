@@ -3,57 +3,57 @@ import { Download } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { formatBytes } from "../../lib/format";
 import type { Organization } from "../../lib/session";
 import type { Asset } from "./assets";
 import { AssetThumbnail } from "./AssetThumbnail";
 
-/** One asset in the grid: thumbnail, name, state and download link. */
+/** One asset in the grid: thumbnail, name and a download link that shows on hover or focus. */
 export function AssetTile({
   asset,
   organization,
   focusable = true,
   download = true,
+  aside,
   children,
 }: {
   asset: Asset;
   organization: Organization;
   focusable?: boolean;
   download?: boolean;
+  aside?: ReactNode;
   children?: ReactNode;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const tabIndex = focusable ? 0 : -1;
   return (
-    <div className="h-full rounded-lg bg-white p-2 shadow-sm ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-800">
-      <Link
-        to="/app/$orgSlug/assets/$assetId"
-        params={{ orgSlug: organization.slug, assetId: asset.id }}
-        tabIndex={tabIndex}
-        data-grid-focus
-        className="block rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-      >
+    <div>
+      <div className="group relative rounded-lg outline-offset-4 outline-focus has-[[data-grid-focus]:focus-visible]:outline-2">
         <AssetThumbnail asset={asset} />
-        <span className="mt-2 block truncate px-1 text-sm font-medium">{asset.name}</span>
-      </Link>
-      {children}
-      <div className="mt-1 flex items-center justify-between gap-2 px-1 text-xs text-neutral-500">
-        <span className="truncate">
-          {asset.status === "ready"
-            ? formatBytes(asset.size, i18n.language)
-            : t(`library.statuses.${asset.status}`)}
-        </span>
+        <div className="mt-2 flex items-start justify-between gap-2">
+          <Link
+            to="/app/$orgSlug/assets/$assetId"
+            params={{ orgSlug: organization.slug, assetId: asset.id }}
+            tabIndex={tabIndex}
+            title={asset.name}
+            data-grid-focus
+            className="min-w-0 truncate text-sm text-ink outline-none after:absolute after:inset-0"
+          >
+            {asset.name}
+          </Link>
+          {aside}
+        </div>
         {download && asset.status !== "missing" && (
           <a
             href={`/api/v1/orgs/${organization.id}/assets/${asset.id}/download`}
             tabIndex={tabIndex}
-            className="shrink-0 rounded p-1 text-indigo-600 hover:bg-neutral-100 dark:text-indigo-400 dark:hover:bg-neutral-800"
+            className="absolute right-2 top-2 rounded-lg bg-raised p-2 text-ink opacity-0 shadow-pop focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
             aria-label={t("library.downloadName", { name: asset.name })}
           >
             <Download aria-hidden className="size-4" />
           </a>
         )}
       </div>
+      {children}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { CircleCheck, CircleX } from "lucide-react";
+import { Check, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { Schemas } from "../../lib/api/client";
@@ -9,16 +9,16 @@ type HealthResult = Schemas["HealthResultOut"];
 export function HealthResults({ results }: { results: HealthResult[] }) {
   const { t } = useTranslation();
   return (
-    <ul className="mt-3 space-y-2" aria-label={t("ai.testResults")}>
+    <ul className="mt-3 space-y-2 rounded-lg bg-soft p-3" aria-label={t("ai.testResults")}>
       {results.map((result) => (
         <li
           key={`${result.provider}-${String(result.fallback)}`}
           className="flex items-start gap-2 text-sm"
         >
           {result.ok ? (
-            <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-green-600" />
+            <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
           ) : (
-            <CircleX aria-hidden className="mt-0.5 size-4 shrink-0 text-red-600" />
+            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger-ink" />
           )}
           <div>
             <p>
@@ -31,7 +31,7 @@ export function HealthResults({ results }: { results: HealthResult[] }) {
                   })}
             </p>
             {!result.ok && result.detail && (
-              <p className="text-neutral-500">{t("ai.providerSays", { detail: result.detail })}</p>
+              <p className="text-muted">{t("ai.providerSays", { detail: result.detail })}</p>
             )}
           </div>
         </li>

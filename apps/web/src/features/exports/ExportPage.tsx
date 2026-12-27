@@ -3,15 +3,15 @@ import { useParams } from "@tanstack/react-router";
 import { Download } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Alert, Button, Card, PageHeader, Spinner } from "../../components/ui";
+import { Row, RowNote, Rows } from "../../components/Rows";
+import { State } from "../../components/State";
+import { Alert, Button, buttonClass, Card, PageHeader, Spinner } from "../../components/ui";
 import { api, unwrap, type Schemas } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatBytes, formatDateTime } from "../../lib/format";
 import { useOrganization } from "../../lib/session";
 
 const POLL_MS = 5000;
-const LINK =
-  "inline-flex items-center gap-2 rounded-md bg-white px-3 py-2 text-sm font-semibold shadow-sm ring-1 ring-inset ring-neutral-300 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-indigo-600 dark:bg-neutral-800 dark:ring-neutral-600 dark:hover:bg-neutral-700";
 
 type Export = Schemas["ExportOut"];
 
@@ -73,7 +73,8 @@ export function ExportPage() {
   return (
     <>
       <PageHeader
-        title={t("exports.title", { organization: organization.name })}
+        title={t("nav.export")}
+        intro={t("exports.intro")}
         actions={
           <Button
             busy={start.isPending}
@@ -87,41 +88,33 @@ export function ExportPage() {
         }
       />
       <div className="space-y-6">
-        <Card>
-          <div className="space-y-2 text-sm text-neutral-700 dark:text-neutral-300">
-            <p>{t("exports.intro")}</p>
-            <p>{t("exports.contents")}</p>
-          </div>
-        </Card>
+        <p className="max-w-2xl text-sm text-muted">{t("exports.contents")}</p>
         {start.isError && <Alert>{errorMessage(start.error, t)}</Alert>}
-        <Card title={t("exports.list")}>
+        <Card title={t("exports.list")} flush>
           {exports.isPending && <Spinner label={t("common.loading")} />}
-          {exports.isError && <Alert>{errorMessage(exports.error, t)}</Alert>}
-          {exports.data?.length === 0 && (
-            <p className="text-sm text-neutral-500">{t("exports.empty")}</p>
+          {exports.isError && (
+            <RowNote>
+              <Alert>{errorMessage(exports.error, t)}</Alert>
+            </RowNote>
           )}
-          {exports.data && exports.data.length > 0 && (
-            <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-              {exports.data.map((item) => (
-                <li key={item.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                  <div className="min-w-48 flex-1">
-                    <p className="font-medium">{when(item.created_at)}</p>
-                    <p className="text-neutral-600 dark:text-neutral-400">{describe(item)}</p>
-                  </div>
-                  {item.status === "ready" && (
-                    <a
-                      href={`/api/v1/orgs/${orgId}/exports/${item.id}/download`}
-                      className={LINK}
-                      aria-label={t("exports.downloadOf", { date: when(item.created_at) })}
-                    >
-                      <Download aria-hidden className="size-4" />
-                      {t("exports.download")}
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+          {exports.data?.length === 0 && <RowNote>{t("exports.empty")}</RowNote>}
+          <Rows label={t("exports.list")}>
+            {exports.data?.map((item) => (
+              <Row key={item.id} title={when(item.created_at)} detail={describe(item)}>
+                {active(item) && <State tone="busy">{t("exports.active")}</State>}
+                {item.status === "ready" && (
+                  <a
+                    href={`/api/v1/orgs/${orgId}/exports/${item.id}/download`}
+                    className={buttonClass("secondary")}
+                    aria-label={t("exports.downloadOf", { date: when(item.created_at) })}
+                  >
+                    <Download aria-hidden className="size-4" />
+                    {t("exports.download")}
+                  </a>
+                )}
+              </Row>
+            ))}
+          </Rows>
         </Card>
       </div>
     </>

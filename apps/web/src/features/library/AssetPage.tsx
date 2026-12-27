@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
-import { ArrowLeft, Download, ImageIcon, RefreshCw, Share2, Sparkles, Star } from "lucide-react";
+import { ChevronLeft, Download, ImageIcon, Link2, RefreshCw, Sparkles, Star } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Alert, Button, Card, PageHeader, Spinner } from "../../components/ui";
+import { Menu } from "../../components/Menu";
+import { Alert, Button, buttonClass, Spinner } from "../../components/ui";
 import { api, type Schemas, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatBytes, formatCaptureTime, formatDateTime, formatDuration } from "../../lib/format";
@@ -12,8 +13,10 @@ import { usePolicies } from "../../lib/policies";
 import { type Organization, useOrganization } from "../../lib/session";
 import { ShareDialog } from "../sharing/ShareDialog";
 import { type AssetDetail, isVideo, POLL_MS } from "./assets";
+import { AssetState } from "./AssetState";
 import { CaptionCard } from "./CaptionCard";
 import { OrganizeCard } from "./OrganizeCard";
+import { PanelSection } from "./PanelSection";
 import { VideoView } from "./VideoView";
 
 type Description = Schemas["DescriptionOut"];
@@ -53,35 +56,53 @@ function AssetView({
       ),
     refetchInterval: (query) => (query.state.data?.status === "pending" ? POLL_MS : false),
   });
-  const back = (
-    <Link
-      to="/app/$orgSlug/library"
-      params={{ orgSlug: organization.slug }}
-      className="mb-4 inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline dark:text-indigo-400"
-    >
-      <ArrowLeft aria-hidden className="size-4" />
-      {t("asset.back")}
-    </Link>
-  );
   if (asset.isPending) return <Spinner label={t("common.loading")} />;
   if (asset.isError) {
     return (
       <>
-        {back}
-        <Alert>{errorMessage(asset.error, t)}</Alert>
+        <FileBar organization={organization} />
+        <div className="p-4 md:p-8">
+          <Alert>{errorMessage(asset.error, t)}</Alert>
+        </div>
       </>
     );
   }
   return (
-    <>
-      {back}
-      <AssetContent
-        organization={organization}
-        asset={asset.data}
-        start={start}
-        onReload={async () => (await asset.refetch()).data}
-      />
-    </>
+    <AssetContent
+      organization={organization}
+      asset={asset.data}
+      start={start}
+      onReload={async () => (await asset.refetch()).data}
+    />
+  );
+}
+
+/** Bar with the way back, the name of the file and its actions. */
+function FileBar({
+  organization,
+  name,
+  children,
+}: {
+  organization: Organization;
+  name?: string;
+  children?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-panel px-3 py-3 md:rounded-t-2xl md:px-5">
+      <Link
+        to="/app/$orgSlug/library"
+        params={{ orgSlug: organization.slug }}
+        aria-label={t("asset.back")}
+        className="flex size-9 shrink-0 items-center justify-center rounded-lg text-body hover:bg-hover hover:text-ink"
+      >
+        <ChevronLeft aria-hidden className="size-5" />
+      </Link>
+      <h1 className="min-w-0 flex-1 truncate text-section text-ink max-sm:basis-2/3" title={name}>
+        {name}
+      </h1>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </div>
   );
 }
 
@@ -116,8 +137,8 @@ function FavoriteButton({
         favorite.mutate(!on);
       }}
     >
-      <Star aria-hidden className={`size-4 ${on ? "fill-amber-400 text-amber-500" : ""}`} />
-      {t("favorites.favorite")}
+      <Star aria-hidden className={`size-4 ${on ? "fill-current" : ""}`} />
+      <span className="max-sm:sr-only">{t("favorites.favorite")}</span>
     </Button>
   );
 }
@@ -162,71 +183,70 @@ function AssetContent({
 
   return (
     <>
-      <PageHeader
-        title={asset.name}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <FavoriteButton organization={organization} asset={asset} />
-            {organization.role !== "viewer" && policies.data?.sharing_enabled && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setSharing(true);
-                }}
-              >
-                <Share2 aria-hidden className="size-4" />
-                {t("sharing.share")}
-              </Button>
-            )}
-            {asset.download_allowed && asset.status !== "missing" && (
-              <a
-                href={`/api/v1/orgs/${organization.id}/assets/${asset.id}/download`}
-                className="inline-flex items-center gap-2 rounded-md bg-white px-3 py-2 text-sm font-semibold shadow-sm ring-1 ring-inset ring-neutral-300 hover:bg-neutral-50 dark:bg-neutral-800 dark:ring-neutral-600 dark:hover:bg-neutral-700"
-              >
-                <Download aria-hidden className="size-4" />
-                {t("library.download")}
-              </a>
-            )}
-            {canReindex && (
-              <Button
-                variant="secondary"
-                busy={reindex.isPending}
-                onClick={() => {
-                  reindex.mutate();
-                }}
-              >
-                <RefreshCw aria-hidden className="size-4" />
-                {t("asset.reindex")}
-              </Button>
-            )}
-          </div>
-        }
-      />
-      <div className="space-y-4">
-        {notice && <Alert tone="success">{notice}</Alert>}
-        {reindex.isError && <Alert>{errorMessage(reindex.error, t)}</Alert>}
-        {asset.status === "failed" && (
-          <Alert>
-            {t(`errors.${asset.error_code ?? "index_failed"}`, {
-              defaultValue: t("errors.index_failed"),
-            })}
-          </Alert>
+      <FileBar organization={organization} name={asset.name}>
+        <FavoriteButton organization={organization} asset={asset} />
+        {organization.role !== "viewer" && policies.data?.sharing_enabled && (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setSharing(true);
+            }}
+          >
+            <Link2 aria-hidden className="size-4" />
+            <span className="max-sm:sr-only">{t("sharing.share")}</span>
+          </Button>
         )}
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            {isVideo(asset) ? (
-              <VideoView organization={organization} asset={asset} start={start} />
-            ) : (
-              <Preview asset={asset} />
-            )}
-          </div>
-          <div className="space-y-6">
-            <CaptionCard organization={organization} asset={asset} onReload={onReload} />
-            <Details asset={asset} />
-            <OrganizeCard organization={organization} asset={asset} />
-            <DescriptionCard description={asset.description} pending={asset.status === "pending"} />
-          </div>
+        {asset.download_allowed && asset.status !== "missing" && (
+          <a
+            href={`/api/v1/orgs/${organization.id}/assets/${asset.id}/download`}
+            className={buttonClass()}
+          >
+            <Download aria-hidden className="size-4" />
+            {t("library.download")}
+          </a>
+        )}
+        {canReindex && (
+          <Menu
+            label={t("common.more")}
+            items={[
+              {
+                key: "reindex",
+                label: t("asset.reindex"),
+                icon: <RefreshCw aria-hidden className="size-4" />,
+                onSelect: () => {
+                  reindex.mutate();
+                },
+              },
+            ]}
+          />
+        )}
+      </FileBar>
+      <div className="flex flex-1 max-lg:flex-col">
+        <div className="min-w-0 flex-1 space-y-4 bg-soft p-4 md:rounded-bl-2xl md:p-6">
+          {notice && <Alert tone="success">{notice}</Alert>}
+          {reindex.isError && <Alert>{errorMessage(reindex.error, t)}</Alert>}
+          {asset.status === "failed" && (
+            <Alert>
+              {t(`errors.${asset.error_code ?? "index_failed"}`, {
+                defaultValue: t("errors.index_failed"),
+              })}
+            </Alert>
+          )}
+          {isVideo(asset) ? (
+            <VideoView organization={organization} asset={asset} start={start} />
+          ) : (
+            <Preview asset={asset} />
+          )}
         </div>
+        <aside
+          aria-label={t("asset.information")}
+          className="border-line max-lg:border-t lg:w-84 lg:shrink-0 lg:border-l"
+        >
+          <CaptionCard organization={organization} asset={asset} onReload={onReload} />
+          <OrganizeCard organization={organization} asset={asset} />
+          <DescriptionCard description={asset.description} pending={asset.status === "pending"} />
+          <Details asset={asset} />
+        </aside>
       </div>
       {sharing && (
         <ShareDialog
@@ -246,19 +266,19 @@ function Preview({ asset }: { asset: AssetDetail }) {
   const { t } = useTranslation();
   if (asset.preview_url) {
     return (
-      <div className="flex justify-center rounded-lg bg-neutral-100 p-2 dark:bg-neutral-900">
+      <div className="flex justify-center lg:sticky lg:top-22">
         <img
           src={asset.preview_url}
           alt={t("asset.previewOf", { name: asset.name })}
-          className="max-h-[75vh] max-w-full object-contain"
+          className="max-h-[80vh] max-w-full rounded-lg object-contain"
         />
       </div>
     );
   }
   const message = asset.status === "pending" ? t("asset.previewPending") : t("asset.noPreview");
   return (
-    <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-lg bg-neutral-100 text-sm text-neutral-500 dark:bg-neutral-900">
-      <ImageIcon aria-hidden className="size-10 text-neutral-400" />
+    <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-lg bg-soft text-sm text-muted">
+      <ImageIcon aria-hidden className="size-6" />
       {message}
     </div>
   );
@@ -267,9 +287,9 @@ function Preview({ asset }: { asset: AssetDetail }) {
 /** Term and value of one detail row. */
 function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
-    <div className="flex justify-between gap-4 py-2">
-      <dt className="text-neutral-500">{term}</dt>
-      <dd className="min-w-0 text-right">{children}</dd>
+    <div className="flex items-baseline justify-between gap-4 py-1.5">
+      <dt className="text-muted">{term}</dt>
+      <dd className="min-w-0 text-right text-ink">{children}</dd>
     </div>
   );
 }
@@ -279,9 +299,11 @@ function Details({ asset }: { asset: AssetDetail }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   return (
-    <Card title={t("asset.details")}>
-      <dl className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
-        <Row term={t("library.status")}>{t(`library.statuses.${asset.status}`)}</Row>
+    <PanelSection title={t("asset.details")}>
+      <dl className="text-sm">
+        <Row term={t("library.status")}>
+          <AssetState asset={asset} />
+        </Row>
         <Row term={t("library.type")}>{asset.media_type ?? "—"}</Row>
         <Row term={t("library.size")}>
           <span className="tabular-nums">{formatBytes(asset.size, locale)}</span>
@@ -318,7 +340,7 @@ function Details({ asset }: { asset: AssetDetail }) {
           <Row term={t("asset.indexed")}>{formatDateTime(asset.indexed_at, locale)}</Row>
         )}
       </dl>
-    </Card>
+    </PanelSection>
   );
 }
 
@@ -327,12 +349,12 @@ function Chips({ label, values }: { label: string; values: string[] }) {
   if (values.length === 0) return null;
   return (
     <div className="space-y-1">
-      <h3 className="text-xs font-medium uppercase text-neutral-500">{label}</h3>
+      <h3 className="text-xs text-muted">{label}</h3>
       <ul className="flex flex-wrap gap-1">
         {values.map((value, index) => (
           <li
             key={`${String(index)}-${value}`}
-            className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs dark:bg-neutral-800"
+            className="rounded-md border border-line px-2 py-0.5 text-xs text-body"
           >
             {value}
           </li>
@@ -353,32 +375,32 @@ function DescriptionCard({
   const { t } = useTranslation();
   if (!description) {
     return (
-      <Card title={t("asset.description")}>
-        <p className="text-sm text-neutral-500">
+      <PanelSection title={t("asset.description")}>
+        <p className="text-sm text-muted">
           {pending ? t("asset.descriptionPending") : t("asset.noDescription")}
         </p>
-      </Card>
+      </PanelSection>
     );
   }
   return (
-    <Card title={t("asset.description")}>
+    <PanelSection title={t("asset.description")}>
       <div className="space-y-4 text-sm">
-        <p className="whitespace-pre-line">{description.description}</p>
+        <p className="whitespace-pre-line text-ink">{description.description}</p>
         <Chips label={t("asset.tags")} values={description.tags} />
         <Chips label={t("asset.objects")} values={description.objects} />
         {description.setting && (
           <div className="space-y-1">
-            <h3 className="text-xs font-medium uppercase text-neutral-500">{t("asset.setting")}</h3>
+            <h3 className="text-xs text-muted">{t("asset.setting")}</h3>
             <p>{description.setting}</p>
           </div>
         )}
         <Chips label={t("asset.visibleText")} values={description.visible_text} />
         <Chips label={t("asset.uncertainty")} values={description.uncertainty} />
-        <p className="flex items-start gap-1 border-t border-neutral-200 pt-3 text-xs text-neutral-500 dark:border-neutral-800">
+        <p className="flex items-start gap-1.5 text-xs text-muted">
           <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0" />
           {t("asset.aiGenerated", { provider: description.provider, model: description.model })}
         </p>
       </div>
-    </Card>
+    </PanelSection>
   );
 }
