@@ -12,9 +12,9 @@ const PLACEMENTS = {
 };
 
 const PANELS = {
-  md: "max-h-[90vh] w-full max-w-lg rounded-lg",
-  xl: "max-h-[95vh] w-full max-w-5xl rounded-lg",
-  drawer: "h-full w-72 max-w-[85vw]",
+  md: "border bg-panel max-h-[90vh] w-full max-w-lg rounded-2xl",
+  xl: "border bg-panel max-h-[95vh] w-full max-w-5xl rounded-2xl",
+  drawer: "h-full w-72 max-w-[85vw] bg-ground",
 };
 
 interface DialogProps {
@@ -74,7 +74,7 @@ export function Dialog({ title, onClose, children, size = "md" }: DialogProps) {
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex bg-black/50 ${size === "drawer" ? PLACEMENTS.left : PLACEMENTS.center}`}
+      className={`fixed inset-0 z-50 flex bg-black/45 ${size === "drawer" ? PLACEMENTS.left : PLACEMENTS.center}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) close.current();
       }}
@@ -86,10 +86,10 @@ export function Dialog({ title, onClose, children, size = "md" }: DialogProps) {
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={`flex flex-col overflow-y-auto bg-white p-6 shadow-xl ring-1 ring-neutral-200 focus:outline-none dark:bg-neutral-900 dark:ring-neutral-800 ${PANELS[size]}`}
+        className={`flex flex-col overflow-y-auto border-line p-6 shadow-pop focus:outline-none ${PANELS[size]}`}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 id={titleId} className="min-w-0 truncate text-lg font-semibold">
+          <h2 id={titleId} className="min-w-0 truncate text-section text-ink">
             {title}
           </h2>
           <button
@@ -98,7 +98,7 @@ export function Dialog({ title, onClose, children, size = "md" }: DialogProps) {
             onClick={() => {
               close.current();
             }}
-            className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-indigo-600 dark:hover:bg-neutral-800"
+            className="-m-1 rounded-lg p-1.5 text-muted hover:bg-hover hover:text-ink"
           >
             <X aria-hidden className="size-5" />
           </button>

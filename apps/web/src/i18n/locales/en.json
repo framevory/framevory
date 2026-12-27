@@ -13,7 +13,8 @@
     "delete": "Delete",
     "save": "Save",
     "cancel": "Cancel",
-    "remove": "Remove"
+    "remove": "Remove",
+    "more": "More actions"
   },
   "fields": {
     "email": "Email",
@@ -50,10 +51,12 @@
     "withProvider": "Sign in with {{provider}}"
   },
   "setup": {
-    "title": "Set up Framevory",
-    "intro": "Create the first administrator account and your organization.",
+    "title": "Create the first account",
+    "intro": "This account manages the server and your organization.",
     "needsToken": "Setup needs a one-time link. Run \"framevory-admin setup-token\" on the server and open the link it prints.",
-    "submit": "Create account and organization"
+    "address": "Its address is {{address}}.",
+    "changeAddress": "Change the address",
+    "submit": "Create account"
   },
   "invite": {
     "title": "Join an organization",
@@ -70,7 +73,7 @@
   "home": {
     "noOrganizationTitle": "No organization yet",
     "noOrganization": "You are not a member of an organization. Ask an organization admin for an invitation.",
-    "noOrganizationAdmin": "Create an organization in Instance > Organizations to start.",
+    "noOrganizationAdmin": "Create an organization in Settings > Organizations to start.",
     "emptyLibraryTitle": "Your library is empty",
     "emptyLibrary": "Media from your sources will appear here. Your role in this organization: {{role}}.",
     "suggestions_one": "Framevory found {{count}} possible event.",
@@ -88,14 +91,13 @@
     "members": "Members and groups",
     "orgAudit": "Audit log",
     "account": "Account",
-    "instance": "Instance",
     "users": "Users",
     "organizations": "Organizations",
-    "instanceAudit": "Instance audit log",
+    "instanceAudit": "Audit log",
     "signOut": "Sign out",
     "library": "Library",
     "sources": "Sources",
-    "ai": "AI providers",
+    "ai": "AI",
     "usage": "Usage and limits",
     "export": "Export",
     "providers": "AI providers",
@@ -116,7 +118,12 @@
     "you": "You",
     "settings": "Settings",
     "health": "Health",
-    "instanceJobs": "Jobs"
+    "instanceJobs": "Jobs",
+    "more": "More",
+    "quick": "Quick links",
+    "accountMenu": "{{name}}, account menu",
+    "settingsMenu": "Settings menu",
+    "server": "This server"
   },
   "members": {
     "title": "Members of {{organization}}",
@@ -181,7 +188,8 @@
     "organizations": "All organizations",
     "organizationsHint": "Instance admins see this list but not the content of an organization unless they are members.",
     "suspended": "Suspended",
-    "deleting": "Being deleted"
+    "deleting": "Being deleted",
+    "actionsFor": "Actions for {{name}}"
   },
   "audit": {
     "orgTitle": "Audit log of {{organization}}",
@@ -316,7 +324,7 @@
     "connector_app_refused": "The service refused the app. Check the client ID and the client secret.",
     "connector_app_unreadable": "Framevory cannot read the stored client secret. Enter it again.",
     "connect_failed": "The connection did not complete. Try again.",
-    "credentials_revoked": "The service no longer accepts the access of this source. Select Reconnect.",
+    "credentials_revoked": "The service no longer accepts the access of this source. Select Connect again.",
     "provider_refused": "The cloud service refused the request.",
     "not_cloud_source": "Only cloud sources can be reconnected.",
     "quota_exceeded": "The organization reached a limit that an instance admin set. Ask an instance admin to raise it.",
@@ -363,12 +371,10 @@
     }
   },
   "sources": {
-    "title": "Sources of {{organization}}",
-    "storage": "Storage",
-    "storageHint": "All uploads go to this storage. Framevory never uploads files to the external sources.",
+    "storage": "Uploads",
+    "storageHint": "All uploads go to this storage and never to the connected folders.",
     "upload": {
-      "edit": "Edit",
-      "editLabel": "Edit the storage of uploads",
+      "edit": "Change storage",
       "title": "Storage of uploads",
       "type": "Type of storage",
       "types": {
@@ -397,39 +403,44 @@
       "save": "Save",
       "moving_one": "Moving uploads to this storage: {{count}} file remains.",
       "moving_other": "Moving uploads to this storage: {{count}} files remain.",
-      "elsewhere_one": "{{count}} older upload is in another storage. To move it here, select Edit.",
-      "elsewhere_other": "{{count}} older uploads are in another storage. To move them here, select Edit."
+      "elsewhere_one": "{{count}} older upload is in another storage. To move it here, select Change storage.",
+      "elsewhere_other": "{{count}} older uploads are in another storage. To move them here, select Change storage.",
+      "about": {
+        "internal": "New uploads stay on this server. The server backup contains them.",
+        "external": "New uploads go to your own bucket. The server backup does not contain them."
+      }
     },
-    "external": "External sources",
-    "externalHint": "Framevory only reads these sources. The original files stay there, and Framevory does not change or delete them.",
+    "external": "Connected folders",
+    "externalHint": "Framevory only reads these folders. The original files stay there, and Framevory does not change or delete them.",
     "connected": "Connected",
-    "disconnected": "Disconnected",
+    "disconnected": "Not connected",
     "connect": "Connect",
     "connectTo": "Connect {{name}}",
-    "addFolder": "Add folder",
-    "addFolderTo": "Add folder from {{name}}",
+    "addFolder": "Add a folder",
+    "addFolderTo": "Add a folder of {{name}}",
     "kinds": {
-      "managed": "Uploads",
       "local": "Server folder",
       "s3": "S3 bucket",
       "google_drive": "Google Drive",
-      "microsoft": "Microsoft 365"
+      "microsoft": "OneDrive and SharePoint"
     },
     "statuses": {
-      "active": "Active",
+      "active": "Up to date",
       "paused": "Paused",
-      "error": "Error"
+      "error": "Error",
+      "busy": "Working",
+      "signIn": "Needs a new sign-in"
     },
     "restricted": "Restricted",
     "lastSync": "Last sync {{time}}",
     "errorCode": "Last error: {{code}}",
     "actions": {
-      "sync": "Sync",
-      "test": "Test",
+      "sync": "Sync now",
+      "test": "Test the connection",
       "pause": "Pause",
       "resume": "Resume",
       "delete": "Delete",
-      "reconnect": "Reconnect"
+      "reconnect": "Connect again"
     },
     "confirmDelete": "Delete the source {{name}}? Its assets are removed from the library. The files stay in the source.",
     "syncQueued": "A sync of {{name}} is queued.",
@@ -457,7 +468,6 @@
     "app": {
       "title": "App for {{service}}",
       "edit": "App settings",
-      "editOf": "App settings of {{name}}",
       "steps": {
         "google_drive": "Framevory needs an OAuth client of your Google Cloud project. Turn on the Google Drive API, create an OAuth client of the type Web application, and add the redirect address to it. Then enter its client ID and client secret here.",
         "microsoft": "Framevory needs an app registration of Microsoft Entra. Add the redirect address with the platform Web. Add the delegated Microsoft Graph permissions offline_access, User.Read, User.ReadBasic.All, Files.Read.All and Sites.Read.All. Create a client secret. Then enter the client ID and the value of the secret here."
@@ -477,7 +487,7 @@
       "confirmRemove": "Remove this app? Framevory cannot sync the folders of this service until it has an app again."
     },
     "cloud": {
-      "add": "Connect a {{service}} folder",
+      "add": "Connect a folder of {{service}}",
       "noApp": "This instance has no app for {{service}} yet. Ask an instance admin to add it on this page.",
       "folder": "Folder link",
       "folderHint": {
@@ -499,7 +509,12 @@
       "files_one": "{{count}} file",
       "files_other": "{{count}} files",
       "mapTo": "Give {{principal}} files to {{group}}"
-    }
+    },
+    "intro": "Choose where uploads go and which folders Framevory reads.",
+    "folderCount_one": "{{count}} folder",
+    "folderCount_other": "{{count}} folders",
+    "foldersOf": "Folders of {{name}}",
+    "actionsFor": "Actions for {{name}}"
   },
   "jobs": {
     "title": "Recent background jobs",
@@ -537,7 +552,6 @@
   },
   "ai": {
     "instanceTitle": "AI providers",
-    "orgTitle": "AI providers of {{organization}}",
     "orgIntro": "Instance mode: {{mode}}. Tasks use the instance default unless you choose an organization provider that the instance policy allows.",
     "policy": "Instance policy",
     "mode": "Mode",
@@ -553,9 +567,9 @@
     "notConfiguredTask": "No provider",
     "tasks": {
       "vision": "Image descriptions",
-      "embedding": "Search embeddings",
+      "embedding": "Search by meaning",
       "assistant": "Assistant",
-      "transcription": "Transcription"
+      "transcription": "Speech in videos"
     },
     "providers": {
       "openai": "OpenAI",
@@ -587,14 +601,13 @@
     "testOk": "answered in {{ms}} ms",
     "testFailed": "failed",
     "providerSays": "Provider message: {{detail}}",
-    "inUse": "In use",
     "instanceDefault": "Instance default",
     "organizationProvider": "Organization provider",
     "blocked": "The instance policy no longer allows this organization provider. Requests for this task fail until you change or remove it.",
     "useInstanceDefault": "Use the instance default",
     "embeddingFixed": "All organizations use the instance embedding model, so that search vectors stay compatible.",
     "overrideUnavailable": "The instance policy does not let organizations choose a provider for this task.",
-    "useOwnProvider": "Use an organization provider",
+    "useOwnProvider": "Use own provider",
     "overrideFor": "Organization provider for {{task}}",
     "provider": "Provider",
     "model": "Model",
@@ -607,15 +620,12 @@
     "apiKeyKeep": "A key is stored. Leave this field empty to keep it.",
     "save": "Save",
     "viewUsage": "View AI usage",
-    "instanceIntro": "These providers serve every organization. An organization can use its own provider only when the policy allows it. Changes work at once.",
+    "instanceIntro": "These settings are for all organizations on this server. Changes work at once.",
     "locked": "The configuration file locks these settings. Set ai.editable to true in the file to change them here.",
     "connections": "Providers",
     "connectionsHint": "Connect a provider one time. Then select its models for the tasks below.",
     "fromConfig": "From the configuration file",
     "fromPage": "Entered on this page",
-    "connect": "Connect",
-    "add": "Add",
-    "anotherServer": "Another {{provider}}",
     "newConnection": "Connect {{provider}}",
     "editConnection": "Edit {{provider}}",
     "fromConfigHint": "This provider comes from the configuration file. What you save here replaces it for every task, search included.",
@@ -640,14 +650,12 @@
       "local": "The Local mode does not permit hosted providers. Change the policy first.",
       "hybrid": "The mode does not permit this provider."
     },
-    "editTask": "Edit {{task}}",
-    "choose": "Choose a provider",
-    "connectFirst": "No connected provider can do this task. Connect one in the Providers card first.",
+    "connectFirst": "No connected provider can do this task. Connect one under Providers first.",
     "taskHints": {
       "vision": "Describes each photo and video scene, so that people can find it.",
-      "embedding": "Finds files by meaning. This model stays in the configuration file, because a new model needs new vectors for every file.",
+      "embedding": "Finds files with a similar meaning. A new model needs new vectors for every file, so this model stays in the configuration file.",
       "assistant": "Answers questions about the library and compares searches with descriptions.",
-      "transcription": "Writes down the speech of videos."
+      "transcription": "Writes down what people say in videos."
     },
     "selectModel": "Select a model",
     "typeModel": "Type a model ID…",
@@ -680,48 +688,47 @@
     "search": {
       "title": "Search method",
       "hint": "Search always uses the words of names and descriptions. The method selects what also finds files by meaning.",
-      "edit": "Edit the search method",
       "choose": "Select what finds files by meaning.",
       "method": "Method",
       "methods": {
         "combined": {
-          "name": "Embeddings and AI comparison",
-          "description": "Embeddings find the nearest files in the library. The AI model then compares them with the search."
+          "name": "Embeddings and AI",
+          "description": "Best for a large library. Embeddings find the nearest files, and the AI model compares them with the search."
         },
         "embeddings": {
           "name": "Embeddings only",
-          "description": "Embeddings find files with a similar meaning. The AI model does not compare files."
+          "description": "Best for speed and low cost. Embeddings find files with a similar meaning."
         },
         "ai": {
-          "name": "AI comparison only",
-          "description": "Words select the files, and the AI model compares them with the search."
+          "name": "AI only",
+          "description": "Best for a small library. Words select the files, and the AI model compares them with the search."
         }
       },
       "pros": "Pros",
       "cons": "Cons",
       "points": {
-        "checked": "Best for a large library: it looks at all files, and the AI model checks the nearest ones.",
-        "language": "Understands sentences, typing errors and other languages.",
-        "percent": "Shows a percentage and a reason for each file.",
-        "resilient": "Continues to work when one of the models does not answer.",
-        "twoModels": "Needs an embedding model and an assistant model.",
-        "cost": "Each new search costs tokens of the AI model.",
-        "slow": "The percentages show after some seconds.",
-        "sends": "Sends the descriptions of the compared files to the AI provider.",
-        "fast": "Shows the results at once.",
-        "cheap": "Each search costs very little.",
-        "complete": "Looks at all files, also in a very large library.",
-        "embeddingModel": "Needs an embedding model, which also makes a vector for each file.",
-        "loose": "Can show files that are only a little similar.",
-        "noPercent": "Shows no percentages and no reasons.",
-        "oneModel": "Needs no embedding model.",
-        "limit": "Compares only the selected number of files, so it can miss files in a large library."
+        "checked": "Looks at all files and checks the nearest ones",
+        "language": "Understands sentences and other languages",
+        "percent": "Shows a percentage and a reason",
+        "resilient": "Works when one of the models does not answer",
+        "twoModels": "Needs two models",
+        "cost": "Each search costs tokens",
+        "slow": "Percentages show after some seconds",
+        "sends": "Sends descriptions to the AI provider",
+        "fast": "Shows the results at once",
+        "cheap": "Each search costs very little",
+        "complete": "Looks at all files",
+        "embeddingModel": "Needs an embedding model",
+        "loose": "Can show less similar files",
+        "noPercent": "Shows no percentages",
+        "oneModel": "Needs no embedding model",
+        "limit": "Can miss files in a large library"
       },
-      "needsAssistant": "Select a provider for the Assistant task first.",
+      "needsAssistant": "Set up the Assistant task first.",
       "needsEmbeddings": "Add an embedding model in the configuration file first.",
       "active": {
         "embeddings": "No assistant model is configured. Search uses only the embeddings now.",
-        "ai": "No embedding model is configured. Search uses only the AI comparison now.",
+        "ai": "No embedding model is configured. Search uses only the AI model now.",
         "words": "The models for this method are not configured. Search uses only words now."
       },
       "files": "Files that the AI model compares",
@@ -733,10 +740,23 @@
       "tokens": "Each new search sends up to about {{tokens}} tokens to the AI model.",
       "price": "With your input price, this is about {{cost}}.",
       "tooLarge": "The largest library has {{library}} files, but the AI model compares only {{files}} files for one search. Search can miss files.",
-      "selectCombined": "Select Embeddings and AI comparison, or increase the number of files.",
+      "selectCombined": "Select Embeddings and AI, or increase the number of files.",
       "addEmbeddings": "Add an embedding model in the configuration file, or increase the number of files.",
-      "confirmConfig": "Remove the search method of this page? The method of the configuration file applies again."
-    }
+      "confirmConfig": "Remove the search method of this page? The method of the configuration file applies again.",
+      "save": "Save the search method"
+    },
+    "tasksTitle": "Tasks",
+    "tasksHint": "Each task uses one model of a connected provider.",
+    "addProvider": "Add a provider",
+    "noConnections": "No provider is connected. Without one, search uses only the names of files and folders.",
+    "change": "Change",
+    "setUp": "Set up",
+    "details": "Details",
+    "testTask": "Test {{task}}",
+    "policyHint": "What the organizations of this server may choose.",
+    "changeTask": "Change {{task}}",
+    "setUpTask": "Set up {{task}}",
+    "useOwnProviderFor": "Use own provider for {{task}}"
   },
   "usage": {
     "title": "Usage of {{organization}}",
@@ -780,7 +800,8 @@
     "visibleText": "Visible text",
     "uncertainty": "Not certain",
     "aiGenerated": "Generated by AI ({{provider}}, {{model}}). It can contain errors.",
-    "duration": "Length"
+    "duration": "Length",
+    "information": "Information about the file"
   },
   "duplicates": {
     "title": "Possible duplicates",
@@ -791,29 +812,28 @@
       "similar": "Similar pictures"
     },
     "dismiss": "Not duplicates",
-    "dismissPair": "Mark {{first}} and {{second}} as not duplicates"
+    "dismissPair": "Mark {{first}} and {{second}} as not duplicates",
+    "emptyTitle": "No duplicates"
   },
   "search": {
     "title": "Search",
     "label": "Search the library",
-    "placeholder": "For example: horizontal photos of the trade fair in 2024",
+    "placeholder": "Search with your own words",
     "submit": "Search",
     "filters": "Filters",
     "mediaLabel": "Type",
     "media": {
-      "any": "Any type",
       "image": "Photos",
       "video": "Videos"
     },
     "orientationLabel": "Orientation",
     "orientation": {
-      "any": "Any orientation",
       "landscape": "Horizontal",
       "portrait": "Vertical",
       "square": "Square"
     },
-    "from": "Taken from",
-    "to": "Taken until",
+    "from": "From",
+    "to": "Until",
     "hint": "Search with your own words. Framevory finds dates, orientation and file types in the words, for example “vertical photos from 2024”.",
     "searching": "Searching",
     "results": "Search results",
@@ -856,20 +876,29 @@
       "speech": "speech"
     },
     "moments": "Matching moments",
-    "openMoment": "Open {{name}} at {{time}}, {{kind}}"
+    "openMoment": "Open {{name}} at {{time}}, {{kind}}",
+    "shortcut": "Ctrl K",
+    "startTitle": "Search your library",
+    "percentShort": "{{percent}}%",
+    "groups": {
+      "strong": "Strong match",
+      "possible": "Possible match",
+      "weak": "Weak match"
+    }
   },
   "assistant": {
-    "title": "Assistant",
+    "title": "Ask about your library",
     "privacy": "The assistant sends your question and the names and descriptions of matching assets to the AI provider of your organization. AI answers can contain errors.",
     "question": "Question",
-    "placeholder": "Ask about your library",
+    "placeholder": "Ask a question",
     "ask": "Ask",
     "thinking": "The assistant is searching",
     "clear": "Clear conversation",
     "you": "You",
     "answer": "Assistant",
     "noAnswer": "The assistant did not give an answer.",
-    "cited": "Cited assets"
+    "cited": "Cited assets",
+    "intro": "Search finds files. The assistant reads their descriptions and answers a question."
   },
   "uploads": {
     "intro": "Uploads continue while you use other pages of Framevory. If an upload stops, retry it or choose the same file again to continue from the last part that arrived. Folder uploads keep the file names, not the folder structure.",
@@ -970,13 +999,12 @@
     "emptyTitle": "No people yet",
     "emptyAdmin": "Add the people that editors may tag.",
     "empty": "An admin adds the people that editors may tag.",
-    "editName": "Edit {{name}}",
-    "deleteName": "Delete {{name}}",
     "confirmDelete": "Delete {{name}}? Framevory removes this person from all tags.",
     "directoryRef": "Directory reference",
     "directoryRefHint": "Optional. For example an employee number from your own directory.",
     "noAssetsTitle": "No tagged items",
-    "noAssets": "Editors tag people on the page of a photo or a video."
+    "noAssets": "Editors tag people on the page of a photo or a video.",
+    "actionsFor": "Actions for {{name}}"
   },
   "sharing": {
     "share": "Share",
@@ -1034,7 +1062,8 @@
       "system": "System",
       "light": "Light",
       "dark": "Dark"
-    }
+    },
+    "theme": "Color theme"
   },
   "policies": {
     "sharing": "Sharing",
@@ -1084,7 +1113,8 @@
     "error": "Error",
     "attempt": "Attempt",
     "finished": "Finished",
-    "organization": "Organization"
+    "organization": "Organization",
+    "services": "Services"
   },
   "publicShare": {
     "opening": "Opening the link…",
@@ -1142,7 +1172,8 @@
   "about": {
     "line": "Framevory {{version}} · {{license}}",
     "source": "Source code",
-    "thirdParty": "Third-party licenses"
+    "thirdParty": "Third-party licenses",
+    "version": "v{{version}}"
   },
   "quotas": {
     "title": "Limits",
@@ -1187,6 +1218,7 @@
     "expired": "Expired. Start a new export to get a file.",
     "failed": "Failed: {{reason}}",
     "download": "Download",
-    "downloadOf": "Download the export of {{date}}"
+    "downloadOf": "Download the export of {{date}}",
+    "active": "In progress"
   }
 }
