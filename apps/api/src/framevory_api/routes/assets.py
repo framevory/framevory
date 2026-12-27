@@ -14,6 +14,7 @@ from starlette.exceptions import HTTPException
 from framevory.assets.models import Asset, AssetStatus
 from framevory.collections.models import Collection
 from framevory.collections.service import CollectionService
+from framevory.common.errors import PermissionDeniedError
 from framevory.common.ids import uuid7
 from framevory.media.models import DerivativeKind, Description, SegmentKind, Video, VideoSegment
 from framevory.media.service import MediaService
@@ -24,7 +25,15 @@ from framevory_api.deps import Db, Member, ServicesDep
 from framevory_api.library_schemas import CaptionBody, NamedRef
 from framevory_api.media_schemas import AssetDetailOut, DescriptionOut, SegmentOut, VideoOut
 from framevory_api.services import Services
-from framevory_api.storage_schemas import AssetOut, AssetPage, CollectionRef
+from framevory_api.storage_schemas import (
+    AssetCountOut,
+    AssetListQuery,
+    AssetNeighborsOut,
+    AssetOut,
+    AssetPage,
+    AssetSelectionQuery,
+    CollectionRef,
+)
 
 router = APIRouter(prefix="/orgs/{org_id}/assets", tags=["assets"])
 
@@ -230,26 +239,35 @@ def content_disposition(name: str) -> str:
     return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(name, safe='')}"
 
 
+async def check_person_filter(
+    db: Db, access: OrgAccess, services: Services, person_id: UUID | None
+) -> None:
+    """Refuse a person filter while the organization has people tags turned off."""
+    if person_id is not None and not await services.people.enabled(db, access):
+        raise PermissionDeniedError(
+            "People tags are turned off in this organization", code="people_tags_disabled"
+        )
+
+
 @router.get("")
 async def list_assets(
-    access: Member,
-    services: ServicesDep,
-    db: Db,
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
-    cursor: UUID | None = None,
-    source_id: UUID | None = None,
-    status_filter: Annotated[AssetStatus | None, Query(alias="status")] = None,
+    query: Annotated[AssetListQuery, Query()], access: Member, services: ServicesDep, db: Db
 ) -> AssetPage:
-    """List the assets the member may see, newest first."""
+    """List the assets the member may see; without a selection all of them, newest first."""
+    await check_person_filter(db, access, services, query.person_id)
     assets = await services.assets.list_assets(
-        db,
-        access,
-        limit=limit + 1,
-        before=cursor,
-        source_id=source_id,
-        status=status_filter,
+        db, access, query.domain(), limit=query.limit + 1, after=query.cursor
     )
-    return await asset_page(db, access, assets, limit)
+    return await asset_page(db, access, assets, query.limit)
+
+
+@router.get("/count")
+async def count_assets(
+    query: Annotated[AssetSelectionQuery, Query()], access: Member, services: ServicesDep, db: Db
+) -> AssetCountOut:
+    """Count the assets of a selection that the member may see."""
+    await check_person_filter(db, access, services, query.person_id)
+    return AssetCountOut(count=await services.assets.count(db, access, query.domain()))
 
 
 @router.get("/{asset_id}")
@@ -258,6 +276,20 @@ async def get_asset(
 ) -> AssetDetailOut:
     """Return one asset with its metadata and description."""
     return await asset_detail(db, services, access, await services.assets.get(db, access, asset_id))
+
+
+@router.get("/{asset_id}/neighbors")
+async def asset_neighbors(
+    asset_id: UUID,
+    query: Annotated[AssetSelectionQuery, Query()],
+    access: Member,
+    services: ServicesDep,
+    db: Db,
+) -> AssetNeighborsOut:
+    """Return the assets before and after an asset in a selection."""
+    await check_person_filter(db, access, services, query.person_id)
+    previous, following = await services.assets.neighbors(db, access, asset_id, query.domain())
+    return AssetNeighborsOut(previous=previous, next=following)
 
 
 @router.patch("/{asset_id}")

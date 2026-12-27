@@ -291,7 +291,7 @@
     "sandbox_unavailable": "The safe media reader is not available on this server. Tell your instance admin.",
     "index_failed": "Framevory cannot index this file.",
     "embedding_profile_mismatch": "The embedding model changed. An instance admin must rebuild the search index.",
-    "invalid_cursor": "The search changed. Start the search again.",
+    "invalid_cursor": "The list changed. Reload the page.",
     "edit_conflict": "Someone changed this item after you opened it. Load the latest version and try again.",
     "collection_name_taken": "A collection with this name already exists.",
     "unknown_group": "One of the groups does not exist.",
@@ -362,6 +362,19 @@
     "download": "Download",
     "downloadName": "Download {{name}}",
     "loadMore": "Load more",
+    "files_one": "{{number}} file",
+    "files_other": "{{number}} files",
+    "collection": "Collection",
+    "sort": "Order",
+    "sorts": {
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "date": "Date taken",
+      "name": "Name"
+    },
+    "noMatchTitle": "No files match the filters",
+    "noMatch": "Change a filter or remove all of them.",
+    "clearFilters": "Remove all filters",
     "statuses": {
       "pending": "Processing",
       "ready": "Ready",
@@ -779,7 +792,16 @@
     "costHint": "Costs are estimates from the prices in the instance configuration. Your provider invoice is the reference."
   },
   "asset": {
-    "back": "Back to library",
+    "back": {
+      "library": "Back to the library",
+      "search": "Back to the search results",
+      "favorites": "Back to favorites",
+      "collection": "Back to the collection",
+      "event": "Back to the event",
+      "person": "Back to the person"
+    },
+    "previous": "Previous file",
+    "next": "Next file",
     "details": "Details",
     "dimensions": "Dimensions",
     "dimensionsValue": "{{width}} × {{height}} px",
@@ -832,8 +854,10 @@
       "portrait": "Vertical",
       "square": "Square"
     },
+    "capturedLabel": "Date taken",
     "from": "From",
     "to": "Until",
+    "anyDay": "Any day",
     "hint": "Search with your own words. Framevory finds dates, orientation and file types in the words, for example “vertical photos from 2024”.",
     "searching": "Searching",
     "results": "Search results",
@@ -1164,7 +1188,7 @@
   },
   "video": {
     "scenes": "Scenes",
-    "playScene": "Play scene {{number}} from {{time}}",
+    "playScene": "Play scene {{number}}, {{range}}",
     "proxyFailed": "Framevory cannot make a playable preview of this video.",
     "noProxy": "This video has no playable preview.",
     "codecs": "Codecs",

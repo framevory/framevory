@@ -14,6 +14,7 @@ import { type Event, eventFacts } from "../events/events";
 import { AlbumGrid } from "../library/Albums";
 import type { Asset } from "../library/assets";
 import { AssetTile } from "../library/AssetTile";
+import type { FileParams } from "../library/listing";
 import { OrgPage } from "../library/OrgPage";
 
 const ROW_LENGTH = 5;
@@ -49,13 +50,26 @@ function Section({
 }
 
 /** One row of assets; small screens show the first ones. */
-function AssetRow({ organization, assets }: { organization: Organization; assets: Asset[] }) {
+function AssetRow({
+  organization,
+  assets,
+  listing,
+}: {
+  organization: Organization;
+  assets: Asset[];
+  listing?: FileParams;
+}) {
   const canDownload = useCanDownload(organization);
   return (
     <ul className="grid grid-cols-2 gap-4.5 sm:grid-cols-3 xl:grid-cols-5">
       {assets.slice(0, ROW_LENGTH).map((asset) => (
         <li key={asset.id} className="sm:max-xl:nth-[n+4]:hidden max-sm:nth-[n+5]:hidden">
-          <AssetTile asset={asset} organization={organization} download={canDownload} />
+          <AssetTile
+            asset={asset}
+            organization={organization}
+            listing={listing}
+            download={canDownload}
+          />
         </li>
       ))}
     </ul>
@@ -166,7 +180,11 @@ function Home({ organization }: { organization: Organization }) {
                   </Link>
                 }
               >
-                <AssetRow organization={organization} assets={home.data.favorites} />
+                <AssetRow
+                  organization={organization}
+                  assets={home.data.favorites}
+                  listing={{ in: "favorites" }}
+                />
               </Section>
             )}
             <div className="grid gap-x-8 gap-y-10 lg:grid-cols-3">

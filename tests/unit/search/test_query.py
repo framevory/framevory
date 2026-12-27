@@ -2,20 +2,14 @@ from datetime import date
 
 import pytest
 
-from framevory.search.query import (
-    MAX_QUERY_CHARS,
-    MediaKind,
-    Orientation,
-    SearchFilters,
-    normalize,
-    parse_query,
-)
+from framevory.assets.filters import AssetFilters, MediaKind, Orientation
+from framevory.search.query import MAX_QUERY_CHARS, normalize, parse_query
 
 
 def test_user_story_query() -> None:
     """Orientation, media and year leave only the subject words."""
     parsed = parse_query("horizontal photos of our trade fair in 2024")
-    assert parsed.filters == SearchFilters(
+    assert parsed.filters == AssetFilters(
         media=MediaKind.IMAGE,
         orientation=Orientation.LANDSCAPE,
         captured_from=date(2024, 1, 1),
@@ -58,7 +52,7 @@ def test_orientation_phrases() -> None:
     """Explicit orientation phrases are filters."""
     assert parse_query("team in portrait orientation").filters.orientation == Orientation.PORTRAIT
     assert parse_query("square format logo").filters.orientation == Orientation.SQUARE
-    assert parse_query("vertical videos of the stand").filters == SearchFilters(
+    assert parse_query("vertical videos of the stand").filters == AssetFilters(
         media=MediaKind.VIDEO, orientation=Orientation.PORTRAIT
     )
 
@@ -104,7 +98,7 @@ def test_filler_words_are_removed() -> None:
 def test_explicit_filters_win() -> None:
     """Request filters replace the ones found in the text."""
     parsed = parse_query("videos from 2024").filters
-    explicit = SearchFilters(media=MediaKind.IMAGE, captured_to=date(2023, 6, 30))
+    explicit = AssetFilters(media=MediaKind.IMAGE, captured_to=date(2023, 6, 30))
     merged = parsed.merged(explicit)
     assert merged.media == MediaKind.IMAGE
     assert (merged.captured_from, merged.captured_to) == (None, date(2023, 6, 30))

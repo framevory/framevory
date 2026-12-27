@@ -19,6 +19,7 @@ export function FavoritesPage() {
           <AssetFeed
             organization={organization}
             queryKey={["assets", organization.id, "favorites"]}
+            listing={{ in: "favorites" }}
             label={t("nav.favorites")}
             load={(cursor, signal) =>
               unwrap(

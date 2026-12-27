@@ -3,9 +3,9 @@ import re
 import unicodedata
 from dataclasses import dataclass, field, replace
 from datetime import date
-from enum import StrEnum
 from typing import Literal
-from uuid import UUID
+
+from framevory.assets.filters import AssetFilters, MediaKind, Orientation
 
 MAX_QUERY_CHARS = 500
 YEAR = r"(?:19|20)\d{2}"
@@ -41,57 +41,12 @@ FILLER = (
 ParsedFilter = Literal["media", "orientation", "captured"]
 
 
-class MediaKind(StrEnum):
-    """Broad kind of an asset."""
-
-    IMAGE = "image"
-    VIDEO = "video"
-
-
-class Orientation(StrEnum):
-    """Shape of a picture or video frame."""
-
-    LANDSCAPE = "landscape"
-    PORTRAIT = "portrait"
-    SQUARE = "square"
-
-
-@dataclass(frozen=True)
-class SearchFilters:
-    """Typed filters; every filter narrows the results."""
-
-    media: MediaKind | None = None
-    orientation: Orientation | None = None
-    captured_from: date | None = None
-    captured_to: date | None = None
-    source_ids: tuple[UUID, ...] = ()
-    collection_id: UUID | None = None
-    event_id: UUID | None = None
-    person_id: UUID | None = None
-    favorites: bool = False
-
-    def merged(self, explicit: "SearchFilters") -> "SearchFilters":
-        """Return these filters with every value that the request sets replaced."""
-        dates = explicit.captured_from is not None or explicit.captured_to is not None
-        return SearchFilters(
-            media=explicit.media or self.media,
-            orientation=explicit.orientation or self.orientation,
-            captured_from=explicit.captured_from if dates else self.captured_from,
-            captured_to=explicit.captured_to if dates else self.captured_to,
-            source_ids=explicit.source_ids or self.source_ids,
-            collection_id=explicit.collection_id or self.collection_id,
-            event_id=explicit.event_id or self.event_id,
-            person_id=explicit.person_id or self.person_id,
-            favorites=explicit.favorites or self.favorites,
-        )
-
-
 @dataclass(frozen=True)
 class ParsedQuery:
     """Search text with the filters that were found in it."""
 
     text: str
-    filters: SearchFilters = field(default_factory=SearchFilters)
+    filters: AssetFilters = field(default_factory=AssetFilters)
     parsed: tuple[ParsedFilter, ...] = ()
 
 
@@ -207,7 +162,7 @@ def _orientation(text: str) -> tuple[str, Orientation | None]:
 def parse_query(query: str) -> ParsedQuery:
     """Find date, orientation and media filters in English search text."""
     text = normalize(query)
-    filters = SearchFilters()
+    filters = AssetFilters()
     parsed: list[ParsedFilter] = []
     text, start, end = _dates(text)
     if start is not None or end is not None:

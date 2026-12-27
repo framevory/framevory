@@ -19,12 +19,13 @@ from framevory.ai.gateway import AiGateway
 from framevory.ai.json_reply import parse_json_reply
 from framevory.ai.ports import GenerateRequest, Message
 from framevory.ai.registry import AiTask
+from framevory.assets.filters import AssetFilters
 from framevory.assets.models import Asset
 from framevory.config.schema import SearchConfig
 from framevory.media.models import Description
 from framevory.media.video_text import clock
 from framevory.orgs.access import OrgAccess, member_transaction
-from framevory.search.query import SearchFilters, normalize
+from framevory.search.query import normalize
 from framevory.search.service import (
     SearchHit,
     SearchRequest,
@@ -331,6 +332,6 @@ class SearchMatcher:
         """Return the assets that the member may still see after the model answered."""
         async with self._member(access) as (db, current):
             rows = await db.scalars(
-                select(Asset.id).where(*conditions(current, SearchFilters()), Asset.id.in_(ids))
+                select(Asset.id).where(*conditions(current, AssetFilters()), Asset.id.in_(ids))
             )
             return set(rows)

@@ -202,6 +202,7 @@ function CollectionContent({
         <AssetFeed
           organization={organization}
           queryKey={["assets", organization.id, "collection", collection.id]}
+          listing={{ in: "collection", album: collection.id }}
           label={collection.name}
           load={(cursor, signal) =>
             unwrap(

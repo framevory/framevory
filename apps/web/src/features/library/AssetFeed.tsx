@@ -10,6 +10,7 @@ import type { Organization } from "../../lib/session";
 import { type Asset, POLL_MS } from "./assets";
 import { AssetGrid } from "./AssetGrid";
 import { AssetTile } from "./AssetTile";
+import type { FileParams } from "./listing";
 
 export const PAGE_SIZE = 60;
 
@@ -19,13 +20,22 @@ interface AssetFeedProps {
   organization: Organization;
   queryKey: QueryKey;
   load: (cursor: string | undefined, signal: AbortSignal) => Promise<AssetPage>;
+  listing: FileParams;
   label: string;
   empty: ReactNode;
   action?: (asset: Asset, focusable: boolean) => ReactNode;
 }
 
 /** Pages of assets in a virtualized grid, refreshed while some are still processed. */
-export function AssetFeed({ organization, queryKey, load, label, empty, action }: AssetFeedProps) {
+export function AssetFeed({
+  organization,
+  queryKey,
+  load,
+  listing,
+  label,
+  empty,
+  action,
+}: AssetFeedProps) {
   const { t } = useTranslation();
   const canDownload = useCanDownload(organization);
   const assets = useInfiniteQuery({
@@ -53,6 +63,7 @@ export function AssetFeed({ organization, queryKey, load, label, empty, action }
         <AssetTile
           asset={asset}
           organization={organization}
+          listing={listing}
           focusable={focusable}
           download={canDownload}
         >

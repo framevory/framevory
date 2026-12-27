@@ -33,9 +33,9 @@ import { EventsPage, eventsSearch } from "../features/events/EventsPage";
 import { FavoritesPage } from "../features/favorites/FavoritesPage";
 import { HomePage } from "../features/home/HomePage";
 import { AssetPage } from "../features/library/AssetPage";
-import { assetSearch } from "../features/library/assets";
 import { DuplicatesPage } from "../features/library/DuplicatesPage";
 import { LibraryPage } from "../features/library/LibraryPage";
+import { fileParams, libraryParams } from "../features/library/listing";
 import { JobsPage } from "../features/org/JobsPage";
 import { MembersPage } from "../features/org/MembersPage";
 import { OrgAuditPage } from "../features/org/OrgAuditPage";
@@ -129,11 +129,17 @@ const routes = [
   page("/s", SharePage),
   page("/app/$orgSlug", OrgRedirect),
   page("/app/$orgSlug/home", HomePage, "member"),
-  page("/app/$orgSlug/library", LibraryPage, "member"),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/app/$orgSlug/library",
+    validateSearch: libraryParams,
+    component: LibraryPage,
+    staticData: { audience: "member" },
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/app/$orgSlug/assets/$assetId",
-    validateSearch: assetSearch,
+    validateSearch: fileParams,
     component: AssetPage,
     staticData: { audience: "member", layout: "file" },
   }),

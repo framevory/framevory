@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { App } from "../../app/App";
 import { assetOut, mockApi, ORGANIZATION, problem, USER } from "../../test/mockApi";
 import { expectAccessible } from "../../test/axe";
+import { recallOrder } from "./resultOrder";
 import { type AppliedFilters, answerParts, searchParams, withoutFilter } from "./search";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
@@ -126,7 +127,7 @@ describe("search page", () => {
     expect(within(chips).getAllByText("from your words")).toHaveLength(3);
     expect(screen.getByRole("link", { name: "walk.jpg" })).toHaveAttribute(
       "href",
-      `/app/studio/assets/${WALK.id}`,
+      `/app/studio/assets/${WALK.id}?q=vertical+photos+from+2024&in=search`,
     );
     expect(screen.getByRole("searchbox", { name: "Search the library" })).toHaveValue(
       "vertical photos from 2024",
@@ -193,6 +194,8 @@ describe("search page", () => {
     expect(screen.getByRole("link", { name: "walk.jpg" })).toBeInTheDocument();
     const request = calls.find((call) => call.url.endsWith("/search/matches"));
     expect(await request?.json()).toMatchObject({ query: "platja", parse_query: true });
+    expect(recallOrder(ORGANIZATION.id, { q: "platja" })).toEqual([BEACH.id, WALK.id]);
+    expect(recallOrder(ORGANIZATION.id, { q: "walk" })).toEqual([]);
     await expectAccessible();
   });
 
@@ -297,7 +300,10 @@ describe("search page", () => {
       ),
     );
     const moment = await screen.findByRole("link", { name: "Open talk.mp4 at 1:23, speech" });
-    expect(moment).toHaveAttribute("href", `/app/studio/assets/${talk.id}?t=83`);
+    expect(moment).toHaveAttribute(
+      "href",
+      `/app/studio/assets/${talk.id}?q=lighthouse&in=search&t=83`,
+    );
     expect(moment).toHaveAttribute("title", "Hello from the lighthouse.");
     expect(screen.getByText("Matches: speech, meaning")).toBeInTheDocument();
     expect(screen.getByText("2:05")).toBeInTheDocument();
