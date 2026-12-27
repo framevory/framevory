@@ -118,9 +118,6 @@ describe("sources", () => {
       screen.getByText("The folder does not exist or Framevory cannot read it."),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sources" })).toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { name: "Recent background jobs" }),
-    ).not.toBeInTheDocument();
     await expectAccessible();
   });
 

@@ -20,6 +20,9 @@ type SourcePrincipal = Schemas["SourcePrincipalOut"];
 
 export const CLOUD_KINDS = ["google_drive", "microsoft"] as const;
 
+/** Error of a source whose account must give access again. */
+export const RECONNECT = "credentials_revoked";
+
 const cloudSchema = z.object({
   name: z.string().trim().min(1).max(200),
   folder_url: z.string().trim().min(1).max(2048),
@@ -42,6 +45,15 @@ export function cloudFolder(source: Source) {
   return typeof account === "string" && typeof folder === "string"
     ? `${account} · ${folder}`
     : undefined;
+}
+
+/** Ask for a new sign-in of a cloud source; the answer has the address of the provider. */
+export function startReconnect(orgId: string, sourceId: string) {
+  return unwrap(
+    api.POST("/api/v1/orgs/{org_id}/sources/{source_id}/reconnect", {
+      params: { path: { org_id: orgId, source_id: sourceId } },
+    }),
+  );
 }
 
 /** Send the browser to the provider page where the admin grants read access. */

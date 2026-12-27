@@ -71,11 +71,8 @@ export function SettingsMenu() {
                 <NavLink {...link} to="/org-admin/$orgSlug/export" params={params}>
                   {t("nav.export")}
                 </NavLink>
-                <NavLink {...link} to="/org-admin/$orgSlug/jobs" params={params}>
-                  {t("nav.jobs")}
-                </NavLink>
-                <NavLink {...link} to="/org-admin/$orgSlug/audit" params={params}>
-                  {t("nav.orgAudit")}
+                <NavLink {...link} to="/org-admin/$orgSlug/activity" params={params}>
+                  {t("nav.activity")}
                 </NavLink>
               </>
             )}
@@ -95,11 +92,8 @@ export function SettingsMenu() {
             <NavLink {...link} to="/admin/health">
               {t("nav.health")}
             </NavLink>
-            <NavLink {...link} to="/admin/jobs">
-              {t("nav.instanceJobs")}
-            </NavLink>
-            <NavLink {...link} to="/admin/audit">
-              {t("nav.instanceAudit")}
+            <NavLink {...link} to="/admin/activity">
+              {t("nav.activity")}
             </NavLink>
           </Group>
         )}

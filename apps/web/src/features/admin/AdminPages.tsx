@@ -7,7 +7,6 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { AuditTable } from "../../components/AuditTable";
 import { Menu, type MenuItem } from "../../components/Menu";
 import { Row, Rows } from "../../components/Rows";
 import { State } from "../../components/State";
@@ -341,20 +340,6 @@ export function AdminOrganizationsPage() {
           }}
         />
       )}
-    </>
-  );
-}
-
-/** Instance-level audit events. */
-export function AdminAuditPage() {
-  const { t } = useTranslation();
-  return (
-    <>
-      <PageHeader title={t("audit.instanceTitle")} />
-      <AuditTable
-        queryKey={["instance-audit"]}
-        load={(cursor) => unwrap(api.GET("/api/v1/admin/audit", { params: { query: { cursor } } }))}
-      />
     </>
   );
 }

@@ -56,29 +56,6 @@ describe("instance status", () => {
     await expectAccessible();
   });
 
-  it("shows job counts and failures without content", async () => {
-    renderAdmin("/admin/jobs", {
-      "GET /api/v1/admin/jobs": () =>
-        Response.json({
-          counts: [{ kind: "asset.index", state: "pending", count: 12, oldest_due: null }],
-          failed: [
-            {
-              id: "0190a000-0000-7000-8000-0000000000a9",
-              kind: "asset.describe",
-              organization_id: null,
-              error_code: "ai_not_configured",
-              attempt: 3,
-              finished_at: "2026-12-08T10:00:00Z",
-            },
-          ],
-        }),
-    });
-    expect(await screen.findByText("Index asset")).toBeInTheDocument();
-    expect(screen.getByText("12")).toBeInTheDocument();
-    expect(screen.getByText("Describe asset")).toBeInTheDocument();
-    expect(screen.getByText("3")).toBeInTheDocument();
-  });
-
   it("refuses the pages to other users", async () => {
     renderAdmin("/admin/health", {}, false);
     expect(

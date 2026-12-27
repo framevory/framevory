@@ -13,11 +13,12 @@ import type { ReactNode } from "react";
 import { type PageLayout, RequireInstanceAdmin, RequireSession } from "../components/AppShell";
 import { AccountPage } from "../features/account/AccountPage";
 import {
-  AdminAuditPage,
-  AdminOrganizationsPage,
-  AdminUsersPage,
-} from "../features/admin/AdminPages";
-import { AdminHealthPage, AdminJobsPage } from "../features/admin/SystemPages";
+  ActivityPage,
+  activitySearch,
+  AdminActivityPage,
+} from "../features/activity/ActivityPages";
+import { AdminOrganizationsPage, AdminUsersPage } from "../features/admin/AdminPages";
+import { AdminHealthPage } from "../features/admin/SystemPages";
 import { OrgAiPage } from "../features/ai/OrgAiPage";
 import { ProvidersPage } from "../features/ai/ProvidersPage";
 import { UsagePage } from "../features/ai/UsagePage";
@@ -36,9 +37,7 @@ import { AssetPage } from "../features/library/AssetPage";
 import { DuplicatesPage } from "../features/library/DuplicatesPage";
 import { LibraryPage } from "../features/library/LibraryPage";
 import { fileParams, libraryParams } from "../features/library/listing";
-import { JobsPage } from "../features/org/JobsPage";
 import { MembersPage } from "../features/org/MembersPage";
-import { OrgAuditPage } from "../features/org/OrgAuditPage";
 import { PoliciesPage } from "../features/org/PoliciesPage";
 import { SourcesPage } from "../features/org/SourcesPage";
 import { PeoplePage } from "../features/people/PeoplePage";
@@ -178,11 +177,16 @@ const routes = [
     staticData: { audience: "member", layout: "settings" },
   }),
   page("/org-admin/$orgSlug/policies", PoliciesPage, "member", "settings"),
-  page("/org-admin/$orgSlug/jobs", JobsPage, "member", "settings"),
   page("/org-admin/$orgSlug/ai", OrgAiPage, "member", "settings"),
   page("/org-admin/$orgSlug/usage", UsagePage, "member", "settings"),
   page("/org-admin/$orgSlug/export", ExportPage, "member", "settings"),
-  page("/org-admin/$orgSlug/audit", OrgAuditPage, "member", "settings"),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/org-admin/$orgSlug/activity",
+    validateSearch: activitySearch,
+    component: ActivityPage,
+    staticData: { audience: "member", layout: "settings" },
+  }),
   page("/settings", SettingsPage, "member", "settings"),
   createRoute({
     getParentRoute: () => rootRoute,
@@ -195,8 +199,13 @@ const routes = [
   page("/admin/organizations", AdminOrganizationsPage, "instanceAdmin", "settings"),
   page("/admin/providers", ProvidersPage, "instanceAdmin", "settings"),
   page("/admin/health", AdminHealthPage, "instanceAdmin", "settings"),
-  page("/admin/jobs", AdminJobsPage, "instanceAdmin", "settings"),
-  page("/admin/audit", AdminAuditPage, "instanceAdmin", "settings"),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/admin/activity",
+    validateSearch: activitySearch,
+    component: AdminActivityPage,
+    staticData: { audience: "instanceAdmin", layout: "settings" },
+  }),
 ] as const;
 
 const routeTree = rootRoute.addChildren(routes);

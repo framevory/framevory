@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Dialog } from "../../components/Dialog";
+import { TAB, TAB_MATCH, Tabs } from "../../components/Tabs";
 import { Alert, Button, EmptyState, PageHeader, Spinner } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
@@ -32,9 +33,6 @@ export function EventsPage() {
     <OrgPage orgSlug={orgSlug}>{(organization) => <Events organization={organization} />}</OrgPage>
   );
 }
-
-const TAB =
-  "-mb-px border-b-2 border-transparent pb-2.5 text-sm font-medium text-muted hover:text-ink aria-[current=page]:border-ink aria-[current=page]:text-ink";
 
 /** Tabs, actions and the list of events. */
 function Events({ organization }: { organization: Organization }) {
@@ -108,13 +106,13 @@ function Events({ organization }: { organization: Organization }) {
       />
       <div className="space-y-6">
         {editor && (
-          <nav aria-label={t("events.lists")} className="flex gap-6 border-b border-line">
+          <Tabs label={t("events.lists")}>
             <Link
               to="/app/$orgSlug/events"
               params={{ orgSlug: organization.slug }}
               search={{}}
               className={TAB}
-              activeOptions={{ exact: true, includeSearch: true }}
+              activeOptions={TAB_MATCH}
             >
               {t("events.confirmedTab")}
             </Link>
@@ -123,11 +121,11 @@ function Events({ organization }: { organization: Organization }) {
               params={{ orgSlug: organization.slug }}
               search={{ status: "suggested" }}
               className={TAB}
-              activeOptions={{ exact: true, includeSearch: true }}
+              activeOptions={TAB_MATCH}
             >
               {t("events.suggestedTab")}
             </Link>
-          </nav>
+          </Tabs>
         )}
         {suggest.isSuccess && <Alert tone="info">{t("events.suggestQueued")}</Alert>}
         {(suggest.error ?? dismiss.error) && (
