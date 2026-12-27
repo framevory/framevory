@@ -125,14 +125,21 @@ collections. Only organization admins can start and download an export. Each sta
 download is recorded in the audit log of the organization. Limits and suspension do not
 stop an export.
 
-## Audit log
+## Activity
 
-Each organization has an audit log for organization admins. Instance admins also see an
-instance audit log for sign-in, setup and account events. The audit log never stores
-passwords, tokens or media.
+Organization admins see on **Settings > Activity** what happens in their organization. The page
+has two lists:
 
-The **Audit log** page of an organization also shows its recent background jobs. Select
-**Retry** on a failed job to run it again, or **All jobs** to open the full list.
+- **Background jobs** shows the jobs, newest first. Select **Retry** on a failed job to run it
+  again, or **Cancel** to stop a waiting or running job. A cancelled index job stops its decoder
+  at once and deletes its work files; the file shows **Failed** with the reason `cancelled`.
+- **Audit log** shows who did what and when, with the identifier of the item. The log never stores
+  passwords, tokens or media. It stores a person as an identifier, and the page adds the current
+  name of each member. A person who left the organization shows as an identifier.
+
+Instance admins also have the page **Activity** under **This server**. It shows the number of
+jobs by kind and state, the latest failures, and an audit log for sign-in, setup and account
+events.
 
 ## Sources and uploads
 
@@ -302,7 +309,17 @@ The search field is at the top of each page. Press **Ctrl+K** (**Cmd+K** on a Ma
 The sidebar has the pages of the library and the first five collections. On a small screen, the
 most used pages are at the bottom, and **More** opens the full menu.
 
-**Home** shows the newest files, your favorites, collections and events. **Library** shows
+**Home** shows the newest files, your favorites, collections and events. The list **Needs your
+attention** is above them when there is something to do:
+
+| Item | Who sees it | Action |
+| --- | --- | --- |
+| A cloud folder needs a new sign-in | Admins | **Connect again** opens the sign-in of the service. |
+| Another source does not sync | Admins | **Open sources** shows the state and the reason. |
+| Framevory found possible events | Editors, admins | **Review** opens the suggestions. |
+| Files are not in the search | Editors, admins | **Show files** opens the library with the failed files. |
+
+**Library** shows
 all files that you may see, newest first, and their number. The filters above the grid leave
 only the files of one type, orientation, collection or range of days. The list at the right
 changes the order: the newest or oldest files, the date taken or the name. For a file without
@@ -412,15 +429,11 @@ Admins set the rules of the organization on **Policies**:
 | Let viewers download original files | on | Off hides downloads from viewers. Previews stay visible. |
 | Turn on manual people tags | off | Shows **People** and the people tags on file pages. |
 
-## Status and jobs
+## Health
 
-Organization admins see the background jobs of the organization on **Settings > Jobs**,
-retry failed jobs and cancel waiting or running jobs. A cancelled index job stops its
-decoder at once and deletes its work files; the file shows **Failed** with the reason
-`cancelled`. Instance admins see **Settings > Health**, with the state and response time of
-the database, Redis and managed storage, and **Settings > Jobs** under **This server**, with
-the number of jobs by kind and state and the latest failures. These pages show error codes,
-not file content or secrets.
+Instance admins see on **Settings > Health** the state and response time of the database, Redis
+and managed storage, and the AI provider of each task. The pages **Health** and **Activity** show
+error codes, not file content or secrets.
 
 ## Search
 
