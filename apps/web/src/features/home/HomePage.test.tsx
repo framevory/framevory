@@ -10,6 +10,8 @@ import {
   mockApi,
   ORGANIZATION,
   POLICIES,
+  updateRunOut,
+  updatesOut,
   USER,
 } from "../../test/mockApi";
 import { expectAccessible } from "../../test/axe";
@@ -33,9 +35,11 @@ const DRIVE = "0190a000-0000-7000-8000-000000000302";
 const ARCHIVE = "0190a000-0000-7000-8000-000000000301";
 
 /** Render the home page of the test organization for a role. */
-function renderHome(role: string, home: Partial<typeof HOME> = {}) {
-  mockApi({
-    "GET /api/v1/me": () => Response.json(USER),
+function renderHome(role: string, home: Partial<typeof HOME> = {}, instanceAdmin = false) {
+  const failure = updateRunOut({ trigger: "automatic", state: "failed", step: "start" });
+  const calls = mockApi({
+    "GET /api/v1/me": () => Response.json({ ...USER, is_instance_admin: instanceAdmin }),
+    "GET /api/v1/admin/updates": () => Response.json(updatesOut({ failure })),
     "GET /api/v1/orgs": () => Response.json([{ ...ORGANIZATION, role }]),
     [`GET ${ORG}/policies`]: () => Response.json(POLICIES),
     [`GET ${ORG}/home`]: () => Response.json({ ...HOME, ...home }),
@@ -43,6 +47,7 @@ function renderHome(role: string, home: Partial<typeof HOME> = {}) {
       Response.json({ authorize_url: "https://accounts.example.test/again" }),
   });
   render(<App history={createMemoryHistory({ initialEntries: ["/app/studio"] })} />);
+  return calls;
 }
 
 describe("home", () => {
@@ -100,5 +105,25 @@ describe("home", () => {
     await waitFor(() => {
       expect(assign).toHaveBeenCalledWith("https://accounts.example.test/again");
     });
+  });
+
+  it("tells an instance admin about an automatic update that failed", async () => {
+    renderHome("viewer", {}, true);
+    const title = await screen.findByText("The automatic update failed.");
+    expect(title.closest("p")).toHaveTextContent(
+      "Framevory runs 0.1.0-beta.3. Automatic updates are stopped.",
+    );
+    expect(screen.getByRole("link", { name: "Show details" })).toHaveAttribute(
+      "href",
+      "/admin/updates",
+    );
+    await expectAccessible();
+  });
+
+  it("does not ask for the updates of the server for other people", async () => {
+    const calls = renderHome("admin");
+    expect(await screen.findByRole("heading", { name: "Recently added" })).toBeInTheDocument();
+    expect(screen.queryByText("The automatic update failed.")).not.toBeInTheDocument();
+    expect(calls.some((call) => call.url.endsWith("/admin/updates"))).toBe(false);
   });
 });

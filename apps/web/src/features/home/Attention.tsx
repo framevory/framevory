@@ -10,6 +10,7 @@ import type { Schemas } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import type { Organization } from "../../lib/session";
 import { openConsent, RECONNECT, startReconnect } from "../org/CloudSources";
+import { useUpdates } from "../updates/updates";
 
 type Home = Schemas["HomeOut"];
 type Problem = Schemas["SourceProblemOut"];
@@ -99,13 +100,26 @@ export function Attention({ organization, home }: { organization: Organization; 
   const { t } = useTranslation();
   const params = { orgSlug: organization.slug };
   const { source_problems: problems, suggestion_count: events, failed_count: failed } = home;
-  if (problems.length === 0 && events === 0 && failed === 0) return null;
+  const updates = useUpdates().data;
+  const updateFailed = updates !== undefined && updates.failure !== null;
+  if (!updateFailed && problems.length === 0 && events === 0 && failed === 0) return null;
   return (
     <section aria-labelledby="attention" className="rounded-xl border border-line">
       <h2 id="attention" className="px-4 py-3.5 text-section text-ink">
         {t("home.attention.title")}
       </h2>
       <ul className="divide-y divide-line border-t border-line">
+        {updateFailed && (
+          <Item
+            state={<State tone="danger">{t("home.attention.update")}</State>}
+            title={t("home.attention.updateTitle")}
+            detail={t("home.attention.updateDetail", { version: updates.current_version })}
+          >
+            <Link to="/admin/updates" className={buttonClass("secondary")}>
+              {t("home.attention.showUpdate")}
+            </Link>
+          </Item>
+        )}
         {problems.map((problem) => (
           <SourceItem key={problem.id} organization={organization} problem={problem} />
         ))}

@@ -109,3 +109,45 @@ export function eventOut(id: string, name: string, change: Record<string, unknow
     ...change,
   };
 }
+
+/** Return one update as the API lists it. */
+export function updateRunOut(change: Partial<Schemas["UpdateRunOut"]> = {}) {
+  return {
+    id: "0190a000-0000-7000-8000-0000000000d1",
+    trigger: "button",
+    from_version: "0.1.0-beta.3",
+    to_version: "0.1.0-beta.4",
+    state: "succeeded",
+    step: "done",
+    started_by: "Ada",
+    created_at: "2026-12-29T10:12:00Z",
+    finished_at: "2026-12-29T10:14:00Z",
+    ...change,
+  } satisfies Schemas["UpdateRunOut"];
+}
+
+/** Return the update page of a server that runs the version before the newest one. */
+export function updatesOut(change: Partial<Schemas["UpdatesOut"]> = {}): Schemas["UpdatesOut"] {
+  return {
+    current_version: "0.1.0-beta.3",
+    button: true,
+    check_locked: false,
+    check: true,
+    automatic: false,
+    hour: 3,
+    time_zone: "UTC",
+    checked_at: "2026-12-30T08:00:00Z",
+    check_failed: false,
+    needs_password: true,
+    available: {
+      version: "0.1.0-beta.4",
+      highlights: ["Search finds words inside pictures."],
+      page_url: "https://github.com/framevory/framevory/releases/tag/v0.1.0-beta.4",
+      published_at: "2026-12-30T07:00:00Z",
+    },
+    active: null,
+    failure: null,
+    history: [],
+    ...change,
+  };
+}
