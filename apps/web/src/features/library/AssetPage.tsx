@@ -11,10 +11,13 @@ import { errorMessage } from "../../lib/errors";
 import { formatBytes, formatCaptureTime, formatDateTime, formatDuration } from "../../lib/format";
 import { usePolicies } from "../../lib/policies";
 import { type Organization, useOrganization } from "../../lib/session";
+import { searchParams } from "../search/search";
 import { ShareDialog } from "../sharing/ShareDialog";
-import { type AssetDetail, isVideo, POLL_MS } from "./assets";
+import { type AssetDetail, assetOptions, isVideo, POLL_MS } from "./assets";
 import { AssetState } from "./AssetState";
 import { CaptionCard } from "./CaptionCard";
+import { type FileParams, libraryParams } from "./listing";
+import { NeighborLinks } from "./Neighbors";
 import { OrganizeCard } from "./OrganizeCard";
 import { PanelSection } from "./PanelSection";
 import { VideoView } from "./VideoView";
@@ -27,40 +30,33 @@ const ROUTE = "/app/$orgSlug/assets/$assetId";
 export function AssetPage() {
   const { t } = useTranslation();
   const { orgSlug, assetId } = useParams({ from: ROUTE });
-  const { t: start } = useSearch({ from: ROUTE });
+  const listing = useSearch({ from: ROUTE });
   const { organization, isPending } = useOrganization(orgSlug);
   if (isPending) return <Spinner label={t("common.loading")} />;
   if (!organization) return <Alert>{t("errors.not_found")}</Alert>;
-  return <AssetView organization={organization} assetId={assetId} start={start} />;
+  return <AssetView organization={organization} assetId={assetId} listing={listing} />;
 }
 
 /** Load the asset and show it while it changes. */
 function AssetView({
   organization,
   assetId,
-  start,
+  listing,
 }: {
   organization: Organization;
   assetId: string;
-  start?: number;
+  listing: FileParams;
 }) {
   const { t } = useTranslation();
   const asset = useQuery({
-    queryKey: ["asset", organization.id, assetId],
-    queryFn: ({ signal }) =>
-      unwrap(
-        api.GET("/api/v1/orgs/{org_id}/assets/{asset_id}", {
-          params: { path: { org_id: organization.id, asset_id: assetId } },
-          signal,
-        }),
-      ),
+    ...assetOptions(organization.id, assetId),
     refetchInterval: (query) => (query.state.data?.status === "pending" ? POLL_MS : false),
   });
   if (asset.isPending) return <Spinner label={t("common.loading")} />;
   if (asset.isError) {
     return (
       <>
-        <FileBar organization={organization} />
+        <FileBar organization={organization} listing={listing} />
         <div className="p-4 md:p-8">
           <Alert>{errorMessage(asset.error, t)}</Alert>
         </div>
@@ -69,35 +65,91 @@ function AssetView({
   }
   return (
     <AssetContent
+      key={assetId}
       organization={organization}
       asset={asset.data}
-      start={start}
+      listing={listing}
       onReload={async () => (await asset.refetch()).data}
     />
   );
 }
 
+/** Link back to the list that the file was opened from. */
+function BackToList({
+  organization,
+  listing,
+}: {
+  organization: Organization;
+  listing: FileParams;
+}) {
+  const { t } = useTranslation();
+  const params = { orgSlug: organization.slug };
+  const look = {
+    "aria-label": t(`asset.back.${listing.in ?? "library"}`),
+    className:
+      "flex size-9 shrink-0 items-center justify-center rounded-lg text-body hover:bg-hover hover:text-ink",
+    children: <ChevronLeft aria-hidden className="size-5" />,
+  };
+  const album = listing.album ?? "";
+  switch (listing.in) {
+    case undefined:
+      return (
+        <Link
+          {...look}
+          to="/app/$orgSlug/library"
+          params={params}
+          search={libraryParams({ ...listing })}
+        />
+      );
+    case "search":
+      return (
+        <Link
+          {...look}
+          to="/app/$orgSlug/search"
+          params={params}
+          search={searchParams({ ...listing })}
+        />
+      );
+    case "favorites":
+      return <Link {...look} to="/app/$orgSlug/favorites" params={params} />;
+    case "collection":
+      return (
+        <Link
+          {...look}
+          to="/app/$orgSlug/collections/$collectionId"
+          params={{ ...params, collectionId: album }}
+        />
+      );
+    case "event":
+      return (
+        <Link {...look} to="/app/$orgSlug/events/$eventId" params={{ ...params, eventId: album }} />
+      );
+    case "person":
+      return (
+        <Link
+          {...look}
+          to="/app/$orgSlug/people/$personId"
+          params={{ ...params, personId: album }}
+        />
+      );
+  }
+}
+
 /** Bar with the way back, the name of the file and its actions. */
 function FileBar({
   organization,
+  listing,
   name,
   children,
 }: {
   organization: Organization;
+  listing: FileParams;
   name?: string;
   children?: ReactNode;
 }) {
-  const { t } = useTranslation();
   return (
     <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-panel px-3 py-3 md:rounded-t-2xl md:px-5">
-      <Link
-        to="/app/$orgSlug/library"
-        params={{ orgSlug: organization.slug }}
-        aria-label={t("asset.back")}
-        className="flex size-9 shrink-0 items-center justify-center rounded-lg text-body hover:bg-hover hover:text-ink"
-      >
-        <ChevronLeft aria-hidden className="size-5" />
-      </Link>
+      <BackToList organization={organization} listing={listing} />
       <h1 className="min-w-0 flex-1 truncate text-section text-ink max-sm:basis-2/3" title={name}>
         {name}
       </h1>
@@ -147,12 +199,12 @@ function FavoriteButton({
 function AssetContent({
   organization,
   asset,
-  start,
+  listing,
   onReload,
 }: {
   organization: Organization;
   asset: AssetDetail;
-  start?: number;
+  listing: FileParams;
   onReload: () => Promise<AssetDetail | undefined>;
 }) {
   const { t } = useTranslation();
@@ -180,10 +232,11 @@ function AssetContent({
   });
   const canReindex =
     organization.role !== "viewer" && asset.status !== "missing" && asset.status !== "deleted";
+  const arrows = <NeighborLinks organization={organization} assetId={asset.id} listing={listing} />;
 
   return (
     <>
-      <FileBar organization={organization} name={asset.name}>
+      <FileBar organization={organization} listing={listing} name={asset.name}>
         <FavoriteButton organization={organization} asset={asset} />
         {organization.role !== "viewer" && policies.data?.sharing_enabled && (
           <Button
@@ -233,9 +286,14 @@ function AssetContent({
             </Alert>
           )}
           {isVideo(asset) ? (
-            <VideoView organization={organization} asset={asset} start={start} />
+            <VideoView
+              organization={organization}
+              asset={asset}
+              start={listing.t}
+              arrows={arrows}
+            />
           ) : (
-            <Preview asset={asset} />
+            <Preview asset={asset} arrows={arrows} />
           )}
         </div>
         <aside
@@ -262,11 +320,12 @@ function AssetContent({
 }
 
 /** Large preview of the asset, or a note when there is none. */
-function Preview({ asset }: { asset: AssetDetail }) {
+function Preview({ asset, arrows }: { asset: AssetDetail; arrows: ReactNode }) {
   const { t } = useTranslation();
   if (asset.preview_url) {
     return (
-      <div className="flex justify-center lg:sticky lg:top-22">
+      <div className="relative flex justify-center lg:sticky lg:top-22 lg:px-14">
+        {arrows}
         <img
           src={asset.preview_url}
           alt={t("asset.previewOf", { name: asset.name })}
@@ -277,9 +336,12 @@ function Preview({ asset }: { asset: AssetDetail }) {
   }
   const message = asset.status === "pending" ? t("asset.previewPending") : t("asset.noPreview");
   return (
-    <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-lg bg-soft text-sm text-muted">
-      <ImageIcon aria-hidden className="size-6" />
-      {message}
+    <div className="relative lg:px-14">
+      {arrows}
+      <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-lg bg-soft text-sm text-muted">
+        <ImageIcon aria-hidden className="size-6" />
+        {message}
+      </div>
     </div>
   );
 }

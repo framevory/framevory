@@ -3,11 +3,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
-import { assetOut, mockApi, ORGANIZATION, problem, USER } from "../../test/mockApi";
+import { assetOut, collectionOut, mockApi, ORGANIZATION, problem, USER } from "../../test/mockApi";
 import { expectAccessible } from "../../test/axe";
 
 const ASSETS = `/api/v1/orgs/${ORGANIZATION.id}/assets`;
 const UPLOADS = `/api/v1/orgs/${ORGANIZATION.id}/uploads`;
+const COLLECTIONS = `/api/v1/orgs/${ORGANIZATION.id}/collections`;
+const LAUNCH = collectionOut("0190a000-0000-7000-8000-0000000000c1", "Launch");
 const UPLOAD = {
   id: "0190a000-0000-7000-8000-0000000000aa",
   name: "beach.jpg",
@@ -26,6 +28,7 @@ function renderLibrary(
   role: string,
   assets: ReturnType<typeof assetOut>[],
   handlers: Parameters<typeof mockApi>[0] = {},
+  search = "",
 ) {
   const calls = mockApi({
     "GET /api/v1/me": () => Response.json(USER),
@@ -33,8 +36,15 @@ function renderLibrary(
     [`GET ${ASSETS}`]: () => Response.json({ items: assets, next_cursor: null }),
     ...handlers,
   });
-  render(<App history={createMemoryHistory({ initialEntries: ["/app/studio/library"] })} />);
+  const path = `/app/studio/library${search}`;
+  render(<App history={createMemoryHistory({ initialEntries: [path] })} />);
   return calls;
+}
+
+/** Return the query of the last request for a path. */
+function lastQuery(calls: Request[], path: string): Record<string, string> {
+  const urls = calls.map((request) => new URL(request.url)).filter((url) => url.pathname === path);
+  return Object.fromEntries(urls.at(-1)?.searchParams ?? []);
 }
 
 /** Choose one photo with the upload button. */
@@ -75,6 +85,58 @@ describe("library", () => {
       `${ASSETS}/${id}/thumbnail?v=1`,
     );
     expect(screen.getByText("Processing")).toBeInTheDocument();
+  });
+
+  it("filters and sorts the files and shows their number", async () => {
+    const id = "0190a000-0000-7000-8000-000000000101";
+    const calls = renderLibrary("viewer", [assetOut(id, "beach.jpg", "ready")], {
+      [`GET ${ASSETS}/count`]: () => Response.json({ count: 1234 }),
+      [`GET ${COLLECTIONS}`]: () => Response.json([LAUNCH]),
+    });
+    expect(await screen.findByText("1,234 files")).toBeInTheDocument();
+    fireEvent.change(await screen.findByLabelText("Collection"), { target: { value: LAUNCH.id } });
+    fireEvent.change(await screen.findByLabelText("Type"), { target: { value: "image" } });
+    fireEvent.change(await screen.findByLabelText("Order"), { target: { value: "name" } });
+    const query = { collection_id: LAUNCH.id, media: "image", sort: "name" };
+    await waitFor(() => {
+      expect(lastQuery(calls, ASSETS)).toMatchObject(query);
+      expect(lastQuery(calls, `${ASSETS}/count`)).toEqual(query);
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "beach.jpg" })).toHaveAttribute(
+        "href",
+        `/app/studio/assets/${id}?collection=${LAUNCH.id}&media=image&sort=name`,
+      );
+    });
+    await expectAccessible();
+  });
+
+  it("filters by the days when files were taken", async () => {
+    const calls = renderLibrary("viewer", []);
+    fireEvent.click(await screen.findByRole("button", { name: "Date taken" }));
+    await expectAccessible();
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-07-01" } });
+    await waitFor(() => {
+      expect(lastQuery(calls, ASSETS)).toMatchObject({ captured_from: "2026-07-01" });
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Any day" }));
+    await waitFor(() => {
+      expect(lastQuery(calls, ASSETS)).not.toHaveProperty("captured_from");
+    });
+    fireEvent.keyDown(screen.getByLabelText("From"), { key: "Escape" });
+    expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Date taken" })).toHaveFocus();
+  });
+
+  it("explains an empty result and removes all filters", async () => {
+    const calls = renderLibrary("viewer", [], {}, "?status=failed&media=audio&sort=name");
+    expect(await screen.findByText("No files match the filters")).toBeInTheDocument();
+    expect(lastQuery(calls, ASSETS)).toMatchObject({ status: "failed", sort: "name" });
+    expect(lastQuery(calls, ASSETS)).not.toHaveProperty("media");
+    expect(screen.getByRole("button", { name: "Remove the filter Failed" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove all filters" }));
+    expect(await screen.findByText("Your library is empty")).toBeInTheDocument();
+    expect(lastQuery(calls, ASSETS)).not.toHaveProperty("status");
   });
 
   it("hides uploads from viewers", async () => {

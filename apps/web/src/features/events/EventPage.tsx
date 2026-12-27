@@ -201,6 +201,7 @@ function EventContent({ organization, event }: { organization: Organization; eve
         <AssetFeed
           organization={organization}
           queryKey={["assets", organization.id, "event", event.id]}
+          listing={{ in: "event", album: event.id }}
           label={event.name}
           load={(cursor, signal) =>
             unwrap(

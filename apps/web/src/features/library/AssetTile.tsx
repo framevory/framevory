@@ -7,11 +7,13 @@ import type { Organization } from "../../lib/session";
 import { CollectionMarks } from "../collections/colors";
 import type { Asset } from "./assets";
 import { AssetThumbnail } from "./AssetThumbnail";
+import type { FileParams } from "./listing";
 
 /** One asset in the grid: thumbnail, name, collection colors and a download link on hover. */
 export function AssetTile({
   asset,
   organization,
+  listing = {},
   focusable = true,
   download = true,
   aside,
@@ -19,6 +21,7 @@ export function AssetTile({
 }: {
   asset: Asset;
   organization: Organization;
+  listing?: FileParams;
   focusable?: boolean;
   download?: boolean;
   aside?: ReactNode;
@@ -34,6 +37,7 @@ export function AssetTile({
           <Link
             to="/app/$orgSlug/assets/$assetId"
             params={{ orgSlug: organization.slug, assetId: asset.id }}
+            search={listing}
             tabIndex={tabIndex}
             title={asset.name}
             data-grid-focus

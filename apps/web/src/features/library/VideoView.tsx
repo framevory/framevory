@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Film } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Alert, Card, Spinner } from "../../components/ui";
@@ -22,10 +22,12 @@ export function VideoView({
   organization,
   asset,
   start,
+  arrows,
 }: {
   organization: Organization;
   asset: AssetDetail;
   start?: number;
+  arrows: ReactNode;
 }) {
   const { t } = useTranslation();
   const player = useRef<HTMLVideoElement>(null);
@@ -55,25 +57,28 @@ export function VideoView({
 
   return (
     <div className="space-y-4">
-      {asset.proxy_url ? (
-        <video
-          ref={player}
-          src={asset.proxy_url}
-          poster={asset.preview_url ?? undefined}
-          controls
-          preload="metadata"
-          aria-label={t("asset.previewOf", { name: asset.name })}
-          className="max-h-[75vh] w-full rounded-lg bg-black"
-          onLoadedMetadata={(event) => {
-            if (start !== undefined) event.currentTarget.currentTime = start;
-          }}
-          onTimeUpdate={(event) => {
-            setTimeMs(Math.floor(event.currentTarget.currentTime * MS_PER_SECOND));
-          }}
-        />
-      ) : (
-        <NoPlayer asset={asset} />
-      )}
+      <div className="relative lg:px-14">
+        {arrows}
+        {asset.proxy_url ? (
+          <video
+            ref={player}
+            src={asset.proxy_url}
+            poster={asset.preview_url ?? undefined}
+            controls
+            preload="metadata"
+            aria-label={t("asset.previewOf", { name: asset.name })}
+            className="max-h-[75vh] w-full rounded-lg bg-black"
+            onLoadedMetadata={(event) => {
+              if (start !== undefined) event.currentTarget.currentTime = start;
+            }}
+            onTimeUpdate={(event) => {
+              setTimeMs(Math.floor(event.currentTarget.currentTime * MS_PER_SECOND));
+            }}
+          />
+        ) : (
+          <NoPlayer asset={asset} />
+        )}
+      </div>
       {segments.isPending && asset.status === "ready" && <Spinner label={t("common.loading")} />}
       {segments.isError && <Alert>{errorMessage(segments.error, t)}</Alert>}
       {scenes.length > 0 && (
@@ -81,15 +86,13 @@ export function VideoView({
           <ol className="-m-1 flex gap-2 overflow-x-auto p-1 pb-3">
             {scenes.map((item, index) => {
               const active = item.id === scene?.id;
+              const range = `${formatDuration(item.start_ms)}–${formatDuration(item.end_ms)}`;
               return (
                 <li key={item.id} className="w-32 shrink-0">
                   <button
                     type="button"
                     aria-current={active ? "true" : undefined}
-                    aria-label={t("video.playScene", {
-                      number: index + 1,
-                      time: formatDuration(item.start_ms),
-                    })}
+                    aria-label={t("video.playScene", { number: index + 1, range })}
                     onClick={() => {
                       seek(item);
                     }}
@@ -109,9 +112,7 @@ export function VideoView({
                         <Film aria-hidden className="size-6 text-muted" />
                       )}
                     </span>
-                    <span className="mt-1 block text-xs tabular-nums text-muted">
-                      {formatDuration(item.start_ms)}–{formatDuration(item.end_ms)}
-                    </span>
+                    <span className="mt-1 block text-xs tabular-nums text-muted">{range}</span>
                   </button>
                 </li>
               );

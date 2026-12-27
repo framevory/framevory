@@ -1,24 +1,25 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ChevronDown, LoaderCircle, Search, SearchX, X } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { LoaderCircle, Search, SearchX } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { daysLabel, RemovableChip } from "../../components/Chips";
 import { Alert, Button, EmptyState, Spinner } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
-import { formatDay, formatDuration } from "../../lib/format";
+import { formatDuration } from "../../lib/format";
 import { useCanDownload } from "../../lib/policies";
 import { type Organization, useOrganization, useSession } from "../../lib/session";
-import { momentSearch } from "../library/assets";
 import { AssetGrid } from "../library/AssetGrid";
 import { AssetTile } from "../library/AssetTile";
+import { FilterChips } from "../library/FilterChips";
+import { type FileParams, moment } from "../library/listing";
 import { AssistantPanel } from "./AssistantPanel";
+import { rememberOrder } from "./resultOrder";
 import {
   type FilterName,
   isActive,
-  MEDIA,
-  ORIENTATIONS,
   searchBody,
   type SearchHit,
   type SearchMatches,
@@ -70,7 +71,7 @@ function SearchView({
       <div className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-7">
         <h1 className="mb-4 text-title text-ink">{t("search.title")}</h1>
         <div className="space-y-6">
-          <FilterBar params={params} onChange={show} />
+          <FilterChips params={params} onChange={show} />
           <Results
             key={JSON.stringify(params)}
             organization={organization}
@@ -83,129 +84,6 @@ function SearchView({
       </div>
       {features.data?.assistant && <AssistantPanel organization={organization} />}
     </div>
-  );
-}
-
-const CHIP =
-  "inline-flex h-8.5 items-center gap-1.5 rounded-lg border text-sm font-medium focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus";
-
-/** Return the classes of a filter; a filter in use stands out. */
-function chipClass(used: boolean): string {
-  return `${CHIP} ${used ? "border-line-strong bg-hover text-ink" : "border-line text-body hover:bg-soft"}`;
-}
-
-/** Filter with a list of choices; its first choice shows the name of the filter. */
-function ChoiceChip<T extends string>({
-  label,
-  value,
-  choices,
-  onChange,
-}: {
-  label: string;
-  value: T | undefined;
-  choices: readonly { value: T; label: string }[];
-  onChange: (value: T | undefined) => void;
-}) {
-  return (
-    <span className={`relative ${chipClass(value !== undefined)}`}>
-      <select
-        aria-label={label}
-        value={value ?? ""}
-        className="h-full appearance-none rounded-lg bg-transparent pl-3 pr-8 outline-none"
-        onChange={(event) => {
-          onChange(choices.find((choice) => choice.value === event.target.value)?.value);
-        }}
-      >
-        <option value="" className="bg-raised">
-          {label}
-        </option>
-        {choices.map((choice) => (
-          <option key={choice.value} value={choice.value} className="bg-raised">
-            {choice.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 size-3.5" />
-    </span>
-  );
-}
-
-/** Filter with one day. */
-function DayChip({
-  label,
-  value,
-  min,
-  max,
-  onChange,
-}: {
-  label: string;
-  value: string | undefined;
-  min?: string;
-  max?: string;
-  onChange: (value: string | undefined) => void;
-}) {
-  return (
-    <label className={`${chipClass(value !== undefined)} pl-3 pr-2`}>
-      {label}
-      <input
-        type="date"
-        value={value ?? ""}
-        min={min}
-        max={max}
-        className={`bg-transparent font-normal outline-none ${value ? "" : "text-muted"}`}
-        onChange={(event) => {
-          onChange(event.target.value || undefined);
-        }}
-      />
-    </label>
-  );
-}
-
-/** Explicit filters; they replace filters that the search finds in the words. */
-function FilterBar({
-  params,
-  onChange,
-}: {
-  params: SearchParams;
-  onChange: (next: SearchParams) => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <fieldset className="flex flex-wrap gap-2">
-      <legend className="sr-only">{t("search.filters")}</legend>
-      <ChoiceChip
-        label={t("search.mediaLabel")}
-        value={params.media}
-        choices={MEDIA.map((value) => ({ value, label: t(`search.media.${value}`) }))}
-        onChange={(media) => {
-          onChange({ ...params, media });
-        }}
-      />
-      <ChoiceChip
-        label={t("search.orientationLabel")}
-        value={params.orientation}
-        choices={ORIENTATIONS.map((value) => ({ value, label: t(`search.orientation.${value}`) }))}
-        onChange={(orientation) => {
-          onChange({ ...params, orientation });
-        }}
-      />
-      <DayChip
-        label={t("search.from")}
-        value={params.from}
-        max={params.to}
-        onChange={(from) => {
-          onChange({ ...params, from });
-        }}
-      />
-      <DayChip
-        label={t("search.to")}
-        value={params.to}
-        min={params.from}
-        onChange={(to) => {
-          onChange({ ...params, to });
-        }}
-      />
-    </fieldset>
   );
 }
 
@@ -256,6 +134,16 @@ function Results({
         }),
       ),
   });
+  const compared = new Set(matches.data?.compared);
+  const hits = (results.data?.pages ?? [])
+    .flatMap((page) => page.hits)
+    .filter((hit) => !compared.has(hit.asset_id));
+  const order = [...(matches.data?.matches ?? []).map((match) => match.hit), ...hits]
+    .map((hit) => hit.asset_id)
+    .join(" ");
+  useEffect(() => {
+    if (order) rememberOrder(organization.id, params, order.split(" "));
+  }, [organization.id, params, order]);
   if (!active) {
     return (
       <EmptyState icon={<Search aria-hidden className="size-6" />} title={t("search.startTitle")}>
@@ -267,10 +155,7 @@ function Results({
   if (results.isError) return <Alert>{errorMessage(results.error, t)}</Alert>;
   if (!first) return null;
   const comparing = comparable && matches.isPending;
-  const compared = new Set(matches.data?.compared);
-  const hits = results.data.pages
-    .flatMap((page) => page.hits)
-    .filter((hit) => !compared.has(hit.asset_id));
+  const listing: FileParams = { ...params, in: "search" };
   const more = results.hasNextPage && (
     <div className="flex justify-center">
       <Button
@@ -307,10 +192,20 @@ function Results({
       {matches.data ? (
         <>
           {!matches.data.complete && !semantic && <LimitedWarning />}
-          <Matches result={first} matches={matches.data} organization={organization} />
+          <Matches
+            result={first}
+            matches={matches.data}
+            organization={organization}
+            listing={listing}
+          />
           {(hits.length > 0 || results.hasNextPage) && (
             <OtherResults>
-              <HitGrid hits={hits} organization={organization} label={t("search.others")} />
+              <HitGrid
+                hits={hits}
+                organization={organization}
+                listing={listing}
+                label={t("search.others")}
+              />
               {more}
             </OtherResults>
           )}
@@ -318,7 +213,12 @@ function Results({
       ) : (
         <>
           {hits.length > 0 && (
-            <HitGrid hits={hits} organization={organization} label={t("search.results")} />
+            <HitGrid
+              hits={hits}
+              organization={organization}
+              listing={listing}
+              label={t("search.results")}
+            />
           )}
           {hits.length === 0 && !comparing && <NoResults result={first} />}
           {more}
@@ -362,10 +262,12 @@ function Matches({
   result,
   matches,
   organization,
+  listing,
 }: {
   result: SearchOut;
   matches: SearchMatches;
   organization: Organization;
+  listing: FileParams;
 }) {
   const { t } = useTranslation();
   const count = matches.compared.length;
@@ -397,6 +299,7 @@ function Matches({
                   percent={match.percent}
                   reason={match.reason}
                   organization={organization}
+                  listing={listing}
                   focusable={focusable}
                 />
               )}
@@ -444,10 +347,12 @@ function OtherResults({ children }: { children: ReactNode }) {
 function HitGrid({
   hits,
   organization,
+  listing,
   label,
 }: {
   hits: SearchHit[];
   organization: Organization;
+  listing: FileParams;
   label: string;
 }) {
   return (
@@ -455,7 +360,7 @@ function HitGrid({
       items={hits.map((hit) => ({ ...hit, id: hit.asset_id }))}
       label={label}
       renderItem={(hit, focusable) => (
-        <HitTile hit={hit} organization={organization} focusable={focusable} />
+        <HitTile hit={hit} organization={organization} listing={listing} focusable={focusable} />
       )}
     />
   );
@@ -467,14 +372,8 @@ function filterLabels(result: SearchOut, t: Translate, locale: string): [FilterN
   const labels: [FilterName, string][] = [];
   if (media) labels.push(["media", t(`search.media.${media}`)]);
   if (orientation) labels.push(["orientation", t(`search.orientation.${orientation}`)]);
-  if (from && to) {
-    const range = { from: formatDay(from, locale), to: formatDay(to, locale) };
-    labels.push(["captured", t("search.captured.range", range)]);
-  } else if (from) {
-    labels.push(["captured", t("search.captured.since", { from: formatDay(from, locale) })]);
-  } else if (to) {
-    labels.push(["captured", t("search.captured.until", { to: formatDay(to, locale) })]);
-  }
+  const days = daysLabel(from, to, t, locale);
+  if (days) labels.push(["captured", days]);
   return labels;
 }
 
@@ -494,19 +393,14 @@ function ParsedFilters({
   return (
     <ul aria-label={t("search.appliedFilters")} className="flex flex-wrap gap-2">
       {labels.map(([name, label]) => (
-        <li key={name} className={`${chipClass(true)} pl-3 pr-1.5`}>
-          <span>{label}</span>
-          <span className="font-normal text-muted">{t("search.fromYourWords")}</span>
-          <button
-            type="button"
-            className="rounded-md p-1 text-muted hover:text-ink"
-            aria-label={t("search.removeFilter", { filter: label })}
-            onClick={() => {
+        <li key={name}>
+          <RemovableChip
+            label={label}
+            note={t("search.fromYourWords")}
+            onRemove={() => {
               onRemove(name);
             }}
-          >
-            <X aria-hidden className="size-3.5" />
-          </button>
+          />
         </li>
       ))}
     </ul>
@@ -530,10 +424,12 @@ function NoResults({ result }: { result: SearchOut }) {
 function Moments({
   hit,
   organization,
+  listing,
   focusable,
 }: {
   hit: SearchHit;
   organization: Organization;
+  listing: FileParams;
   focusable: boolean;
 }) {
   const { t } = useTranslation();
@@ -548,7 +444,7 @@ function Moments({
             <Link
               to="/app/$orgSlug/assets/$assetId"
               params={{ orgSlug: organization.slug, assetId: hit.asset_id }}
-              search={momentSearch(segment.start_ms)}
+              search={{ ...listing, ...moment(segment.start_ms) }}
               tabIndex={focusable ? 0 : -1}
               title={segment.text}
               aria-label={t("search.openMoment", { time, kind, name: hit.asset.name })}
@@ -583,12 +479,14 @@ function HitTile({
   percent,
   reason = "",
   organization,
+  listing,
   focusable,
 }: {
   hit: SearchHit;
   percent?: number;
   reason?: string;
   organization: Organization;
+  listing: FileParams;
   focusable: boolean;
 }) {
   const { t } = useTranslation();
@@ -598,6 +496,7 @@ function HitTile({
     <AssetTile
       asset={hit.asset}
       organization={organization}
+      listing={listing}
       focusable={focusable}
       download={canDownload}
       aside={percent !== undefined && <MatchScore percent={percent} />}
@@ -613,7 +512,7 @@ function HitTile({
           </p>
         )
       )}
-      <Moments hit={hit} organization={organization} focusable={focusable} />
+      <Moments hit={hit} organization={organization} listing={listing} focusable={focusable} />
     </AssetTile>
   );
 }

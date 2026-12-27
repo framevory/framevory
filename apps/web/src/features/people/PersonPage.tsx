@@ -68,6 +68,7 @@ function PersonView({ organization, personId }: { organization: Organization; pe
       <AssetFeed
         organization={organization}
         queryKey={["assets", organization.id, "person", person.id]}
+        listing={{ in: "person", album: person.id }}
         label={person.name}
         load={(cursor, signal) =>
           unwrap(
