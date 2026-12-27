@@ -39,6 +39,7 @@ from framevory.quotas.service import QuotaService
 from framevory.search.assistant import AssistantService
 from framevory.search.matching import SearchMatcher
 from framevory.search.service import QueryEmbedder, SearchService
+from framevory.search.settings import SearchSettingsEditor, SearchSettingsLoader
 from framevory.shares.service import ShareService
 from framevory.shares.session import ShareSessionCodec
 from framevory.sources.connect import CloudConnectService
@@ -83,6 +84,7 @@ class Services:
     duplicates: DuplicateService
     ai: AiServices
     search: SearchService
+    search_settings: SearchSettingsEditor
     matcher: SearchMatcher
     assistant: AssistantService
     policies: PolicyService
@@ -143,7 +145,8 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
     ai = build_ai_services(config.ai, secrets, box, factory, audit, redis, http, quotas)
     profiles = [settings.profile for settings in config.ai.embedding_profiles()]
     embedder = QueryEmbedder(ai.gateway, redis, config.search, profiles) if profiles else None
-    search = SearchService(config.search, embedder)
+    search_settings = SearchSettingsLoader(config.search, editable=config.ai.editable)
+    search = SearchService(config.search, embedder, search_settings)
     policies = PolicyService(audit)
     collections = CollectionService(assets, audit)
     events = EventService(assets, jobs, audit)
@@ -178,8 +181,17 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         duplicates=DuplicateService(audit),
         ai=ai,
         search=search,
+        search_settings=SearchSettingsEditor(
+            search_settings, ai.gateway, audit, embeddings=bool(profiles)
+        ),
         matcher=SearchMatcher(
-            config.search, config.media.description_language, factory, ai.gateway, redis, search
+            config.search,
+            config.media.description_language,
+            factory,
+            ai.gateway,
+            redis,
+            search,
+            search_settings,
         ),
         assistant=AssistantService(config.search.assistant, ai.gateway, search),
         policies=policies,

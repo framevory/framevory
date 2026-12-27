@@ -59,6 +59,7 @@ from framevory.search.query import (
     normalize,
     parse_query,
 )
+from framevory.search.settings import SearchSettingsLoader
 
 logger = logging.getLogger(__name__)
 
@@ -421,9 +422,12 @@ class QueryEmbedder:
 class SearchService:
     """Hybrid search over the assets that a member may see."""
 
-    def __init__(self, config: SearchConfig, embedder: QueryEmbedder | None) -> None:
+    def __init__(
+        self, config: SearchConfig, embedder: QueryEmbedder | None, settings: SearchSettingsLoader
+    ) -> None:
         self._config = config
         self._embedder = embedder
+        self._settings = settings
 
     async def search(
         self, db: AsyncSession, access: OrgAccess, request: SearchRequest
@@ -474,11 +478,15 @@ class SearchService:
         return await self._matched_hits(db, access.tenant_id, where, page, found, meaning)
 
     async def semantic_available(self, db: AsyncSession) -> bool:
-        """Return whether an active profile exists that this process can embed with."""
-        if self._embedder is None:
+        """Return whether the search method uses vectors and the active profile has a provider."""
+        if self._embedder is None or not await self._embeddings_on(db):
             return False
         profile = await active_profile(db)
         return profile is not None and self._embedder.serves(profile)
+
+    async def _embeddings_on(self, db: AsyncSession) -> bool:
+        """Return whether the search method of the instance uses vectors."""
+        return (await self._settings.read(db)).method.uses_embeddings
 
     @staticmethod
     async def _has_terms(db: AsyncSession, text: str) -> bool:
@@ -594,8 +602,8 @@ class SearchService:
     async def _query_vector(
         self, db: AsyncSession, access: OrgAccess, text: str, profile_name: str | None
     ) -> QueryVector | None:
-        """Embed the query, or return None when vectors are unavailable."""
-        if self._embedder is None:
+        """Embed the query, or return None without vectors; a named profile always applies."""
+        if self._embedder is None or not (profile_name or await self._embeddings_on(db)):
             return None
         profile = await (named_profile(db, profile_name) if profile_name else active_profile(db))
         if profile is None or not self._embedder.serves(profile):

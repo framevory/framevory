@@ -32,6 +32,7 @@ from framevory.search.service import (
     conditions,
     interpret,
 )
+from framevory.search.settings import SearchSettingsLoader
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,8 @@ MAX_RELATED_WORDS = 24
 MAX_REASON_CHARS = 200
 TEXT_CHARS = 900
 MOMENT_CHARS = 200
+BATCH_FILES = 50
+PARALLEL_BATCHES = 4
 WORD = re.compile(r"\w{2,40}")
 WORDS_PROMPT = """You prepare a word search in the text index of a private media library.
 The index holds descriptions of pictures and videos, written in {language}.
@@ -180,6 +183,7 @@ class SearchMatcher:
         gateway: AiGateway,
         redis: Redis,
         search: SearchService,
+        settings: SearchSettingsLoader,
     ) -> None:
         self._config = config.matching
         self._ttl = config.query_cache_seconds
@@ -188,20 +192,24 @@ class SearchMatcher:
         self._gateway = gateway
         self._redis = redis
         self._search = search
+        self._settings = settings
 
-    async def available(self, tenant_id: UUID) -> bool:
-        """Return whether matching is on and an assistant model is configured."""
-        return self._config.enabled and await self._gateway.available(tenant_id, AiTask.ASSISTANT)
+    async def available(self, db: AsyncSession, tenant_id: UUID) -> bool:
+        """Return whether the search method compares files and an assistant model is configured."""
+        method = (await self._settings.read(db)).method
+        return method.uses_ai and await self._gateway.available(tenant_id, AiTask.ASSISTANT)
 
     async def match(self, access: OrgAccess, request: SearchRequest) -> MatchResult:
         """Compare the search with the best candidates and return those that fit."""
-        if not self._config.enabled:
-            raise AiNotConfiguredError("Search matching is turned off")
+        async with self._member(access) as (db, _):
+            settings = await self._settings.read(db)
+        if not settings.method.uses_ai:
+            raise AiNotConfiguredError("The search method does not compare files")
         if not interpret(request).text:
             return MatchResult([], [], complete=True)
         try:
             async with asyncio.timeout(self._config.timeout_seconds):
-                pool = await self._pool(access, request)
+                pool = await self._pool(access, request, settings.compared_files)
                 ratings = await self._rate(access.tenant_id, request.query, pool)
         except TimeoutError as exc:
             raise AiUnavailableError(
@@ -222,9 +230,9 @@ class SearchMatcher:
         """Open a short transaction that checks the membership again."""
         return member_transaction(self._session_factory, access.user_id, access.tenant_id)
 
-    async def _pool(self, access: OrgAccess, request: SearchRequest) -> _Pool:
+    async def _pool(self, access: OrgAccess, request: SearchRequest, limit: int) -> _Pool:
         """Take all assets of a small selection, else those nearest to the text."""
-        asked, limit = interpret(request), self._config.max_candidates
+        asked = interpret(request)
         async with self._member(access) as (db, current):
             newest, more = await self._search.newest(db, current, asked.filters, limit)
             if not more:
@@ -252,12 +260,31 @@ class SearchMatcher:
         return list(dict.fromkeys(words))[:MAX_RELATED_WORDS]
 
     async def _rate(self, tenant_id: UUID, query: str, pool: _Pool) -> dict[int, tuple[int, str]]:
+        """Compare the candidates in batches, because the length of one answer has a limit."""
+        slots = asyncio.Semaphore(PARALLEL_BATCHES)
+
+        async def rate(start: int) -> dict[int, tuple[int, str]]:
+            """Compare one batch when a slot is free."""
+            async with slots:
+                return await self._rate_batch(tenant_id, query, pool, start)
+
+        try:
+            async with asyncio.TaskGroup() as group:
+                batches = [
+                    group.create_task(rate(start))
+                    for start in range(0, len(pool.hits), BATCH_FILES)
+                ]
+        except ExceptionGroup as failed:
+            raise failed.exceptions[0] from None
+        return {index: rating for batch in batches for index, rating in batch.result().items()}
+
+    async def _rate_batch(
+        self, tenant_id: UUID, query: str, pool: _Pool, start: int
+    ) -> dict[int, tuple[int, str]]:
         """Return the percentage and the reason of each fitting candidate by its position."""
-        if not pool.hits:
-            return {}
         lines = [
             _candidate(number, hit, pool.texts.get(hit.asset.id))
-            for number, hit in enumerate(pool.hits, start=1)
+            for number, hit in enumerate(pool.hits[start : start + BATCH_FILES], start=1)
         ]
         prompt = "\n".join(
             [f"Search: {json.dumps(normalize(query), ensure_ascii=False)}", "Candidates:", *lines]
@@ -265,7 +292,10 @@ class SearchMatcher:
         system = MATCH_PROMPT.format(min_percent=self._config.min_percent)
         answer = await self._ask(tenant_id, system, prompt, Ratings, "search comparison")
         return {
-            item.n - 1: (round(item.percent), " ".join(item.reason.split())[:MAX_REASON_CHARS])
+            start + item.n - 1: (
+                round(item.percent),
+                " ".join(item.reason.split())[:MAX_REASON_CHARS],
+            )
             for item in answer.matches
             if 1 <= item.n <= len(lines) and round(item.percent) >= self._config.min_percent
         }

@@ -43,6 +43,25 @@ class SearchDocument(Base):
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, server_default=func.now())
 
 
+class StoredSearchSettings(Base):
+    """The search method that an instance admin selected; one row at most."""
+
+    __tablename__ = "search_settings"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="single_row"),
+        CheckConstraint("method IN ('combined', 'embeddings', 'ai')", name="method"),
+        CheckConstraint("compared_files BETWEEN 5 AND 200", name="compared_files"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    method: Mapped[str] = mapped_column(String(16))
+    compared_files: Mapped[int]
+    updated_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(
+        default=utcnow, server_default=func.now(), onupdate=utcnow
+    )
+
+
 class AssistantConversation(Base):
     """A conversation of one member with the search assistant."""
 

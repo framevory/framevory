@@ -150,6 +150,6 @@ async def search_features(access: Member, services: ServicesDep, db: Db) -> Sear
     """Report whether semantic search, AI matching and the assistant are available."""
     return SearchFeaturesOut(
         semantic=await services.search.semantic_available(db),
-        matching=await services.matcher.available(access.tenant_id),
+        matching=await services.matcher.available(db, access.tenant_id),
         assistant=await services.ai.gateway.available(access.tenant_id, AiTask.ASSISTANT),
     )
