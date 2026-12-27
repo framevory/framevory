@@ -3429,8 +3429,8 @@ export interface components {
             /** Can Manage */
             can_manage: boolean;
             color: components["schemas"]["CollectionColor"];
-            /** Cover Url */
-            cover_url: string | null;
+            /** Cover Urls */
+            cover_urls: string[];
             /**
              * Created At
              * Format: date-time

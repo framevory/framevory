@@ -18,15 +18,15 @@ export function AlbumGrid({
   );
 }
 
-/** Card with a cover picture, a title link and short facts. */
+/** Card with up to three cover pictures side by side, a title link and short facts. */
 export function AlbumCard({
-  coverUrl,
+  covers,
   link,
   facts,
   badges,
   actions,
 }: {
-  coverUrl: string | null;
+  covers: readonly string[];
   link: ReactNode;
   facts: ReactNode;
   badges?: ReactNode;
@@ -34,18 +34,18 @@ export function AlbumCard({
 }) {
   return (
     <li className="group relative flex flex-col rounded-lg has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-focus">
-      <div className="flex aspect-[3/2] items-center justify-center overflow-hidden rounded-xl bg-hover">
-        {coverUrl ? (
+      <div className="flex aspect-[3/2] items-center justify-center gap-0.5 overflow-hidden rounded-xl bg-hover">
+        {covers.map((cover) => (
           <img
-            src={coverUrl}
+            key={cover}
+            src={cover}
             alt=""
             loading="lazy"
             decoding="async"
-            className="size-full object-cover"
+            className="h-full min-w-0 flex-1 object-cover"
           />
-        ) : (
-          <Images aria-hidden className="size-7 text-muted" />
-        )}
+        ))}
+        {covers.length === 0 && <Images aria-hidden className="size-7 text-muted" />}
       </div>
       <div className="flex flex-1 flex-col pt-2.5">
         <p className="truncate text-sm font-medium text-ink">{link}</p>

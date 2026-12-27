@@ -1409,16 +1409,12 @@
           "color": {
             "$ref": "#/components/schemas/CollectionColor"
           },
-          "cover_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cover Url"
+          "cover_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cover Urls",
+            "type": "array"
           },
           "created_at": {
             "format": "date-time",
@@ -1455,7 +1451,7 @@
           "color",
           "restricted",
           "asset_count",
-          "cover_url",
+          "cover_urls",
           "can_manage",
           "created_at",
           "updated_at"

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy import delete, func, select
-from sqlalchemy.dialects.postgresql import distinct_on, insert
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from framevory.assets.access import asset_visible, collection_visible
@@ -29,6 +29,7 @@ from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Group, Role
 
 HIDDEN_STATUSES = (AssetStatus.DELETED, AssetStatus.MISSING)
+COVERS = 3
 
 
 @dataclass(frozen=True)
@@ -37,7 +38,7 @@ class CollectionSummary:
 
     collection: Collection
     asset_count: int
-    cover: Asset | None
+    covers: list[Asset]
 
 
 class CollectionService:
@@ -321,7 +322,7 @@ class CollectionService:
     async def _summaries(
         self, db: AsyncSession, access: OrgAccess, collections: Sequence[Collection]
     ) -> list[CollectionSummary]:
-        """Count the visible assets of collections and pick the newest one as cover."""
+        """Count the visible assets of collections and pick the newest ones as covers."""
         if not collections:
             return []
         ids = [collection.id for collection in collections]
@@ -341,16 +342,26 @@ class CollectionService:
             .group_by(CollectionAsset.collection_id)
         )
         counts: dict[UUID, int] = dict(counted.all())
-        newest = await db.execute(
-            select(CollectionAsset.collection_id, Asset)
+        place = func.row_number().over(
+            partition_by=CollectionAsset.collection_id, order_by=Asset.id.desc()
+        )
+        ranked = (
+            select(CollectionAsset.collection_id, Asset.id.label("asset_id"), place.label("place"))
             .join(Asset, joined)
             .where(*where)
-            .order_by(CollectionAsset.collection_id, Asset.id.desc())
-            .ext(distinct_on(CollectionAsset.collection_id))
+            .subquery()
         )
-        covers: dict[UUID, Asset] = dict(newest.all())
+        newest = await db.execute(
+            select(ranked.c.collection_id, Asset)
+            .join(Asset, Asset.id == ranked.c.asset_id)
+            .where(ranked.c.place <= COVERS)
+            .order_by(ranked.c.place)
+        )
+        covers: dict[UUID, list[Asset]] = defaultdict(list)
+        for collection_id, asset in newest:
+            covers[collection_id].append(asset)
         return [
-            CollectionSummary(collection, counts.get(collection.id, 0), covers.get(collection.id))
+            CollectionSummary(collection, counts.get(collection.id, 0), covers[collection.id])
             for collection in collections
         ]
 

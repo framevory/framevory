@@ -19,7 +19,7 @@ export function EventCard({
   const { t, i18n } = useTranslation();
   return (
     <AlbumCard
-      coverUrl={event.cover_url}
+      covers={event.cover_url ? [event.cover_url] : []}
       link={
         <Link
           to="/app/$orgSlug/events/$eventId"

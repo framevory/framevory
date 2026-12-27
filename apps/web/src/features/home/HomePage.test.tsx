@@ -18,7 +18,11 @@ const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
 const HOME = {
   recent: [assetOut("0190a000-0000-7000-8000-000000000101", "beach.jpg", "ready")],
   favorites: [assetOut("0190a000-0000-7000-8000-000000000102", "walk.jpg", "ready")],
-  collections: [collectionOut("0190a000-0000-7000-8000-0000000000c1", "Launch")],
+  collections: [
+    collectionOut("0190a000-0000-7000-8000-0000000000c1", "Launch", {
+      cover_urls: ["/cover-1.jpg", "/cover-2.jpg"],
+    }),
+  ],
   events: [eventOut("0190a000-0000-7000-8000-0000000000e2", "Summer party")],
   suggestion_count: 0,
   failed_count: 0,
@@ -47,7 +51,8 @@ describe("home", () => {
     expect(await screen.findByRole("heading", { name: "Recently added" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "beach.jpg" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "walk.jpg" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Launch" })).toBeInTheDocument();
+    const launch = screen.getByRole("link", { name: "Launch" });
+    expect(launch.closest("li")?.querySelectorAll("img")).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Summer party" })).toBeInTheDocument();
     expect(screen.getByRole("searchbox")).toBeInTheDocument();
     expect(screen.queryByText("Needs your attention")).not.toBeInTheDocument();

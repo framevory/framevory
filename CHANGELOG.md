@@ -17,7 +17,8 @@ This file lists the notable changes of each Framevory release. The format follow
   of each method. The AI model compares 30 files for one search by default, and an admin can
   select from 5 to 200. A warning shows when the AI model alone cannot compare a full library.
 - Each collection has a color. The sidebar, the grid and the file page show it, so you see at
-  once which collections a file is in.
+  once which collections a file is in. The card of a collection shows its three newest
+  files.
 - The **Library** page has filters for the type, the orientation, the collection and the date
   taken. It shows the number of files and sorts them by age, date taken or name.
 - Select many files in the library, a search, the favorites, a collection or an event, and add
