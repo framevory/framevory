@@ -10,7 +10,7 @@ from framevory.config.loader import parse_config
 from framevory.config.schema import AiTasksConfig
 from framevory.install.files import GENERATED_SECRETS, OPTIONAL_SECRETS, InstallDir
 from framevory.install.render import InstallError, render
-from install_support import OPENAI_AI, answers, install
+from install_support import OPENAI_AI, TWO_PROVIDERS, answers, install
 
 POSIX = pytest.mark.skipif(os.name == "nt", reason="file modes need POSIX")
 
@@ -165,6 +165,57 @@ def test_self_hosted_provider_uses_local_mode(folder: InstallDir) -> None:
     assert ai["mode"] == "local"
     assert ai["tasks"]["vision"]["base_url"] == "http://ollama:11434"
     assert "secret_ref" not in ai["tasks"]["vision"]
+
+
+def test_search_can_use_a_second_provider(folder: InstallDir) -> None:
+    """The second key has its own file, which only the API and the worker mount."""
+    install(folder, ai=TWO_PROVIDERS)
+
+    ai = config_of(folder)["ai"]
+    assert ai["mode"] == "external"
+    assert ai["tasks"]["vision"]["secret_ref"] == "ai_default"
+    assert ai["tasks"]["embedding"] == {
+        "provider": "openai",
+        "model": "embed-model",
+        "secret_ref": "ai_search",
+        "dimensions": 8,
+        "profile": "openai-embed-model-8",
+    }
+    assert folder.read_secret("ai_default") == "sk-main-key"
+    assert folder.read_secret("ai_search") == "sk-search-key"
+    media = yaml.safe_load(folder.media_compose_path.read_text(encoding="utf-8"))
+    assert media["services"] == {
+        "api": {"secrets": ["ai_search"]},
+        "worker": {"secrets": ["ai_search"]},
+    }
+
+    install(folder, ai={"provider": "anthropic", "models": TWO_PROVIDERS["models"]})
+
+    assert not folder.media_compose_path.exists()
+
+
+def test_second_provider_needs_its_own_key(folder: InstallDir) -> None:
+    """The key of the first provider does not serve the second one."""
+    search = {key: value for key, value in TWO_PROVIDERS["search"].items() if key != "api_key"}
+
+    with pytest.raises(InstallError, match=r"ai\.search\.api_key"):
+        render(answers(ai={**TWO_PROVIDERS, "search": search}), folder)
+
+
+def test_hosted_and_own_providers_use_hybrid_mode(folder: InstallDir) -> None:
+    """A hosted provider together with an own server needs the hybrid mode."""
+    search = {
+        "provider": "ollama",
+        "base_url": "http://ollama:11434",
+        "model": "embed-model",
+        "dimensions": 8,
+    }
+
+    install(folder, ai={**TWO_PROVIDERS, "search": search})
+
+    ai = config_of(folder)["ai"]
+    assert ai["mode"] == "hybrid"
+    assert "secret_ref" not in ai["tasks"]["embedding"]
 
 
 def test_same_model_keeps_task_limits(folder: InstallDir) -> None:

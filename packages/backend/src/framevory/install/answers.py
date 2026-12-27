@@ -117,14 +117,45 @@ class AiModels(StrictModel):
         return value
 
 
+class ProviderAnswers(StrictModel):
+    """An AI provider with its address and its key; without a key the stored one stays."""
+
+    provider: ProviderName
+    base_url: AnyHttpUrl | None = None
+    api_key: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def check_address(self) -> Self:
+        """Require an address for a provider that has no fixed one."""
+        if PROVIDERS[self.provider].default_base_url is None and self.base_url is None:
+            raise ValueError(f"base_url is required for provider {self.provider}")
+        return self
+
+
+class SearchAnswers(ProviderAnswers):
+    """A second provider that serves only search by meaning."""
+
+    model: str = Field(min_length=1, max_length=200)
+    dimensions: int = Field(ge=8, le=8192)
+    profile: Slug | None = None
+
+    @model_validator(mode="after")
+    def check_task(self) -> Self:
+        """Accept only a provider with embedding models."""
+        if AiTask.EMBEDDING not in PROVIDERS[self.provider].tasks:
+            raise ValueError(f"provider {self.provider} does not support embedding")
+        return self
+
+
 class AiAnswers(StrictModel):
-    """One provider for every AI task, no AI, or the current settings unchanged."""
+    """One provider for the AI tasks and an optional one for search, no AI, or the current AI."""
 
     keep: bool = False
     provider: ProviderName | None = None
     base_url: AnyHttpUrl | None = None
     api_key: SecretStr | None = None
     models: AiModels = Field(default_factory=AiModels)
+    search: SearchAnswers | None = None
 
     @model_validator(mode="after")
     def check_models(self) -> Self:
@@ -132,9 +163,11 @@ class AiAnswers(StrictModel):
         if self.keep and (self.provider is not None or self.api_key is not None):
             raise ValueError("keep the current AI settings or choose a provider, not both")
         if self.provider is None:
-            if any(self.models.of(task) for task in MODEL_TASKS):
+            if self.search or any(self.models.of(task) for task in MODEL_TASKS):
                 raise ValueError("choose a provider for the models")
             return self
+        if self.search and self.models.embedding:
+            raise ValueError("choose one embedding model")
         info = PROVIDERS[self.provider]
         if info.default_base_url is None and self.base_url is None:
             raise ValueError(f"base_url is required for provider {self.provider}")

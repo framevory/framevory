@@ -79,6 +79,21 @@ installer prints. The link contains a one-time token that expires after 30 minut
 wrong tokens the setup page stops. Use `--web-bind 0.0.0.0` only on a trusted network,
 because the page uses plain HTTP.
 
+The setup page has six steps:
+
+| Step | What you enter |
+|---|---|
+| Address | The name and the public address, and, if necessary, other ports. |
+| Storage | The storage of uploads: this server or an S3 bucket. |
+| AI | The AI provider, its key and a model for each task. **Test the key** reads the list of models from the provider. |
+| Folders and drives | Folders of this server, and the apps of Google Drive and Microsoft 365. This step is optional. |
+| Backups | A folder, an S3 bucket or a restic server, and the schedule. You can also turn backups off. |
+| Review | All answers. Framevory tests the bucket and the models here. |
+
+**Install Framevory** works when no answer is missing. The text next to the button shows what
+is missing, and the review has a button to correct each item. After the page saves the
+answers, the installer continues in the terminal.
+
 ### Options
 
 | Option | Meaning |
@@ -115,6 +130,11 @@ ai:
     vision: select-a-vision-model
     embedding: select-an-embedding-model
     embedding_dimensions: 1024
+  # search:                     # a second provider, only for search by meaning
+  #   provider: gemini          # use it in place of models.embedding
+  #   api_key: your-second-key
+  #   model: select-an-embedding-model
+  #   dimensions: 1024
 connectors:                     # optional; you can add the apps later on the Sources page
   google_drive:
     client_id: your-google-client-id
@@ -137,8 +157,10 @@ admin:
 ```
 
 Keep the answers file private: it can contain keys. Without `ai`, Framevory runs without AI
-features. Without `connectors`, the current apps of the cloud drives stay as they are.
-Without `admin`, the installer prints a one-time setup link instead.
+features. Some providers, for example Anthropic, have no embedding model. Then `ai.search` can
+name a second provider for [search by meaning](administration.md#search-method). Without
+`connectors`, the current apps of the cloud drives stay as they are. Without `admin`, the
+installer prints a one-time setup link instead.
 
 Before it writes the files, the installer tests the S3 bucket and each AI model with one
 small request.
@@ -149,7 +171,7 @@ small request.
 |---|---|
 | `/opt/framevory/framevory.yaml` | The configuration. See [Configuration](configuration.md). |
 | `/opt/framevory/.env` | Compose settings: binds, site address, backup folder. |
-| `/opt/framevory/compose.media.yaml` | Read-only mounts of server folders, and the secrets of the cloud drive apps. |
+| `/opt/framevory/compose.media.yaml` | Read-only mounts of server folders, and the secrets of the cloud drive apps and of a second AI provider. |
 | `/opt/framevory/secrets/` | Generated passwords and keys. Only root can read them. |
 | `/opt/framevory/release/` | The installed release bundle. |
 | `/opt/framevory/state/` | Installer progress, the last backup result and update rollbacks. |

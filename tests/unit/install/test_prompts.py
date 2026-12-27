@@ -154,3 +154,42 @@ def test_stored_secrets_and_earlier_answers_are_defaults() -> None:
     assert answers.connectors.microsoft is None
     assert answers.worker_concurrency == 3
     assert answers.backup.schedule == "0 4 * * *"
+
+
+def test_provider_without_embeddings_offers_a_second_one() -> None:
+    """Search can use a second provider when the first one has no embedding models."""
+    console = ScriptedConsole(
+        [
+            "",
+            "https://photos.example.com",
+            "",  # bundled storage
+            "n",
+            "4",  # Anthropic
+            "",
+            "sk-main-key",
+            "chat-model",
+            "chat-model",
+            "2",  # OpenAI for search
+            "",
+            "sk-search-key",
+            "embed-model",
+            "1536",
+            "n",
+            "n",
+            "",
+            "n",  # backups off
+        ]
+    )
+
+    answers = Questions(console, {}, FRESH).all(with_admin=False)
+
+    assert console.replies == []
+    assert answers.ai.provider == "anthropic"
+    search = answers.ai.search
+    assert search is not None
+    assert search.provider == "openai"
+    assert (search.model, search.dimensions) == ("embed-model", 1536)
+    assert search.api_key is not None
+    assert search.api_key.get_secret_value() == "sk-search-key"
+    assert any("compares only a limited number" in line for line in console.output)
+    assert not any("sk-search-key" in line for line in console.output + console.prompts)

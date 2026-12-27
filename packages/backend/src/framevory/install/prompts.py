@@ -235,18 +235,7 @@ class Questions:
         info = PROVIDERS[ProviderName(provider)]
         same = current.get("provider") == provider
         models: dict[str, Any] = dict(current.get("models") or {}) if same else {}
-        answers: dict[str, Any] = {"provider": provider}
-        base_url = self.text(
-            "Base URL of the provider",
-            current.get("base_url") if same else info.default_base_url,
-            required=info.default_base_url is None,
-        )
-        if base_url and base_url != info.default_base_url:
-            answers["base_url"] = base_url
-        if info.requires_key:
-            answers["api_key"] = self.secret(
-                "API key", same and self._stored.get("ai_default", False)
-            )
+        answers = self._provider(provider, current, "ai_default")
         self._console.say(
             "Enter the exact model name for each task. Leave a task empty to skip it."
         )
@@ -265,6 +254,52 @@ class Questions:
             if models.get("embedding") == chosen["embedding"] and models.get("embedding_profile"):
                 chosen["embedding_profile"] = models["embedding_profile"]
         answers["models"] = chosen
+        if AiTask.EMBEDDING not in info.tasks:
+            answers["search"] = self._search(current.get("search") or {})
+        return answers
+
+    def _provider(self, provider: str, current: dict[str, Any], secret: str) -> dict[str, Any]:
+        """Ask for the address and the key of an AI provider."""
+        info = PROVIDERS[ProviderName(provider)]
+        same = current.get("provider") == provider
+        answers: dict[str, Any] = {"provider": provider}
+        base_url = self.text(
+            "Base URL of the provider",
+            current.get("base_url") if same else info.default_base_url,
+            required=info.default_base_url is None,
+        )
+        if base_url and base_url != info.default_base_url:
+            answers["base_url"] = base_url
+        if info.requires_key:
+            answers["api_key"] = self.secret("API key", same and self._stored.get(secret, False))
+        return answers
+
+    def _search(self, current: dict[str, Any]) -> dict[str, Any] | None:
+        """Ask for a second provider when the first one has no embedding models."""
+        self._console.say(
+            "This provider has no embedding model. Search then compares only a limited number "
+            "of files with the AI model. For a large library, add a provider for search."
+        )
+        options = [("none", "No second provider")]
+        options += [
+            (str(name), label)
+            for name, label in PROVIDER_LABELS.items()
+            if AiTask.EMBEDDING in PROVIDERS[name].tasks
+        ]
+        provider = self.choice(
+            "Which provider for search by meaning?", options, current.get("provider", "none")
+        )
+        if provider == "none":
+            return None
+        answers = self._provider(provider, current, "ai_search")
+        known = current if current.get("provider") == provider else {}
+        label = f"Model for {TASK_LABELS[AiTask.EMBEDDING]}"
+        answers["model"] = self.text(label, known.get("model"))
+        answers["dimensions"] = self.text(
+            "Vector size of the embedding model", known.get("dimensions")
+        )
+        if known.get("model") == answers["model"] and known.get("profile"):
+            answers["profile"] = known["profile"]
         return answers
 
     def connectors(self, public_url: str) -> dict[str, Any]:

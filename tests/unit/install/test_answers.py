@@ -12,6 +12,8 @@ from framevory.install.answers import (
 )
 from install_support import BASE, answers
 
+SEARCH = {"provider": "openai", "model": "m", "dimensions": 8}
+
 
 def folder(path: str, folder_id: str = "photos") -> dict[str, Any]:
     """Return one local folder answer."""
@@ -49,6 +51,23 @@ def test_folder_ids_and_paths_are_unique() -> None:
         ({"provider": "anthropic", "models": {"embedding": "model"}}, "does not support"),
         ({"provider": "openai", "models": {"embedding": "model"}}, "embedding_dimensions"),
         ({"keep": True, "provider": "openai", "models": {"vision": "m"}}, "not both"),
+        ({"search": SEARCH}, "choose a provider"),
+        (
+            {
+                "provider": "openai",
+                "models": {"embedding": "m", "embedding_dimensions": 8},
+                "search": SEARCH,
+            },
+            "one embedding model",
+        ),
+        (
+            {
+                "provider": "anthropic",
+                "models": {"vision": "m"},
+                "search": {**SEARCH, "provider": "anthropic"},
+            },
+            "does not support",
+        ),
     ],
 )
 def test_ai_answers_refuse_incomplete_choices(ai: dict[str, Any], message: str) -> None:

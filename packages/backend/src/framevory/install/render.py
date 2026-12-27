@@ -1,14 +1,27 @@
 import copy
 import json
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any
 
 import yaml
 
-from framevory.ai.registry import PROVIDERS, AiMode, AiTask, ProviderName
+from framevory.ai.registry import (
+    PROVIDERS,
+    AiMode,
+    AiTask,
+    ProviderName,
+    provider_allowed,
+)
 from framevory.config.loader import ConfigError, parse_config
 from framevory.config.schema import FramevoryConfig
-from framevory.install.answers import MODEL_TASKS, AiAnswers, InstallAnswers, slug_of
+from framevory.install.answers import (
+    MODEL_TASKS,
+    AiAnswers,
+    InstallAnswers,
+    SearchAnswers,
+    slug_of,
+)
 from framevory.install.files import (
     GENERATED_SECRETS,
     OPTIONAL_SECRETS,
@@ -20,6 +33,7 @@ from framevory.install.files import (
 
 BUNDLED_ENDPOINT = "http://rustfs:9000"
 AI_SECRET = "ai_default"
+AI_SEARCH_SECRET = "ai_search"
 CONNECTOR_SECRETS = {
     "google_drive": "google_drive_client_secret",
     "microsoft": "microsoft_client_secret",
@@ -59,37 +73,78 @@ class Rendered:
     notes: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class ChosenModel:
+    """The provider and the model that serve one AI task."""
+
+    provider: ProviderName
+    source: AiAnswers | SearchAnswers
+    model: str
+    secret: str = AI_SECRET
+    dimensions: int | None = None
+    profile: str | None = None
+
+    @property
+    def base_url(self) -> str | None:
+        """Return the entered address, or none for the fixed one of the provider."""
+        return str(self.source.base_url).rstrip("/") if self.source.base_url else None
+
+    @property
+    def api_key(self) -> str | None:
+        """Return the entered key."""
+        return self.source.api_key.get_secret_value() if self.source.api_key else None
+
+
+def chosen_models(ai: AiAnswers) -> dict[AiTask, ChosenModel]:
+    """Return what serves each AI task; search by meaning can have its own provider."""
+    if ai.provider is None:
+        return {}
+    chosen: dict[AiTask, ChosenModel] = {}
+    for task in MODEL_TASKS:
+        model = ai.models.of(task)
+        if task is AiTask.EMBEDDING and ai.search is not None:
+            search = ai.search
+            chosen[task] = ChosenModel(
+                search.provider,
+                search,
+                search.model,
+                AI_SEARCH_SECRET,
+                search.dimensions,
+                search.profile,
+            )
+        elif task is AiTask.EMBEDDING and model:
+            size, profile = ai.models.embedding_dimensions, ai.models.embedding_profile
+            chosen[task] = ChosenModel(ai.provider, ai, model, AI_SECRET, size, profile)
+        elif model:
+            chosen[task] = ChosenModel(ai.provider, ai, model)
+    return chosen
+
+
 def embedding_profile(provider: ProviderName, model: str, dimensions: int) -> str:
     """Name the vector profile after what makes vectors comparable."""
     return slug_of(f"{provider}-{model}-{dimensions}")
 
 
-def _mode(provider: ProviderName, current: str | None) -> str:
-    """Keep the current AI mode when it allows the provider, else pick the matching one."""
-    self_hosted = PROVIDERS[provider].self_hosted
-    allowed = {AiMode.HYBRID, AiMode.LOCAL} if self_hosted else {AiMode.HYBRID, AiMode.EXTERNAL}
-    if current in allowed:
-        return str(current)
-    return AiMode.LOCAL if self_hosted else AiMode.EXTERNAL
+def _mode(providers: Collection[ProviderName], current: str | None) -> str:
+    """Keep the current AI mode when it allows the providers, else pick the matching one."""
+    order = (AiMode.EXTERNAL, AiMode.LOCAL, AiMode.HYBRID)
+    allowed = [mode for mode in order if all(provider_allowed(mode, name) for name in providers)]
+    return str(current) if current in allowed else str(allowed[0])
 
 
-def _task(
-    ai: AiAnswers, provider: ProviderName, task: AiTask, model: str, previous: dict[str, Any]
-) -> dict[str, Any]:
+def _task(chosen: ChosenModel, previous: dict[str, Any]) -> dict[str, Any]:
     """Build one AI task and keep its limits when provider and model stay the same."""
+    provider, model = chosen.provider, chosen.model
     same = previous.get("provider") == provider and previous.get("model") == model
     entry = {key: previous[key] for key in KEPT_ON_SAME_MODEL if same and key in previous}
     entry.update(provider=str(provider), model=model)
-    if ai.base_url is not None:
-        entry["base_url"] = str(ai.base_url).rstrip("/")
+    if chosen.base_url is not None:
+        entry["base_url"] = chosen.base_url
     if PROVIDERS[provider].requires_key:
-        entry["secret_ref"] = AI_SECRET
-    dimensions = ai.models.embedding_dimensions
-    if task is AiTask.EMBEDDING and dimensions is not None:
-        entry["dimensions"] = dimensions
-        entry["profile"] = ai.models.embedding_profile or embedding_profile(
-            provider, model, dimensions
-        )
+        entry["secret_ref"] = chosen.secret
+    if chosen.dimensions is not None:
+        entry["dimensions"] = chosen.dimensions
+        entry["profile"] = chosen.profile or embedding_profile(provider, model, chosen.dimensions)
     return entry
 
 
@@ -100,17 +155,16 @@ def _ai(answers: InstallAnswers, current: dict[str, Any], notes: list[str]) -> d
             raise InstallError("there are no current AI settings to keep")
         return current
     kept = {key: value for key, value in current.items() if key not in ("tasks", "embedding_next")}
-    provider = answers.ai.provider
-    if provider is None:
+    chosen = chosen_models(answers.ai)
+    if not chosen:
         return {**kept, "mode": str(current.get("mode", AiMode.EXTERNAL)), "tasks": {}}
     previous_tasks: dict[str, Any] = current.get("tasks") or {}
-    tasks = {}
-    for task in MODEL_TASKS:
-        model = answers.ai.models.of(task)
-        if model:
-            previous = previous_tasks.get(task.value) or {}
-            tasks[task.value] = _task(answers.ai, provider, task, model, previous)
-    section = {**kept, "mode": _mode(provider, current.get("mode")), "tasks": tasks}
+    tasks = {
+        task.value: _task(choice, previous_tasks.get(task.value) or {})
+        for task, choice in chosen.items()
+    }
+    mode = _mode({choice.provider for choice in chosen.values()}, current.get("mode"))
+    section = {**kept, "mode": mode, "tasks": tasks}
     old, new = previous_tasks.get("embedding"), tasks.get("embedding")
     if old and new and old.get("profile") != new["profile"]:
         tasks["embedding"] = old
@@ -234,16 +288,18 @@ def render_env(answers: InstallAnswers, current: dict[str, str]) -> dict[str, st
     }
 
 
-def _connector_secrets(config: FramevoryConfig) -> list[str]:
-    """Return the secrets of provider apps that the installer stores."""
+def _extra_secrets(config: FramevoryConfig) -> list[str]:
+    """Return the secrets that only some installations have: provider apps and AI for search."""
     apps = (config.connectors.google_drive, config.connectors.microsoft)
-    names = {app.client_secret_ref for app in apps if app is not None}
-    return sorted(names & set(CONNECTOR_SECRETS.values()))
+    used = {app.client_secret_ref for app in apps if app is not None}
+    if any(item.secret_ref == AI_SEARCH_SECRET for item in config.ai.embedding_profiles()):
+        used.add(AI_SEARCH_SECRET)
+    return sorted(used & {*CONNECTOR_SECRETS.values(), AI_SEARCH_SECRET})
 
 
 def render_media_compose(answers: InstallAnswers, config: FramevoryConfig) -> str | None:
-    """Give the API and the worker the local folders, read-only, and the secrets of the apps."""
-    secrets = _connector_secrets(config)
+    """Give the API and the worker the local folders, read-only, and the extra secrets."""
+    secrets = _extra_secrets(config)
     if not answers.local_folders and not secrets:
         return None
     volumes = [
@@ -309,10 +365,10 @@ def render_secrets(
         secret = storage.secret_key.get_secret_value() if storage.secret_key else None
         given |= _required("storage_access_key", access, folder, "storage.access_key")
         given |= _required("storage_secret_key", secret, folder, "storage.secret_key")
-    ai = answers.ai
-    if ai.provider is not None and PROVIDERS[ai.provider].requires_key:
-        key = ai.api_key.get_secret_value() if ai.api_key else None
-        given |= _required(AI_SECRET, key, folder, "ai.api_key")
+    for choice in chosen_models(answers.ai).values():
+        if PROVIDERS[choice.provider].requires_key:
+            reason = "ai.search.api_key" if choice.secret == AI_SEARCH_SECRET else "ai.api_key"
+            given |= _required(choice.secret, choice.api_key, folder, reason)
     given |= _app_secrets(answers, folder)
     backup = answers.backup
     if backup.repository is not None:
