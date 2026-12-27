@@ -3,14 +3,19 @@ import json
 from uuid import UUID
 
 from fastapi import APIRouter
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from framevory.ai.registry import AiTask
-from framevory.common.errors import InvalidInputError, PermissionDeniedError
-from framevory.orgs.access import OrgAccess, member_transaction
+from framevory.common.errors import InvalidInputError
+from framevory.orgs.access import member_transaction
 from framevory.search.service import SearchHit, SearchRequest, SegmentMatch
 from framevory_api.deps import Db, DetachedMember, Member, ServicesDep
-from framevory_api.routes.assets import AssetContext, asset_context, asset_out, keyframe_url
+from framevory_api.routes.assets import (
+    AssetContext,
+    asset_context,
+    asset_out,
+    check_person_filter,
+    keyframe_url,
+)
 from framevory_api.search_schemas import (
     SearchFeaturesOut,
     SearchFiltersBody,
@@ -22,7 +27,6 @@ from framevory_api.search_schemas import (
     SearchRequestBody,
     SegmentMatchOut,
 )
-from framevory_api.services import Services
 
 router = APIRouter(prefix="/orgs/{org_id}/search", tags=["search"])
 
@@ -73,22 +77,12 @@ def hit_out(hit: SearchHit, context: AssetContext) -> SearchHitOut:
     )
 
 
-async def _check_people_filter(
-    db: AsyncSession, access: OrgAccess, services: Services, filters: SearchFiltersBody
-) -> None:
-    """Refuse a person filter while the organization has people tags turned off."""
-    if filters.person_id is not None and not await services.people.enabled(db, access):
-        raise PermissionDeniedError(
-            "People tags are turned off in this organization", code="people_tags_disabled"
-        )
-
-
 @router.post("")
 async def search(
     body: SearchRequestBody, access: Member, services: ServicesDep, db: Db
 ) -> SearchOut:
     """Find the assets that match a query and filters, best first."""
-    await _check_people_filter(db, access, services, body.filters)
+    await check_person_filter(db, access, services, body.filters.person_id)
     result = await services.search.search(
         db,
         access,
@@ -122,7 +116,7 @@ async def search_matches(
         db,
         current,
     ):
-        await _check_people_filter(db, current, services, body.filters)
+        await check_person_filter(db, current, services, body.filters.person_id)
     result = await services.matcher.match(
         access, SearchRequest(body.query, body.filters.domain(), parse_query=body.parse_query)
     )

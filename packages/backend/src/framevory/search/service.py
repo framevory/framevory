@@ -8,7 +8,6 @@ import re
 from collections import defaultdict
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 from functools import partial, reduce
 from uuid import UUID
@@ -22,7 +21,6 @@ from sqlalchemy import (
     and_,
     case,
     cast,
-    exists,
     func,
     literal,
     or_,
@@ -34,11 +32,10 @@ from sqlalchemy.orm import InstrumentedAttribute
 
 from framevory.ai.gateway import AiGateway
 from framevory.assets.access import asset_visible
-from framevory.assets.models import Asset, AssetStatus, Favorite
-from framevory.collections.models import CollectionAsset
+from framevory.assets.filters import AssetFilters, asset_date, filter_conditions
+from framevory.assets.models import Asset, AssetStatus
 from framevory.common.errors import DomainError
 from framevory.config.schema import SearchConfig
-from framevory.events.models import EventAsset
 from framevory.media.models import (
     Description,
     Embedding,
@@ -48,14 +45,11 @@ from framevory.media.models import (
     VideoSegment,
 )
 from framevory.orgs.access import OrgAccess
-from framevory.people.models import AssetPerson
 from framevory.search.models import SearchDocument
 from framevory.search.profiles import active_profile, named_profile
 from framevory.search.query import (
-    Orientation,
     ParsedFilter,
     ParsedQuery,
-    SearchFilters,
     normalize,
     parse_query,
 )
@@ -68,7 +62,6 @@ type TextMatch = tuple[ColumnElement[bool], ColumnElement[float]]
 type TextMatcher = Callable[[InstrumentedAttribute[str], str], TextMatch]
 
 HIDDEN_STATUSES = (AssetStatus.DELETED, AssetStatus.MISSING)
-SQUARE_TOLERANCE = 0.02
 SUMMARY_CHARS = 300
 EXCERPT_CHARS = 200
 MAX_HIT_SEGMENTS = 3
@@ -102,7 +95,7 @@ class SearchRequest:
     """Text, explicit filters and the page to return; a profile name overrides the active one."""
 
     query: str
-    filters: SearchFilters = field(default_factory=SearchFilters)
+    filters: AssetFilters = field(default_factory=AssetFilters)
     parse_query: bool = True
     limit: int = 50
     offset: int = 0
@@ -146,7 +139,7 @@ class Interpretation:
     """What a search asks for: its text, its filters and the filters found in the text."""
 
     text: str
-    filters: SearchFilters
+    filters: AssetFilters
     parsed: tuple[ParsedFilter, ...]
 
 
@@ -175,7 +168,7 @@ class SearchResult:
     next_offset: int | None
     mode: SearchMode
     text: str
-    filters: SearchFilters
+    filters: AssetFilters
     parsed: tuple[ParsedFilter, ...]
 
 
@@ -236,73 +229,14 @@ def best_segments(
     return {asset_id: tuple(segments) for asset_id, segments in grouped.items()}
 
 
-def asset_date() -> ColumnElement[datetime]:
-    """Return the date of an asset: capture time, else file time, else when it was added."""
-    return func.coalesce(Asset.captured_at, Asset.modified_at, Asset.created_at)
-
-
-def conditions(access: OrgAccess, filters: SearchFilters) -> list[ColumnElement[bool]]:
+def conditions(access: OrgAccess, filters: AssetFilters) -> list[ColumnElement[bool]]:
     """Return the authorization and filter conditions that every search query applies."""
-    result: list[ColumnElement[bool]] = [
+    return [
         Asset.tenant_id == access.tenant_id,
         asset_visible(access),
         Asset.status.not_in(HIDDEN_STATUSES),
+        *filter_conditions(access, filters),
     ]
-    if filters.media is not None:
-        result.append(Asset.media_type.like(f"{filters.media}/%"))
-    if filters.orientation is not None:
-        tolerance = func.greatest(Asset.width, Asset.height) * SQUARE_TOLERANCE
-        result.append(
-            {
-                Orientation.LANDSCAPE: Asset.width - Asset.height > tolerance,
-                Orientation.PORTRAIT: Asset.height - Asset.width > tolerance,
-                Orientation.SQUARE: func.abs(Asset.width - Asset.height) <= tolerance,
-            }[filters.orientation]
-        )
-    if filters.captured_from is not None:
-        result.append(asset_date() >= _start_of(filters.captured_from))
-    if filters.captured_to is not None and filters.captured_to < date.max:
-        result.append(asset_date() < _start_of(filters.captured_to + timedelta(days=1)))
-    if filters.source_ids:
-        result.append(Asset.source_id.in_(filters.source_ids))
-    if filters.collection_id is not None:
-        result.append(
-            exists().where(
-                CollectionAsset.tenant_id == Asset.tenant_id,
-                CollectionAsset.asset_id == Asset.id,
-                CollectionAsset.collection_id == filters.collection_id,
-            )
-        )
-    if filters.event_id is not None:
-        result.append(
-            exists().where(
-                EventAsset.tenant_id == Asset.tenant_id,
-                EventAsset.asset_id == Asset.id,
-                EventAsset.event_id == filters.event_id,
-            )
-        )
-    if filters.person_id is not None:
-        result.append(
-            exists().where(
-                AssetPerson.tenant_id == Asset.tenant_id,
-                AssetPerson.asset_id == Asset.id,
-                AssetPerson.person_id == filters.person_id,
-            )
-        )
-    if filters.favorites:
-        result.append(
-            exists().where(
-                Favorite.tenant_id == Asset.tenant_id,
-                Favorite.asset_id == Asset.id,
-                Favorite.user_id == access.user_id,
-            )
-        )
-    return result
-
-
-def _start_of(day: date) -> datetime:
-    """Return midnight UTC at the start of a day."""
-    return datetime.combine(day, time.min, UTC)
 
 
 def interpret(request: SearchRequest) -> Interpretation:
@@ -314,7 +248,7 @@ def interpret(request: SearchRequest) -> Interpretation:
     return Interpretation(parsed.text, filters, _parsed_names(parsed, filters))
 
 
-def _parsed_names(parsed: ParsedQuery, applied: SearchFilters) -> tuple[ParsedFilter, ...]:
+def _parsed_names(parsed: ParsedQuery, applied: AssetFilters) -> tuple[ParsedFilter, ...]:
     """Keep the names of parsed filters that the request did not replace."""
     found = parsed.filters
     kept = {
@@ -456,7 +390,7 @@ class SearchService:
         return SearchResult(hits, next_offset, mode, text, filters, asked.parsed)
 
     async def newest(
-        self, db: AsyncSession, access: OrgAccess, filters: SearchFilters, limit: int
+        self, db: AsyncSession, access: OrgAccess, filters: AssetFilters, limit: int
     ) -> tuple[list[SearchHit], bool]:
         """Return the newest assets that pass the filters, and whether there are more."""
         return await self._listing(db, access.tenant_id, conditions(access, filters), 0, limit)
@@ -465,7 +399,7 @@ class SearchService:
         self,
         db: AsyncSession,
         access: OrgAccess,
-        filters: SearchFilters,
+        filters: AssetFilters,
         text: str,
         words: Sequence[str],
         limit: int,

@@ -977,9 +977,29 @@ export interface paths {
         };
         /**
          * List Assets
-         * @description List the assets the member may see, newest first.
+         * @description List the assets the member may see; without a selection all of them, newest first.
          */
         get: operations["list_assets_api_v1_orgs__org_id__assets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/assets/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count Assets
+         * @description Count the assets of a selection that the member may see.
+         */
+        get: operations["count_assets_api_v1_orgs__org_id__assets_count_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1028,6 +1048,26 @@ export interface paths {
          * @description Stream the original file from its source after checking access again.
          */
         get: operations["download_asset_api_v1_orgs__org_id__assets__asset_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/assets/{asset_id}/neighbors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset Neighbors
+         * @description Return the assets before and after an asset in a selection.
+         */
+        get: operations["asset_neighbors_api_v1_orgs__org_id__assets__asset_id__neighbors_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2984,6 +3024,14 @@ export interface components {
          */
         AppOrigin: "config" | "database";
         /**
+         * AssetCountOut
+         * @description The number of files in a library list.
+         */
+        AssetCountOut: {
+            /** Count */
+            count: number;
+        };
+        /**
          * AssetDetailOut
          * @description An asset with its metadata and description.
          */
@@ -3063,6 +3111,16 @@ export interface components {
             width: number | null;
         };
         /**
+         * AssetNeighborsOut
+         * @description The files before and after a file in a library list.
+         */
+        AssetNeighborsOut: {
+            /** Next */
+            next: string | null;
+            /** Previous */
+            previous: string | null;
+        };
+        /**
          * AssetOut
          * @description An asset record.
          */
@@ -3127,6 +3185,12 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /**
+         * AssetSort
+         * @description Order of a list of assets; the date is the capture time or the best other date.
+         * @enum {string}
+         */
+        AssetSort: "newest" | "oldest" | "date" | "name";
         /**
          * AssetStatus
          * @description Lifecycle of an asset record.
@@ -7235,10 +7299,19 @@ export interface operations {
     list_assets_api_v1_orgs__org_id__assets_get: {
         parameters: {
             query?: {
+                captured_from?: string | null;
+                captured_to?: string | null;
+                media?: components["schemas"]["MediaKind"] | null;
+                orientation?: components["schemas"]["Orientation"] | null;
+                source_id?: string | null;
+                collection_id?: string | null;
+                event_id?: string | null;
+                person_id?: string | null;
+                favorites?: boolean;
+                status?: components["schemas"]["AssetStatus"] | null;
+                sort?: components["schemas"]["AssetSort"];
                 limit?: number;
                 cursor?: string | null;
-                source_id?: string | null;
-                status?: components["schemas"]["AssetStatus"] | null;
             };
             header?: never;
             path: {
@@ -7255,6 +7328,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    count_assets_api_v1_orgs__org_id__assets_count_get: {
+        parameters: {
+            query?: {
+                captured_from?: string | null;
+                captured_to?: string | null;
+                media?: components["schemas"]["MediaKind"] | null;
+                orientation?: components["schemas"]["Orientation"] | null;
+                source_id?: string | null;
+                collection_id?: string | null;
+                event_id?: string | null;
+                person_id?: string | null;
+                favorites?: boolean;
+                status?: components["schemas"]["AssetStatus"] | null;
+                sort?: components["schemas"]["AssetSort"];
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCountOut"];
                 };
             };
             /** @description Validation Error */
@@ -7395,6 +7511,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    asset_neighbors_api_v1_orgs__org_id__assets__asset_id__neighbors_get: {
+        parameters: {
+            query?: {
+                captured_from?: string | null;
+                captured_to?: string | null;
+                media?: components["schemas"]["MediaKind"] | null;
+                orientation?: components["schemas"]["Orientation"] | null;
+                source_id?: string | null;
+                collection_id?: string | null;
+                event_id?: string | null;
+                person_id?: string | null;
+                favorites?: boolean;
+                status?: components["schemas"]["AssetStatus"] | null;
+                sort?: components["schemas"]["AssetSort"];
+            };
+            header?: never;
+            path: {
+                asset_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetNeighborsOut"];
+                };
             };
             /** @description Validation Error */
             422: {

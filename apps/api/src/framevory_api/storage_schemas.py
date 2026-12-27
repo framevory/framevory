@@ -1,10 +1,17 @@
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
 
+from framevory.assets.filters import (
+    AssetFilters,
+    AssetSelection,
+    AssetSort,
+    MediaKind,
+    Orientation,
+)
 from framevory.assets.models import AssetStatus
 from framevory.collections.models import CollectionColor
 from framevory.config.schema import BucketName, EntraTenant
@@ -193,6 +200,69 @@ class AssetPage(ApiModel):
 
     items: list[AssetOut]
     next_cursor: UUID | None
+
+
+class CapturedRange(ApiModel):
+    """The first and the last day of an asset date, both optional."""
+
+    captured_from: date | None = None
+    captured_to: date | None = None
+
+    @model_validator(mode="after")
+    def _check_dates(self) -> Self:
+        """Refuse a date range that ends before it starts."""
+        if self.captured_from and self.captured_to and self.captured_from > self.captured_to:
+            raise ValueError("captured_from must not be after captured_to")
+        return self
+
+
+class AssetSelectionQuery(CapturedRange):
+    """The files of a library list and their order; dates are inclusive UTC days."""
+
+    media: MediaKind | None = None
+    orientation: Orientation | None = None
+    source_id: UUID | None = None
+    collection_id: UUID | None = None
+    event_id: UUID | None = None
+    person_id: UUID | None = None
+    favorites: bool = False
+    status: AssetStatus | None = None
+    sort: AssetSort = AssetSort.NEWEST
+
+    def domain(self) -> AssetSelection:
+        """Return the selection as the asset service takes it."""
+        filters = AssetFilters(
+            media=self.media,
+            orientation=self.orientation,
+            captured_from=self.captured_from,
+            captured_to=self.captured_to,
+            source_ids=(self.source_id,) if self.source_id else (),
+            collection_id=self.collection_id,
+            event_id=self.event_id,
+            person_id=self.person_id,
+            favorites=self.favorites,
+        )
+        return AssetSelection(filters, self.status, self.sort)
+
+
+class AssetListQuery(AssetSelectionQuery):
+    """A page of a library list; the cursor is the last file of the page before."""
+
+    limit: int = Field(default=50, ge=1, le=200)
+    cursor: UUID | None = None
+
+
+class AssetCountOut(ApiModel):
+    """The number of files in a library list."""
+
+    count: int
+
+
+class AssetNeighborsOut(ApiModel):
+    """The files before and after a file in a library list."""
+
+    previous: UUID | None
+    next: UUID | None
 
 
 class UploadStorageType(StrEnum):

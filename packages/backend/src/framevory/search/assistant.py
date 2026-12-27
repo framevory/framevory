@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from framevory.ai.gateway import AiGateway
 from framevory.ai.ports import GenerateRequest, Message, Tool, ToolCall
+from framevory.assets.filters import AssetFilters, MediaKind, Orientation
 from framevory.assets.models import Asset
 from framevory.common.clock import utcnow
 from framevory.common.errors import NotFoundError
@@ -22,7 +23,6 @@ from framevory.jobs.models import Job
 from framevory.media.video_text import clock
 from framevory.orgs.access import OrgAccess
 from framevory.search.models import AssistantConversation, AssistantMessage
-from framevory.search.query import MediaKind, Orientation, SearchFilters
 from framevory.search.service import SearchHit, SearchRequest, SearchService, conditions
 
 TOOL_NAME = "search_assets"
@@ -335,7 +335,7 @@ class AssistantService:
             access,
             SearchRequest(
                 query=arguments.query,
-                filters=SearchFilters(
+                filters=AssetFilters(
                     media=filters.media,
                     orientation=filters.orientation,
                     captured_from=filters.captured_from,
@@ -357,7 +357,7 @@ class AssistantService:
         if not ids:
             return {}
         rows = await db.scalars(
-            select(Asset).where(*conditions(access, SearchFilters()), Asset.id.in_(list(ids)))
+            select(Asset).where(*conditions(access, AssetFilters()), Asset.id.in_(list(ids)))
         )
         return {asset.id: asset for asset in rows}
 

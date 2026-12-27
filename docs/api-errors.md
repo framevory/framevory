@@ -130,7 +130,7 @@ response does not show whether a resource exists in another organization.
 | 422 | `ai_capability_unsupported` | The AI provider cannot do this task. |
 | 422 | `ai_input_unsupported` | The AI provider does not accept this input, for example an image format. |
 | 422 | `ai_input_too_large` | The input is larger than `max_input_bytes` of the task. |
-| 422 | `invalid_cursor` | The cursor belongs to another search. Start the search again. |
+| 422 | `invalid_cursor` | The cursor belongs to another search, or the member cannot see its file any more. Start again with the first page. |
 | 422 | `unknown_group` | A group does not exist in the organization. |
 | 422 | `groups_need_restriction` | Only a restricted collection has groups. |
 | 422 | `share_too_long` | The link lasts longer than the organization policy allows. |
