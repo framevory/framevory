@@ -270,7 +270,11 @@ export interface paths {
          */
         put: operations["set_ai_policy_api_v1_admin_providers_policy_put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Ai Policy
+         * @description Return to the policy of the configuration file.
+         */
+        delete: operations["delete_ai_policy_api_v1_admin_providers_policy_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5971,6 +5975,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    delete_ai_policy_api_v1_admin_providers_policy_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -286,6 +286,10 @@ async def test_the_mode_must_fit_every_provider_in_use(
     assert (body["mode"], body["policy_origin"]) == ("hybrid", "database")
     assert body["org_providers"] == ["ollama"]
     assert body["org_endpoints"] == ["http://127.0.0.1:11434"]
+    assert (await root.delete("admin/providers/policy")).status_code == 204
+    assert (await root.delete("admin/providers/policy")).status_code == 404
+    body = (await root.get("admin/providers")).json()
+    assert (body["mode"], body["policy_origin"]) == ("external", "config")
 
 
 @pytest.mark.parametrize("ai_app", [{"editable": False}], indirect=True)
@@ -342,5 +346,6 @@ async def test_only_instance_admins_change_ai_settings(
         await client.put(f"{path}/tasks/vision", json=choice),
         await client.delete(f"{path}/tasks/vision"),
         await client.put(f"{path}/policy", json={"mode": "hybrid", "allow_org_overrides": True}),
+        await client.delete(f"{path}/policy"),
     ):
         assert response.status_code == 403

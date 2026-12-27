@@ -264,6 +264,12 @@ async def set_ai_policy(
     return await _instance_ai(services, db)
 
 
+@router.delete("/admin/providers/policy", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_ai_policy(admin: InstanceAdmin, services: ServicesDep, db: Db) -> None:
+    """Return to the policy of the configuration file."""
+    await services.ai.editor.delete_policy(db, admin.user_id)
+
+
 @router.post("/admin/providers/{task}/test")
 async def test_instance_provider(
     task: AiTask, admin: InstanceAdmin, services: ServicesDep, db: Db

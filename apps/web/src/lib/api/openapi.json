@@ -7593,6 +7593,19 @@
       }
     },
     "/api/v1/admin/providers/policy": {
+      "delete": {
+        "description": "Return to the policy of the configuration file.",
+        "operationId": "delete_ai_policy_api_v1_admin_providers_policy_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Ai Policy",
+        "tags": [
+          "ai"
+        ]
+      },
       "put": {
         "description": "Set where inference may run and what organizations may choose.",
         "operationId": "set_ai_policy_api_v1_admin_providers_policy_put",

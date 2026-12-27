@@ -224,6 +224,18 @@ class InstanceAiEditor:
         )
         await db.flush()
 
+    async def delete_policy(self, db: AsyncSession, actor_id: UUID) -> None:
+        """Remove the stored policy; the one of the configuration file applies again."""
+        await self._begin(db)
+        stored = await db.get(AiInstancePolicy, POLICY_ID)
+        if stored is None:
+            raise NotFoundError("The policy is not stored")
+        await db.delete(stored)
+        await db.flush()
+        instance = await self._instance.read(db)
+        _check_mode(instance, instance.policy.mode)
+        await self._record(db, actor_id, "ai.policy.delete", "instance")
+
     async def _begin(self, db: AsyncSession) -> InstanceAi:
         """Refuse changes of locked settings, then serialize the others."""
         if not self._instance.editable:
