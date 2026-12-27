@@ -33,7 +33,7 @@ export function FavoritesPage() {
             }
             empty={
               <EmptyState
-                icon={<Star aria-hidden className="size-10 text-neutral-400" />}
+                icon={<Star aria-hidden className="size-6" />}
                 title={t("favorites.emptyTitle")}
               >
                 {t("favorites.empty")}

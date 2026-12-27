@@ -70,7 +70,10 @@ describe("library", () => {
     ]);
     const link = await screen.findByRole("link", { name: "beach.jpg" });
     expect(link).toHaveAttribute("href", `/app/studio/assets/${id}`);
-    expect(link.querySelector("img")).toHaveAttribute("src", `${ASSETS}/${id}/thumbnail?v=1`);
+    expect(link.closest("[role=gridcell]")?.querySelector("img")).toHaveAttribute(
+      "src",
+      `${ASSETS}/${id}/thumbnail?v=1`,
+    );
     expect(screen.getByText("Processing")).toBeInTheDocument();
   });
 

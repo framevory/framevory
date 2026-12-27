@@ -89,10 +89,10 @@ function AccessForm({
         }),
       ),
     onSuccess: async () => {
+      onDone();
       await queryClient.invalidateQueries({ queryKey: ["collection-access", organization.id] });
       await queryClient.invalidateQueries({ queryKey: ["collection", organization.id] });
       await queryClient.invalidateQueries({ queryKey: ["collections", organization.id] });
-      onDone();
     },
   });
   return (
@@ -115,19 +115,13 @@ function AccessForm({
         />
         <span>
           <span className="block font-medium">{t("collections.restrict")}</span>
-          <span className="text-neutral-600 dark:text-neutral-300">
-            {t("collections.restrictHint")}
-          </span>
+          <span className="text-muted">{t("collections.restrictHint")}</span>
         </span>
       </label>
       {restricted && (
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">{t("collections.groups")}</legend>
-          {groups.length === 0 && (
-            <p className="text-sm text-neutral-600 dark:text-neutral-300">
-              {t("collections.noGroups")}
-            </p>
-          )}
+          {groups.length === 0 && <p className="text-sm text-muted">{t("collections.noGroups")}</p>}
           {groups.map((group) => (
             <label key={group.id} className="flex items-center gap-2 text-sm">
               <input

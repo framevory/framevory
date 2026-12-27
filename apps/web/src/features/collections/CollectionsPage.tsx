@@ -1,19 +1,16 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 import { Images, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Dialog } from "../../components/Dialog";
 import { Alert, Button, EmptyState, PageHeader, Spinner } from "../../components/ui";
-import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import type { Organization } from "../../lib/session";
 import { AlbumGrid } from "../library/Albums";
-import { NameForm, type NameValues } from "../library/NameForm";
 import { OrgPage } from "../library/OrgPage";
 import { CollectionCard } from "./CollectionCard";
 import { useCollections } from "./collections";
+import { CreateCollection } from "./CreateCollection";
 
 /** Collections of the organization; editors create new ones. */
 export function CollectionsPage() {
@@ -60,7 +57,7 @@ function Collections({ organization }: { organization: Organization }) {
       {collections.isError && <Alert>{errorMessage(collections.error, t)}</Alert>}
       {collections.data?.length === 0 && (
         <EmptyState
-          icon={<Images aria-hidden className="size-10 text-neutral-400" />}
+          icon={<Images aria-hidden className="size-6" />}
           title={t("collections.emptyTitle")}
         >
           {editor ? t("collections.emptyEditor") : t("collections.emptyViewer")}
@@ -78,46 +75,5 @@ function Collections({ organization }: { organization: Organization }) {
         </AlbumGrid>
       )}
     </>
-  );
-}
-
-/** Dialog that creates a collection and opens it. */
-function CreateCollection({
-  organization,
-  onClose,
-}: {
-  organization: Organization;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const create = useMutation({
-    mutationFn: (body: NameValues) =>
-      unwrap(
-        api.POST("/api/v1/orgs/{org_id}/collections", {
-          params: { path: { org_id: organization.id } },
-          body,
-        }),
-      ),
-    onSuccess: async (collection) => {
-      await queryClient.invalidateQueries({ queryKey: ["collections", organization.id] });
-      await navigate({
-        to: "/app/$orgSlug/collections/$collectionId",
-        params: { orgSlug: organization.slug, collectionId: collection.id },
-      });
-    },
-  });
-  return (
-    <Dialog title={t("collections.create")} onClose={onClose}>
-      <NameForm
-        submitLabel={t("collections.createSubmit")}
-        busy={create.isPending}
-        error={create.error}
-        onSubmit={(values) => {
-          create.mutate(values);
-        }}
-      />
-    </Dialog>
   );
 }

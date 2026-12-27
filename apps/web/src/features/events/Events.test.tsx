@@ -49,7 +49,11 @@ describe("events", () => {
     await screen.findByRole("link", { name: "Summer party" });
     fireEvent.click(screen.getByRole("link", { name: "Suggestions" }));
     expect(await screen.findByRole("link", { name: "Harbour" })).toBeInTheDocument();
-    expect(screen.getByText("Suggested")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Suggestions" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Confirmed" })).not.toHaveAttribute("aria-current");
 
     fireEvent.click(screen.getByRole("button", { name: "Confirm Harbour" }));
     const dialog = screen.getByRole("dialog", { name: "Confirm the event" });

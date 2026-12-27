@@ -1,16 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { ArrowLeft, CalendarDays, Check, Pencil, Share2, Trash2, X } from "lucide-react";
+import { CalendarDays, Check, Link2, Pencil, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { BACK_LINK, BackLabel } from "../../components/BackLink";
 import { Dialog } from "../../components/Dialog";
+import { Menu, type MenuItem } from "../../components/Menu";
+import { State } from "../../components/State";
 import { Alert, Button, EmptyState, PageHeader, Spinner } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { usePolicies } from "../../lib/policies";
 import type { Organization } from "../../lib/session";
-import { Badge } from "../library/Albums";
 import { AssetFeed, PAGE_SIZE } from "../library/AssetFeed";
 import { NameForm, type NameValues } from "../library/NameForm";
 import { OrgPage } from "../library/OrgPage";
@@ -49,10 +51,9 @@ function EventView({ organization, eventId }: { organization: Organization; even
         to="/app/$orgSlug/events"
         params={{ orgSlug: organization.slug }}
         search={event.data?.status === "suggested" ? { status: "suggested" } : {}}
-        className="mb-4 inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline dark:text-indigo-400"
+        className={BACK_LINK}
       >
-        <ArrowLeft aria-hidden className="size-4" />
-        {t("events.back")}
+        <BackLabel>{t("events.back")}</BackLabel>
       </Link>
       {event.isPending && <Spinner label={t("common.loading")} />}
       {event.isError && <Alert>{errorMessage(event.error, t)}</Alert>}
@@ -119,12 +120,35 @@ function EventContent({ organization, event }: { organization: Organization; eve
       await refresh();
     },
   });
+  const actions: MenuItem[] = [];
+  if (editor) {
+    actions.push({
+      key: "edit",
+      label: t("common.edit"),
+      icon: <Pencil aria-hidden className="size-4" />,
+      onSelect: () => {
+        setPanel("edit");
+      },
+    });
+  }
+  if (event.can_delete) {
+    actions.push({
+      key: "delete",
+      label: t("common.delete"),
+      icon: <Trash2 aria-hidden className="size-4" />,
+      danger: true,
+      onSelect: () => {
+        if (globalThis.confirm(t("events.confirmDelete", { name: event.name }))) remove.mutate();
+      },
+    });
+  }
   const failure = dismiss.error ?? remove.error ?? removeAsset.error;
 
   return (
     <>
       <PageHeader
         title={event.name}
+        intro={eventFacts(event, t, i18n.language)}
         actions={
           <div className="flex flex-wrap gap-2">
             {editor && event.status === "suggested" && (
@@ -156,49 +180,23 @@ function EventContent({ organization, event }: { organization: Organization; eve
                   setPanel("share");
                 }}
               >
-                <Share2 aria-hidden className="size-4" />
+                <Link2 aria-hidden className="size-4" />
                 {t("sharing.share")}
               </Button>
             )}
-            {editor && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setPanel("edit");
-                }}
-              >
-                <Pencil aria-hidden className="size-4" />
-                {t("common.edit")}
-              </Button>
-            )}
-            {event.can_delete && (
-              <Button
-                variant="danger"
-                busy={remove.isPending}
-                onClick={() => {
-                  if (globalThis.confirm(t("events.confirmDelete", { name: event.name })))
-                    remove.mutate();
-                }}
-              >
-                <Trash2 aria-hidden className="size-4" />
-                {t("common.delete")}
-              </Button>
-            )}
+            {actions.length > 0 && <Menu label={t("common.more")} items={actions} />}
           </div>
         }
       />
       <div className="space-y-6">
-        <div className="space-y-2">
-          <p className="text-sm text-neutral-600 dark:text-neutral-300">
-            {eventFacts(event, t, i18n.language)}
-          </p>
-          {!confirmed && <Badge>{t(`events.statuses.${event.status}`)}</Badge>}
-          {event.description && (
-            <p className="max-w-3xl whitespace-pre-line text-sm text-neutral-600 dark:text-neutral-300">
-              {event.description}
-            </p>
-          )}
-        </div>
+        {!confirmed && (
+          <State tone={event.status === "suggested" ? "warning" : "off"}>
+            {t(`events.statuses.${event.status}`)}
+          </State>
+        )}
+        {event.description && (
+          <p className="max-w-2xl whitespace-pre-line text-sm">{event.description}</p>
+        )}
         {failure && <Alert>{errorMessage(failure, t)}</Alert>}
         <AssetFeed
           organization={organization}
@@ -214,7 +212,7 @@ function EventContent({ organization, event }: { organization: Organization; eve
           }
           empty={
             <EmptyState
-              icon={<CalendarDays aria-hidden className="size-10 text-neutral-400" />}
+              icon={<CalendarDays aria-hidden className="size-6" />}
               title={t("events.noAssetsTitle")}
             >
               {t("events.noAssets")}
@@ -226,7 +224,7 @@ function EventContent({ organization, event }: { organization: Organization; eve
                   <button
                     type="button"
                     tabIndex={focusable ? 0 : -1}
-                    className="mt-1 inline-flex items-center gap-1 rounded px-1 text-xs text-neutral-600 hover:bg-neutral-100 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-indigo-600 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                    className="mt-1 -ml-1 inline-flex items-center gap-1 rounded-md px-1 text-xs text-muted hover:bg-hover hover:text-ink"
                     aria-label={t("events.removeAsset", { name: asset.name })}
                     onClick={() => {
                       removeAsset.mutate(asset.id);

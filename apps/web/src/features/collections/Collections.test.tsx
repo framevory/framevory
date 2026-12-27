@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { App } from "../../app/App";
 import { assetOut, collectionOut, mockApi, ORGANIZATION, POLICIES, USER } from "../../test/mockApi";
 import { expectAccessible } from "../../test/axe";
+import { selectAction } from "../../test/menu";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
 const ID = "0190a000-0000-7000-8000-0000000000c1";
@@ -44,7 +45,8 @@ describe("collections", () => {
     expect(within(list).getByText("2 items")).toBeInTheDocument();
     expect(within(list).getByText("Restricted")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "New collection" }));
+    const page = within(screen.getByRole("main"));
+    fireEvent.click(page.getByRole("button", { name: "New collection" }));
     const dialog = screen.getByRole("dialog", { name: "New collection" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Create collection" }));
     expect(await within(dialog).findByText("Enter 1 to 200 characters.")).toBeInTheDocument();
@@ -82,7 +84,7 @@ describe("collections", () => {
         new Response(null, { status: 204 }),
     });
     expect(await screen.findByRole("grid", { name: "Launch" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Access" }));
+    await selectAction("More actions", "Access");
     const dialog = await screen.findByRole("dialog", { name: "Access to Launch" });
     fireEvent.click(
       await within(dialog).findByRole("checkbox", { name: /Restrict this collection/ }),

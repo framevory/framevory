@@ -3,12 +3,13 @@ import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Alert, Button, Card, Field, Textarea } from "../../components/ui";
+import { Alert, Button, Field, Textarea } from "../../components/ui";
 import { ApiProblem, api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
 import type { Organization } from "../../lib/session";
 import type { AssetDetail } from "./assets";
+import { PanelSection } from "./PanelSection";
 
 const MAX_CAPTION = 2000;
 
@@ -55,12 +56,13 @@ export function CaptionCard({
 
   if (draft === undefined) {
     return (
-      <Card
+      <PanelSection
         title={t("caption.title")}
         actions={
           editor && (
             <Button
               variant="ghost"
+              className="-mr-3.5"
               onClick={() => {
                 save.reset();
                 setRevision(asset.revision);
@@ -76,21 +78,21 @@ export function CaptionCard({
       >
         {asset.caption ? (
           <div className="space-y-2 text-sm">
-            <p className="whitespace-pre-line">{asset.caption}</p>
+            <p className="whitespace-pre-line text-ink">{asset.caption}</p>
             {asset.caption_at && (
-              <p className="text-xs text-neutral-500">
+              <p className="text-xs text-muted">
                 {t("caption.changed", { date: formatDateTime(asset.caption_at, i18n.language) })}
               </p>
             )}
           </div>
         ) : (
-          <p className="text-sm text-neutral-500">{t("caption.none")}</p>
+          <p className="text-sm text-muted">{t("caption.none")}</p>
         )}
-      </Card>
+      </PanelSection>
     );
   }
   return (
-    <Card title={t("caption.title")}>
+    <PanelSection title={t("caption.title")}>
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -147,6 +149,6 @@ export function CaptionCard({
           </Button>
         </div>
       </form>
-    </Card>
+    </PanelSection>
   );
 }

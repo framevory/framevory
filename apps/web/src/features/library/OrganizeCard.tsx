@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { X } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { Plus, X } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Alert, Button, Card, Select } from "../../components/ui";
+import { Alert, Button, Select } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { usePolicies } from "../../lib/policies";
@@ -12,6 +12,7 @@ import type { Organization } from "../../lib/session";
 import { useCollections } from "../collections/collections";
 import { usePeople } from "../people/PeoplePage";
 import type { AssetDetail } from "./assets";
+import { PanelSection } from "./PanelSection";
 
 interface Ref {
   id: string;
@@ -20,7 +21,7 @@ interface Ref {
 
 type Change = { kind: "collection" | "event" | "person"; id: string; add: boolean };
 
-/** Chips with remove buttons and a picker that adds one more. */
+/** Names with remove buttons, and a picker that adds one more on request. */
 function RefList({
   label,
   refs,
@@ -39,75 +40,119 @@ function RefList({
   busy: boolean;
 }) {
   const { t } = useTranslation();
-  const pickerId = useId();
-  const [picked, setPicked] = useState("");
+  const [adding, setAdding] = useState(false);
   const present = new Set(refs.map((ref) => ref.id));
   const free = (choices ?? []).filter((choice) => !present.has(choice.id));
   return (
-    <div className="space-y-2">
-      <h3 className="text-xs font-medium uppercase text-neutral-500">{label}</h3>
-      {refs.length === 0 && <p className="text-sm text-neutral-500">{t("organize.none")}</p>}
-      {refs.length > 0 && (
-        <ul className="flex flex-wrap gap-1">
-          {refs.map((ref) => (
-            <li
-              key={ref.id}
-              className="inline-flex items-center gap-1 rounded-full bg-neutral-100 py-0.5 pl-2 pr-1 text-xs dark:bg-neutral-800"
-            >
-              {link(ref)}
-              {canChange && (
-                <button
-                  type="button"
-                  className="rounded-full p-0.5 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-indigo-600 dark:hover:bg-neutral-700"
-                  aria-label={t("organize.remove", { name: ref.name, list: label })}
-                  onClick={() => {
-                    onChange(ref.id, false);
-                  }}
-                >
-                  <X aria-hidden className="size-3" />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {canChange && free.length > 0 && (
-        <form
-          className="flex gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!picked) return;
-            onChange(picked, true);
-            setPicked("");
-          }}
-        >
-          <label htmlFor={pickerId} className="sr-only">
-            {t("organize.pick", { list: label })}
-          </label>
-          <Select
-            id={pickerId}
-            value={picked}
-            onChange={(event) => {
-              setPicked(event.target.value);
+    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 text-sm">
+      <h3 className="py-1 text-muted">{label}</h3>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {refs.length === 0 && !canChange && <p className="py-1">{t("organize.none")}</p>}
+        {refs.length > 0 && (
+          <ul className="contents">
+            {refs.map((ref) => (
+              <li
+                key={ref.id}
+                className="inline-flex max-w-full items-center gap-1 rounded-md bg-hover px-2 py-1 text-xs font-medium text-ink"
+              >
+                {link(ref)}
+                {canChange && (
+                  <button
+                    type="button"
+                    className="-mr-1 rounded-sm p-0.5 text-muted hover:text-ink"
+                    aria-label={t("organize.remove", { name: ref.name, list: label })}
+                    onClick={() => {
+                      onChange(ref.id, false);
+                    }}
+                  >
+                    <X aria-hidden className="size-3" />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canChange && (free.length > 0 || refs.length === 0) && !adding && (
+          <button
+            type="button"
+            aria-label={t("organize.pick", { list: label })}
+            disabled={busy || free.length === 0}
+            className="inline-flex items-center gap-1 rounded-md border border-dashed border-line-strong px-2 py-0.75 text-xs font-medium text-muted hover:not-disabled:border-muted hover:not-disabled:text-ink disabled:cursor-not-allowed disabled:opacity-55"
+            onClick={() => {
+              setAdding(true);
             }}
           >
-            <option value="">{t("organize.pick", { list: label })}</option>
-            {free.map((choice) => (
-              <option key={choice.id} value={choice.id}>
-                {choice.name}
-              </option>
-            ))}
-          </Select>
-          <Button type="submit" variant="secondary" busy={busy} disabled={!picked}>
+            <Plus aria-hidden className="size-3" />
             {t("organize.add")}
-          </Button>
-        </form>
+          </button>
+        )}
+      </div>
+      {adding && (
+        <RefPicker
+          label={t("organize.pick", { list: label })}
+          choices={free}
+          onCancel={() => {
+            setAdding(false);
+          }}
+          onPick={(id) => {
+            setAdding(false);
+            onChange(id, true);
+          }}
+        />
       )}
     </div>
   );
 }
 
-const CHIP_LINK = "hover:underline focus-visible:outline-2 focus-visible:outline-indigo-600";
+/** Form that adds one of the choices. */
+function RefPicker({
+  label,
+  choices,
+  onPick,
+  onCancel,
+}: {
+  label: string;
+  choices: readonly Ref[];
+  onPick: (id: string) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const [picked, setPicked] = useState("");
+  return (
+    <form
+      className="col-span-2 mt-2 flex flex-wrap gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (picked) onPick(picked);
+      }}
+    >
+      <Select
+        autoFocus
+        aria-label={label}
+        className="min-w-0 flex-1 basis-40"
+        value={picked}
+        onChange={(event) => {
+          setPicked(event.target.value);
+        }}
+      >
+        <option value="">{label}</option>
+        {choices.map((choice) => (
+          <option key={choice.id} value={choice.id}>
+            {choice.name}
+          </option>
+        ))}
+      </Select>
+      <Button type="submit" disabled={!picked}>
+        {t("organize.add")}
+      </Button>
+      <Button variant="ghost" onClick={onCancel}>
+        {t("common.cancel")}
+      </Button>
+    </form>
+  );
+}
+
+const CHIP_LINK = "truncate hover:underline";
 
 /** Collections, events and people of an asset; editors change them here. */
 export function OrganizeCard({
@@ -172,8 +217,8 @@ export function OrganizeCard({
   const busy = (kind: Change["kind"]) => change.isPending && change.variables.kind === kind;
 
   return (
-    <Card title={t("organize.title")}>
-      <div className="space-y-5">
+    <PanelSection title={t("organize.title")}>
+      <div className="space-y-3">
         {change.isError && <Alert>{errorMessage(change.error, t)}</Alert>}
         <RefList
           label={t("nav.collections")}
@@ -235,6 +280,6 @@ export function OrganizeCard({
           />
         )}
       </div>
-    </Card>
+    </PanelSection>
   );
 }

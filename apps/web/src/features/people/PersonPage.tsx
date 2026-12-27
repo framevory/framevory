@@ -1,7 +1,8 @@
 import { Link, useParams } from "@tanstack/react-router";
-import { ArrowLeft, Contact } from "lucide-react";
+import { Contact } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { BACK_LINK, BackLabel } from "../../components/BackLink";
 import { Alert, EmptyState, PageHeader, Spinner } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
@@ -29,13 +30,8 @@ function PersonView({ organization, personId }: { organization: Organization; pe
   const people = usePeople(organization.id, enabled);
   const person = people.data?.find((item) => item.id === personId);
   const back = (
-    <Link
-      to="/app/$orgSlug/people"
-      params={{ orgSlug: organization.slug }}
-      className="mb-4 inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline dark:text-indigo-400"
-    >
-      <ArrowLeft aria-hidden className="size-4" />
-      {t("people.back")}
+    <Link to="/app/$orgSlug/people" params={{ orgSlug: organization.slug }} className={BACK_LINK}>
+      <BackLabel>{t("people.back")}</BackLabel>
     </Link>
   );
   if (policies.isPending || (enabled && people.isPending)) {
@@ -65,7 +61,10 @@ function PersonView({ organization, personId }: { organization: Organization; pe
   return (
     <>
       {back}
-      <PageHeader title={person.name} />
+      <PageHeader
+        title={person.name}
+        intro={t("collections.count", { count: person.asset_count })}
+      />
       <AssetFeed
         organization={organization}
         queryKey={["assets", organization.id, "person", person.id]}
@@ -83,7 +82,7 @@ function PersonView({ organization, personId }: { organization: Organization; pe
         }
         empty={
           <EmptyState
-            icon={<Contact aria-hidden className="size-10 text-neutral-400" />}
+            icon={<Contact aria-hidden className="size-6" />}
             title={t("people.noAssetsTitle")}
           >
             {t("people.noAssets")}

@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { Dialog } from "../../components/Dialog";
+import { Menu } from "../../components/Menu";
 import {
   Alert,
   Button,
@@ -78,6 +79,7 @@ function People({ organization }: { organization: Organization }) {
     <>
       <PageHeader
         title={t("nav.people")}
+        intro={t("people.privacy")}
         actions={
           admin &&
           enabled && (
@@ -93,10 +95,9 @@ function People({ organization }: { organization: Organization }) {
         }
       />
       <div className="space-y-4">
-        <Alert tone="info">{t("people.privacy")}</Alert>
         {!enabled && (
           <EmptyState
-            icon={<Contact aria-hidden className="size-10 text-neutral-400" />}
+            icon={<Contact aria-hidden className="size-6" />}
             title={t("people.offTitle")}
           >
             {admin ? t("people.offAdmin") : t("people.off")}
@@ -107,52 +108,59 @@ function People({ organization }: { organization: Organization }) {
         {remove.isError && <Alert>{errorMessage(remove.error, t)}</Alert>}
         {people.data?.length === 0 && (
           <EmptyState
-            icon={<Contact aria-hidden className="size-10 text-neutral-400" />}
+            icon={<Contact aria-hidden className="size-6" />}
             title={t("people.emptyTitle")}
           >
             {admin ? t("people.emptyAdmin") : t("people.empty")}
           </EmptyState>
         )}
         {people.data && people.data.length > 0 && (
-          <Card>
-            <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
+          <Card flush>
+            <ul className="divide-y divide-line text-sm">
               {people.data.map((person) => (
-                <li key={person.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
+                <li
+                  key={person.id}
+                  className="flex min-h-13 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2"
+                >
                   <Link
                     to="/app/$orgSlug/people/$personId"
                     params={{ orgSlug: organization.slug, personId: person.id }}
-                    className="min-w-0 flex-1 truncate font-medium text-indigo-700 hover:underline dark:text-indigo-300"
+                    className="min-w-0 flex-1 truncate font-medium text-ink hover:underline"
                   >
                     {person.name}
                   </Link>
                   {person.directory_ref && (
-                    <span className="text-xs text-neutral-500">{person.directory_ref}</span>
+                    <span className="text-xs text-muted">{person.directory_ref}</span>
                   )}
-                  <span className="text-neutral-500 tabular-nums">
+                  <span className="text-muted tabular-nums">
                     {t("collections.count", { count: person.asset_count })}
                   </span>
                   {admin && (
-                    <>
-                      <Button
-                        variant="ghost"
-                        aria-label={t("people.editName", { name: person.name })}
-                        onClick={() => {
-                          setEditing(person);
-                        }}
-                      >
-                        <Pencil aria-hidden className="size-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        aria-label={t("people.deleteName", { name: person.name })}
-                        onClick={() => {
-                          if (globalThis.confirm(t("people.confirmDelete", { name: person.name })))
-                            remove.mutate(person.id);
-                        }}
-                      >
-                        <Trash2 aria-hidden className="size-4" />
-                      </Button>
-                    </>
+                    <Menu
+                      label={t("people.actionsFor", { name: person.name })}
+                      items={[
+                        {
+                          key: "edit",
+                          label: t("common.edit"),
+                          icon: <Pencil aria-hidden className="size-4" />,
+                          onSelect: () => {
+                            setEditing(person);
+                          },
+                        },
+                        {
+                          key: "delete",
+                          label: t("common.delete"),
+                          icon: <Trash2 aria-hidden className="size-4" />,
+                          danger: true,
+                          onSelect: () => {
+                            if (
+                              globalThis.confirm(t("people.confirmDelete", { name: person.name }))
+                            )
+                              remove.mutate(person.id);
+                          },
+                        },
+                      ]}
+                    />
                   )}
                 </li>
               ))}
