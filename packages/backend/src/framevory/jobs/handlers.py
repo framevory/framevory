@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import timedelta
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from framevory.ai.wiring import AiServices
@@ -35,6 +36,8 @@ from framevory.sources.schedule import SourceScheduler
 from framevory.sources.service import SourceService
 from framevory.sources.sync import SourceSyncer
 from framevory.storage.managed import ManagedStore
+from framevory.updates.releases import CHECK_KIND, ReleaseFeed, UpdateCheck
+from framevory.updates.settings import UpdateSettingsLoader
 from framevory.uploads.move import MOVE_KIND, StoredUploadDelete, UploadMover
 from framevory.uploads.stores import DELETE_KIND, UploadStores
 from framevory.uploads.verify import UploadVerifier
@@ -57,6 +60,7 @@ class HandlerContext:
     ai: AiServices
     connectors: Connectors
     quotas: QuotaService
+    http: httpx.AsyncClient
 
 
 def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
@@ -107,6 +111,11 @@ def build_handlers(context: HandlerContext) -> dict[str, JobHandler]:
         SNAPSHOT_KIND: StorageSnapshots(factory),
         EXPORT_KIND: OrganizationExporter(factory, managed, stores),
         EXPIRE_KIND: ExportExpiry(factory, managed),
+        CHECK_KIND: UpdateCheck(
+            factory,
+            ReleaseFeed(context.http, config.updates),
+            UpdateSettingsLoader(config.updates),
+        ),
         PURGE_KIND: OrganizationPurge(factory, managed, stores, context.audit),
         CLEANUP_KIND: DerivativeCleanup(managed),
         INDEX_KIND: AssetIndexer(

@@ -435,6 +435,33 @@ Instance admins see on **Settings > Health** the state and response time of the 
 and managed storage, and the AI provider of each task. The pages **Health** and **Activity** show
 error codes, not file content or secrets.
 
+## Updates
+
+**Settings > Updates** shows the installed version, the newest version and the
+last updates to instance admins. When a new version exists, the sidebar shows **Upgrade**.
+
+1. Select **Upgrade**. The window shows both versions and what is new.
+2. Enter your password and select **Upgrade now**. A page shows each step.
+3. Wait until the page opens Framevory. Nobody can use Framevory for approximately one
+   minute while the new version starts.
+
+Framevory makes a copy of the database first. If the new version does not start, the old
+version comes back with your data. An admin who signs in without a password needs a sign-in
+of the last 10 minutes instead of the password.
+
+| Setting | Default | What it does |
+|---|---|---|
+| **Look for new versions** | On | Framevory asks GitHub one time each day. The request holds no data about the server, but GitHub sees its IP address. |
+| **Update automatically** | Off | Framevory installs a new version at the hour that you select, in the time zone of your browser. |
+
+If an automatic update fails, the old version comes back and automatic updates stop, also for
+newer versions. Home and the **Updates** page show a warning to instance admins. Automatic
+updates start again after an update by hand succeeds.
+
+Framevory offers test versions, for example `0.1.0-beta.3`, only to a server that runs a test
+version. When the server has no update button, the page shows the command instead. See
+[Operations](operations.md#update).
+
 ## Search
 
 Members search with the field at the top of each page. Results contain only files of sources

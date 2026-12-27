@@ -174,7 +174,8 @@ small request.
 | `/opt/framevory/compose.media.yaml` | Read-only mounts of server folders, and the secrets of the cloud drive apps and of a second AI provider. |
 | `/opt/framevory/secrets/` | Generated passwords and keys. Only root can read them. |
 | `/opt/framevory/release/` | The installed release bundle. |
-| `/opt/framevory/state/` | Installer progress, the last backup result and update rollbacks. |
+| `/opt/framevory/compose.updates.yaml` | The mounts of the [update button](operations.md#update-button), when it is on. |
+| `/opt/framevory/state/` | Installer progress, the last backup result, and the requests and rollbacks of updates. |
 | `/usr/local/bin/framevory` | A link to the operations command. |
 
 The installer generates the database, Redis, storage and instance secrets once. It never

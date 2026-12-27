@@ -2,3 +2,5 @@ schema_version: 1
 instance:
   name: Framevory (development)
   public_url: http://localhost:8088
+updates:
+  check: false

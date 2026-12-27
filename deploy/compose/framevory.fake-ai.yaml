@@ -44,3 +44,5 @@ connectors:
     token_url: http://fake-cloud:8000/token
     revoke_url: http://fake-cloud:8000/revoke
     api_url: http://fake-cloud:8000/drive/v3
+updates:
+  check: false

@@ -43,6 +43,7 @@ from framevory.sources.models import (
     SyncRun,
 )
 from framevory.system.models import SetupToken
+from framevory.updates.models import LatestRelease, StoredUpdateSettings, UpdateRun
 from framevory.uploads.models import Upload, UploadPart
 
 __all__ = [
@@ -74,6 +75,7 @@ __all__ = [
     "GroupPrincipal",
     "Invitation",
     "Job",
+    "LatestRelease",
     "Membership",
     "OidcIdentity",
     "OrgPolicy",
@@ -89,7 +91,9 @@ __all__ = [
     "Source",
     "SourceFolder",
     "SourceGrant",
+    "StoredUpdateSettings",
     "SyncRun",
+    "UpdateRun",
     "Upload",
     "UploadPart",
     "UsageEntry",

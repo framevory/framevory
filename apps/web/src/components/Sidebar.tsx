@@ -23,6 +23,7 @@ import { useTranslation } from "react-i18next";
 import { useCollections } from "../features/collections/collections";
 import { ColorMark } from "../features/collections/colors";
 import { CreateCollection } from "../features/collections/CreateCollection";
+import { UpgradeLink } from "../features/updates/UpgradeLink";
 import { UploadBadge } from "../features/uploads/UploadBadge";
 import { useCurrentOrganization } from "../lib/currentOrganization";
 import { usePolicies } from "../lib/policies";
@@ -112,6 +113,7 @@ export function Sidebar({ inSettings, onNavigate }: SidebarProps) {
           </>
         )}
         <div className="mt-auto flex flex-col gap-0.5 pt-8">
+          <UpgradeLink onNavigate={onNavigate} />
           {editor && (
             <>
               <NavLink

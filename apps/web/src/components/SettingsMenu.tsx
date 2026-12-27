@@ -92,6 +92,9 @@ export function SettingsMenu() {
             <NavLink {...link} to="/admin/health">
               {t("nav.health")}
             </NavLink>
+            <NavLink {...link} to="/admin/updates">
+              {t("nav.updates")}
+            </NavLink>
             <NavLink {...link} to="/admin/activity">
               {t("nav.activity")}
             </NavLink>

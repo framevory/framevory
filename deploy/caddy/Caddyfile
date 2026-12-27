@@ -33,6 +33,13 @@ http://localhost:8090 {
 		reverse_proxy api:8000
 	}
 
+	handle /update-progress.json {
+		root * /run/framevory/update
+		rewrite * /progress.json
+		header Cache-Control "no-store"
+		file_server
+	}
+
 	handle {
 		root * /srv
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"

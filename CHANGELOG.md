@@ -6,6 +6,36 @@ This file lists the notable changes of each Framevory release. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- Instance admins update Framevory in the app. The sidebar shows **Upgrade** when a new
+  version exists, and a page shows each step. If the new version does not start, the old
+  version comes back with your data.
+- **Settings > Updates** has an option for automatic updates, off by default. If
+  an automatic update fails, the old version comes back, automatic updates stop until you
+  update by hand, and Home shows a warning.
+- Framevory asks GitHub one time each day for new versions. The request holds no data about
+  the server. A switch or `updates.check: false` turns this off.
+- `framevory update VERSION` downloads a release and installs it. `framevory update-button on`
+  and `off` turn the button of the app on or off.
+
+### Changed
+
+- An update stops Framevory before it copies the database, so a return to the old version
+  loses no changes.
+- An update removes the images of the old version, and keeps the three newest database dumps.
+
+### Fixed
+
+- `framevory update` puts a test version before its final version, so `0.1.0-beta.3` can
+  update to `0.1.0`.
+- A backup and an update do not run at the same time.
+
+### Upgrade notes
+
+- Update 0.1.0-beta.2 to this version with the bundle and `framevory update`. Then run
+  `sudo framevory update-button on` one time.
+
 ## [0.1.0-beta.2] - 2026-12-27
 
 ### Added

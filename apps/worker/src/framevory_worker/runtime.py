@@ -56,7 +56,7 @@ class WorkerRuntime:
         quotas = QuotaService(audit)
         ai = build_ai_services(config.ai, secrets, box, factory, audit, redis, http, quotas)
         context = HandlerContext(
-            factory, config, managed, stores, sources, jobs, audit, ai, connectors, quotas
+            factory, config, managed, stores, sources, jobs, audit, ai, connectors, quotas, http
         )
         return JobRunner(factory, jobs, build_handlers(context))
 
