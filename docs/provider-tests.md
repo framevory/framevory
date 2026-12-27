@@ -26,7 +26,7 @@ cannot show how the real service behaves.
 | OpenRouter, with the `openrouter` provider | **Not tested.** |
 | vLLM | **Not tested.** This includes transcription. |
 | Other services with the OpenAI API | **Not tested.** |
-| The list of models on **Instance > AI providers** | Tested on 2026-12-27 with Anthropic. **Not tested** with the other providers. |
+| The list of models on **Settings > AI providers** | Tested on 2026-12-27 with Anthropic. **Not tested** with the other providers. |
 
 ### Cloud folders and sign-in
 
@@ -119,10 +119,10 @@ Git ignores the files `deploy/compose/*.local.yaml` and the folder `deploy/compo
          The correct image comes first. This needs the `embedding` task.
    - [ ] Ask the assistant for one of the images, and then ask only for videos. The answers show
          the correct files.
-   - [ ] **Instance > AI providers > Test** shows no error, and **Usage and limits** shows the
+   - [ ] **Test** on **Settings > AI providers** shows no error, and **Usage and limits** shows the
          requests.
 
-## Test Google Drive or Microsoft 365
+## Test Google Drive, OneDrive or SharePoint
 
 1. Register an OAuth app with the provider, as [Configuration](configuration.md#connectors)
    describes. Use this redirect URI:
@@ -181,11 +181,11 @@ Git ignores the files `deploy/compose/*.local.yaml` and the folder `deploy/compo
          sign-in page. After you accept, Framevory shows the source, and the first sync finds
          all files.
    - [ ] Rename a file, change a file, add a file and delete a file in the service. After
-         **Sync**, the library shows the four changes.
+         **Sync now**, the library shows the four changes.
    - [ ] With **Upstream permissions**, a member sees only the files that are shared with the
          email address of the member.
-   - [ ] Remove the access of Framevory in your account at the service. The next sync shows an
-         error, and **Reconnect** repairs the source.
+   - [ ] Remove the access of Framevory in your account at the service. After the next
+         sync, the source shows **Needs a new sign-in**, and **Connect again** repairs it.
    - [ ] For Google Drive, delete the source. Framevory is no longer in the list of connected
          apps of your Google account.
    - [ ] Test a shared drive (Google) or a SharePoint folder (Microsoft), if you have one.

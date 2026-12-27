@@ -12,18 +12,19 @@ This file lists the notable changes of each Framevory release. The format follow
   results show a percentage and a short reason, and files that do not fit do not show. This
   works in all languages and without an embedding model. Each new search sends a request to
   your AI provider.
-- Instance admins select the search method on **Instance > AI providers**: embeddings and the
+- Instance admins select the search method on **Settings > AI providers**: embeddings and the
   AI comparison, only embeddings, or only the AI comparison. The page shows the pros and cons
   of each method. The AI model compares 30 files for one search by default, and an admin can
   select from 5 to 200. A warning shows when the AI model alone cannot compare a full library.
 - The **Uploads** page has a history of your own uploads, which stays after a page reload.
 - The sidebar shows how many uploads are in progress or failed.
+- **Ctrl+K** goes to the search field from every page.
 - Instance admins enter, change and remove the Google and Microsoft apps on the **Sources**
   page, without a restart. The installer also asks for these apps.
 - Organization admins select the storage of uploads on the **Sources** page: the internal S3
   storage or an external S3 bucket. Framevory tests the bucket, and can move the current
   uploads and add the photos that are already in the bucket.
-- Instance admins change the AI providers on **Instance > AI providers**, without a restart:
+- Instance admins change the AI providers on **Settings > AI providers**, without a restart:
   the keys, the model of each task, fallbacks, prices, the mode and the organization policy.
   The list of models comes from the provider. Framevory tests each model before it saves.
   `ai.editable: false` in the configuration file locks the page.
@@ -33,10 +34,19 @@ This file lists the notable changes of each Framevory release. The format follow
 
 ### Changed
 
+- The web app has a new design with neutral colors, the Geist typeface and one style for
+  every page, in a light and a dark theme. A color now always has a meaning, for example a
+  state that needs attention or the strength of a match.
+- The sidebar has only the pages of the library and the first collections. All settings are
+  in one area: the organization, the server, and your account.
+- The search field and the **Upload** button are at the top of each page. On a small screen,
+  the most used pages are at the bottom.
+- Search results have three groups: strong, possible and weak matches.
+- Pages show less common actions in a menu. The first account needs one field less.
 - The **Home** and **Library** pages do not show the list of uploads any more.
-- The **Sources** page shows the storage of uploads and every external source, each one as
-  connected or disconnected. Forms open in a dialog. The page adds an S3 bucket only as the
-  storage of uploads. S3 sources that exist continue to work.
+- The **Sources** page shows the storage of uploads and every kind of connected folder. Forms
+  open in a dialog. The page adds an S3 bucket only as the storage of uploads. S3 sources that
+  exist continue to work.
 - The recent background jobs are on the **Audit log** page, not on the **Sources** page.
 - Search understands aspect ratios such as 9:16 and 16:9 as orientation filters.
 - When nothing matches all the words of a search, the results are files that match some of the
