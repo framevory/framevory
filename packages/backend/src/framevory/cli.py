@@ -345,12 +345,13 @@ async def _ai_check(
     args: argparse.Namespace, config: FramevoryConfig, secrets: SecretResolver
 ) -> int:
     """Send a small request to each instance AI endpoint and report the outcome."""
-    tasks = [AiTask(args.task)] if args.task else [t for t in AiTask if config.ai.tasks.get(t)]
-    if not tasks:
-        print("No AI task is configured")
-        return 1
     failures = 0
     async with _ai_runtime(config, secrets) as (_, ai, _):
+        configured = [view.task for view in await ai.settings.instance_tasks()]
+        tasks = [AiTask(args.task)] if args.task else configured
+        if not tasks:
+            print("No AI task is configured")
+            return 1
         for task in tasks:
             for result in await ai.gateway.check(task):
                 role = "fallback" if result.fallback else "primary"

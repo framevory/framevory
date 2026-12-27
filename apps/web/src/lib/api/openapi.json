@@ -38,6 +38,49 @@
         "title": "About",
         "type": "object"
       },
+      "AccountIn": {
+        "additionalProperties": false,
+        "description": "An organization account at a provider; leave api_key out to use the stored key.",
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderName"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "title": "AccountIn",
+        "type": "object"
+      },
       "AdminOrganizationOut": {
         "additionalProperties": false,
         "description": "An organization as seen by an instance admin.",
@@ -288,6 +331,43 @@
         ],
         "title": "AiMode",
         "type": "string"
+      },
+      "AiPolicyIn": {
+        "additionalProperties": false,
+        "description": "Where inference may run and what organizations may choose.",
+        "properties": {
+          "allow_org_overrides": {
+            "title": "Allow Org Overrides",
+            "type": "boolean"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AiMode"
+          },
+          "org_endpoints": {
+            "items": {
+              "format": "uri",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Org Endpoints",
+            "type": "array"
+          },
+          "org_providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderName"
+            },
+            "maxItems": 11,
+            "title": "Org Providers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "allow_org_overrides"
+        ],
+        "title": "AiPolicyIn",
+        "type": "object"
       },
       "AiRouteOut": {
         "additionalProperties": false,
@@ -1327,6 +1407,170 @@
         ],
         "title": "ConfiguredBy",
         "type": "string"
+      },
+      "ConnectionChangeIn": {
+        "additionalProperties": false,
+        "description": "The name, address and key of a connection; leave api_key out to keep the stored key.",
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "ConnectionChangeIn",
+        "type": "object"
+      },
+      "ConnectionIn": {
+        "additionalProperties": false,
+        "description": "A new connection to a provider.",
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderName"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "title": "ConnectionIn",
+        "type": "object"
+      },
+      "ConnectionOut": {
+        "additionalProperties": false,
+        "description": "An account or a server of a provider; in_config tells that the file has it too.",
+        "properties": {
+          "base_url": {
+            "title": "Base Url",
+            "type": "string"
+          },
+          "has_key": {
+            "title": "Has Key",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "in_config": {
+            "title": "In Config",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderName"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/AiTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "name",
+          "base_url",
+          "has_key",
+          "origin",
+          "in_config",
+          "tasks"
+        ],
+        "title": "ConnectionOut",
+        "type": "object"
       },
       "ConnectorAppIn": {
         "additionalProperties": false,
@@ -2531,10 +2775,21 @@
       },
       "InstanceAiOut": {
         "additionalProperties": false,
-        "description": "The instance AI configuration, read from the configuration file.",
+        "description": "The AI settings of the instance; stored settings replace the configuration file.",
         "properties": {
           "allow_org_overrides": {
             "title": "Allow Org Overrides",
+            "type": "boolean"
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionOut"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
+          "editable": {
+            "title": "Editable",
             "type": "boolean"
           },
           "mode": {
@@ -2554,6 +2809,16 @@
             "title": "Org Providers",
             "type": "array"
           },
+          "policy_origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderOut"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
           "tasks": {
             "items": {
               "$ref": "#/components/schemas/InstanceTaskOut"
@@ -2563,13 +2828,58 @@
           }
         },
         "required": [
+          "editable",
           "mode",
+          "policy_origin",
+          "providers",
+          "connections",
           "tasks",
           "allow_org_overrides",
           "org_providers",
           "org_endpoints"
         ],
         "title": "InstanceAiOut",
+        "type": "object"
+      },
+      "InstanceEndpointOut": {
+        "additionalProperties": false,
+        "description": "An endpoint of the instance with the connection that it uses.",
+        "properties": {
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "connection_id": {
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "has_key": {
+            "title": "Has Key",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderName"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "base_url",
+          "has_key",
+          "connection_id"
+        ],
+        "title": "InstanceEndpointOut",
         "type": "object"
       },
       "InstanceHealthOut": {
@@ -2629,9 +2939,53 @@
         "title": "InstanceJobsOut",
         "type": "object"
       },
+      "InstanceTaskIn": {
+        "additionalProperties": false,
+        "description": "What serves a task of the instance.",
+        "properties": {
+          "connection_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "fallback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelRefIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "pricing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PricingIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "connection_id",
+          "model"
+        ],
+        "title": "InstanceTaskIn",
+        "type": "object"
+      },
       "InstanceTaskOut": {
         "additionalProperties": false,
-        "description": "The instance default for one task.",
+        "description": "The instance default for one task and where it comes from.",
         "properties": {
           "dimensions": {
             "anyOf": [
@@ -2645,12 +2999,12 @@
             "title": "Dimensions"
           },
           "endpoint": {
-            "$ref": "#/components/schemas/EndpointOut"
+            "$ref": "#/components/schemas/InstanceEndpointOut"
           },
           "fallback": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/EndpointOut"
+                "$ref": "#/components/schemas/InstanceEndpointOut"
               },
               {
                 "type": "null"
@@ -2659,6 +3013,9 @@
           },
           "limits": {
             "$ref": "#/components/schemas/TaskLimitsOut"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
           },
           "pricing": {
             "anyOf": [
@@ -2687,6 +3044,7 @@
         },
         "required": [
           "task",
+          "origin",
           "endpoint",
           "limits",
           "fallback",
@@ -3275,6 +3633,75 @@
         ],
         "type": "string"
       },
+      "ModelOut": {
+        "additionalProperties": false,
+        "description": "A model that a provider offers now.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ModelOut",
+        "type": "object"
+      },
+      "ModelRefIn": {
+        "additionalProperties": false,
+        "description": "A model of a connection.",
+        "properties": {
+          "connection_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection_id",
+          "model"
+        ],
+        "title": "ModelRefIn",
+        "type": "object"
+      },
+      "ModelsOut": {
+        "additionalProperties": false,
+        "description": "The models of a provider for one task, the newest first when the provider gives dates.",
+        "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelOut"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "ModelsOut",
+        "type": "object"
+      },
       "NamedRef": {
         "additionalProperties": false,
         "description": "The id and name of a related item.",
@@ -3530,6 +3957,15 @@
         "title": "Orientation",
         "type": "string"
       },
+      "Origin": {
+        "description": "Where an instance setting comes from.",
+        "enum": [
+          "config",
+          "database"
+        ],
+        "title": "Origin",
+        "type": "string"
+      },
       "OverrideIn": {
         "additionalProperties": false,
         "description": "An organization provider for one task; leave api_key out to keep the stored key.",
@@ -3553,6 +3989,7 @@
             "anyOf": [
               {
                 "format": "uri",
+                "maxLength": 2048,
                 "minLength": 1,
                 "type": "string"
               },
@@ -3790,6 +4227,48 @@
         "title": "PoliciesBody",
         "type": "object"
       },
+      "PricingIn": {
+        "additionalProperties": false,
+        "description": "Prices that turn token counts into estimated costs.",
+        "properties": {
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "input_per_million_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Input Per Million Tokens"
+          },
+          "output_per_million_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Output Per Million Tokens"
+          }
+        },
+        "required": [
+          "currency",
+          "input_per_million_tokens",
+          "output_per_million_tokens"
+        ],
+        "title": "PricingIn",
+        "type": "object"
+      },
       "PricingOut": {
         "additionalProperties": false,
         "description": "Operator prices used for cost estimates.",
@@ -3822,10 +4301,60 @@
           "gemini",
           "anthropic",
           "ollama",
-          "vllm"
+          "vllm",
+          "xai",
+          "meta",
+          "mistral",
+          "deepseek",
+          "openrouter",
+          "other"
         ],
         "title": "ProviderName",
         "type": "string"
+      },
+      "ProviderOut": {
+        "additionalProperties": false,
+        "description": "What Framevory can do with a provider; hosted ones have a fixed address.",
+        "properties": {
+          "default_base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Base Url"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderName"
+          },
+          "requires_key": {
+            "title": "Requires Key",
+            "type": "boolean"
+          },
+          "self_hosted": {
+            "title": "Self Hosted",
+            "type": "boolean"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/AiTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "provider",
+          "tasks",
+          "default_base_url",
+          "requires_key",
+          "self_hosted"
+        ],
+        "title": "ProviderOut",
+        "type": "object"
       },
       "ProvisionIn": {
         "additionalProperties": false,
@@ -6857,7 +7386,7 @@
     },
     "/api/v1/admin/providers": {
       "get": {
-        "description": "Show the instance AI defaults and the organization policy.",
+        "description": "Show the AI connections, tasks and policy of the instance.",
         "operationId": "instance_providers_api_v1_admin_providers_get",
         "responses": {
           "200": {
@@ -6872,6 +7401,332 @@
           }
         },
         "summary": "Instance Providers",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/admin/providers/connections": {
+      "post": {
+        "description": "Connect a provider or a server after its model list was read.",
+        "operationId": "add_ai_connection_api_v1_admin_providers_connections_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceAiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Ai Connection",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/admin/providers/connections/{connection_id}": {
+      "delete": {
+        "description": "Remove a stored connection that no task needs.",
+        "operationId": "delete_ai_connection_api_v1_admin_providers_connections__connection_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Ai Connection",
+        "tags": [
+          "ai"
+        ]
+      },
+      "put": {
+        "description": "Change the key, name or address of a connection for every task that uses it.",
+        "operationId": "change_ai_connection_api_v1_admin_providers_connections__connection_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceAiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Ai Connection",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/admin/providers/connections/{connection_id}/models": {
+      "get": {
+        "description": "Ask the provider which models it offers now for a task.",
+        "operationId": "list_ai_models_api_v1_admin_providers_connections__connection_id__models_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Ai Models",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/admin/providers/policy": {
+      "delete": {
+        "description": "Return to the policy of the configuration file.",
+        "operationId": "delete_ai_policy_api_v1_admin_providers_policy_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Ai Policy",
+        "tags": [
+          "ai"
+        ]
+      },
+      "put": {
+        "description": "Set where inference may run and what organizations may choose.",
+        "operationId": "set_ai_policy_api_v1_admin_providers_policy_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiPolicyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceAiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Ai Policy",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/admin/providers/tasks/{task}": {
+      "delete": {
+        "description": "Return a task to the configuration file.",
+        "operationId": "delete_instance_task_api_v1_admin_providers_tasks__task__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Instance Task",
+        "tags": [
+          "ai"
+        ]
+      },
+      "put": {
+        "description": "Select what serves a task after each model answered a small request.",
+        "operationId": "set_instance_task_api_v1_admin_providers_tasks__task__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstanceTaskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceAiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Instance Task",
         "tags": [
           "ai"
         ]
@@ -8227,6 +9082,68 @@
           }
         },
         "summary": "Set Org Provider",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/ai/{task}/models": {
+      "post": {
+        "description": "Ask a provider which models the organization account can use; admins only.",
+        "operationId": "list_org_models_api_v1_orgs__org_id__ai__task__models_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Org Models",
         "tags": [
           "ai"
         ]

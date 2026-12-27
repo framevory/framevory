@@ -1,5 +1,6 @@
 import json
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from framevory.ai.adapters.base import (
@@ -34,17 +35,26 @@ from framevory.ai.ports import (
 MS_PER_SECOND = 1000
 
 
+@dataclass(frozen=True)
+class Dialect:
+    """Which parameters a service with the OpenAI API accepts."""
+
+    name: str
+    token_limit: str = "max_tokens"
+    json_mode: bool = False
+    dimensions: bool = False
+
+
+OPENAI = Dialect("openai", "max_completion_tokens", json_mode=True, dimensions=True)
+
+
 class OpenAiAdapter(BaseAdapter):
-    """OpenAI API, and OpenAI-compatible servers such as vLLM when compatible is set.
+    """OpenAI API, and every service that offers the same API in its own dialect."""
 
-    Compatible servers get only the widely supported parameters: max_tokens instead of
-    max_completion_tokens, and no response_format or embedding dimensions.
-    """
-
-    def __init__(self, client: ProviderClient, *, compatible: bool = False) -> None:
+    def __init__(self, client: ProviderClient, dialect: Dialect = OPENAI) -> None:
         super().__init__(client)
-        self._compatible = compatible
-        self.name = "vllm" if compatible else "openai"
+        self._dialect = dialect
+        self.name = dialect.name
 
     def _headers(self, endpoint: Endpoint) -> dict[str, str]:
         """Return the bearer authorization header when a key is set."""
@@ -54,13 +64,12 @@ class OpenAiAdapter(BaseAdapter):
         self, endpoint: Endpoint, messages: list[dict[str, Any]], *, json_output: bool
     ) -> dict[str, Any]:
         """Build a chat completion request."""
-        limit = "max_tokens" if self._compatible else "max_completion_tokens"
         body: dict[str, Any] = {
             "model": endpoint.model,
             "messages": messages,
-            limit: endpoint.max_output_tokens,
+            self._dialect.token_limit: endpoint.max_output_tokens,
         }
-        if json_output and not self._compatible:
+        if json_output and self._dialect.json_mode:
             body["response_format"] = {"type": "json_object"}
         return body
 
@@ -112,7 +121,7 @@ class OpenAiAdapter(BaseAdapter):
             "input": list(texts),
             "encoding_format": "float",
         }
-        if endpoint.dimensions and not self._compatible:
+        if endpoint.dimensions and self._dialect.dimensions:
             body["dimensions"] = endpoint.dimensions
         reply = await self._client.post_json(
             url(endpoint, "/embeddings"),

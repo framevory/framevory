@@ -181,12 +181,124 @@ export interface paths {
         };
         /**
          * Instance Providers
-         * @description Show the instance AI defaults and the organization policy.
+         * @description Show the AI connections, tasks and policy of the instance.
          */
         get: operations["instance_providers_api_v1_admin_providers_get"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Ai Connection
+         * @description Connect a provider or a server after its model list was read.
+         */
+        post: operations["add_ai_connection_api_v1_admin_providers_connections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Ai Connection
+         * @description Change the key, name or address of a connection for every task that uses it.
+         */
+        put: operations["change_ai_connection_api_v1_admin_providers_connections__connection_id__put"];
+        post?: never;
+        /**
+         * Delete Ai Connection
+         * @description Remove a stored connection that no task needs.
+         */
+        delete: operations["delete_ai_connection_api_v1_admin_providers_connections__connection_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/connections/{connection_id}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Ai Models
+         * @description Ask the provider which models it offers now for a task.
+         */
+        get: operations["list_ai_models_api_v1_admin_providers_connections__connection_id__models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Ai Policy
+         * @description Set where inference may run and what organizations may choose.
+         */
+        put: operations["set_ai_policy_api_v1_admin_providers_policy_put"];
+        post?: never;
+        /**
+         * Delete Ai Policy
+         * @description Return to the policy of the configuration file.
+         */
+        delete: operations["delete_ai_policy_api_v1_admin_providers_policy_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/tasks/{task}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Instance Task
+         * @description Select what serves a task after each model answered a small request.
+         */
+        put: operations["set_instance_task_api_v1_admin_providers_tasks__task__put"];
+        post?: never;
+        /**
+         * Delete Instance Task
+         * @description Return a task to the configuration file.
+         */
+        delete: operations["delete_instance_task_api_v1_admin_providers_tasks__task__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -783,6 +895,26 @@ export interface paths {
          * @description Return a task to the instance default.
          */
         delete: operations["delete_org_provider_api_v1_orgs__org_id__ai__task__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/ai/{task}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List Org Models
+         * @description Ask a provider which models the organization account can use; admins only.
+         */
+        post: operations["list_org_models_api_v1_orgs__org_id__ai__task__models_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2663,6 +2795,17 @@ export interface components {
             version: string;
         };
         /**
+         * AccountIn
+         * @description An organization account at a provider; leave api_key out to use the stored key.
+         */
+        AccountIn: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            provider: components["schemas"]["ProviderName"];
+        };
+        /**
          * AdminOrganizationOut
          * @description An organization as seen by an instance admin.
          */
@@ -2770,6 +2913,19 @@ export interface components {
          * @enum {string}
          */
         AiMode: "external" | "hybrid" | "local";
+        /**
+         * AiPolicyIn
+         * @description Where inference may run and what organizations may choose.
+         */
+        AiPolicyIn: {
+            /** Allow Org Overrides */
+            allow_org_overrides: boolean;
+            mode: components["schemas"]["AiMode"];
+            /** Org Endpoints */
+            org_endpoints?: string[];
+            /** Org Providers */
+            org_providers?: components["schemas"]["ProviderName"][];
+        };
         /**
          * AiRouteOut
          * @description Whether the instance default of one AI task can run; read from the configuration only.
@@ -3127,6 +3283,51 @@ export interface components {
          * @enum {string}
          */
         ConfiguredBy: "instance" | "organization";
+        /**
+         * ConnectionChangeIn
+         * @description The name, address and key of a connection; leave api_key out to keep the stored key.
+         */
+        ConnectionChangeIn: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * ConnectionIn
+         * @description A new connection to a provider.
+         */
+        ConnectionIn: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /** Name */
+            name?: string | null;
+            provider: components["schemas"]["ProviderName"];
+        };
+        /**
+         * ConnectionOut
+         * @description An account or a server of a provider; in_config tells that the file has it too.
+         */
+        ConnectionOut: {
+            /** Base Url */
+            base_url: string;
+            /** Has Key */
+            has_key: boolean;
+            /** Id */
+            id: string;
+            /** In Config */
+            in_config: boolean;
+            /** Name */
+            name: string | null;
+            origin: components["schemas"]["Origin"];
+            provider: components["schemas"]["ProviderName"];
+            /** Tasks */
+            tasks: components["schemas"]["AiTask"][];
+        };
         /**
          * ConnectorAppIn
          * @description The OAuth app of a provider; without a secret the stored one stays.
@@ -3619,18 +3820,40 @@ export interface components {
         };
         /**
          * InstanceAiOut
-         * @description The instance AI configuration, read from the configuration file.
+         * @description The AI settings of the instance; stored settings replace the configuration file.
          */
         InstanceAiOut: {
             /** Allow Org Overrides */
             allow_org_overrides: boolean;
+            /** Connections */
+            connections: components["schemas"]["ConnectionOut"][];
+            /** Editable */
+            editable: boolean;
             mode: components["schemas"]["AiMode"];
             /** Org Endpoints */
             org_endpoints: string[];
             /** Org Providers */
             org_providers: components["schemas"]["ProviderName"][];
+            policy_origin: components["schemas"]["Origin"];
+            /** Providers */
+            providers: components["schemas"]["ProviderOut"][];
             /** Tasks */
             tasks: components["schemas"]["InstanceTaskOut"][];
+        };
+        /**
+         * InstanceEndpointOut
+         * @description An endpoint of the instance with the connection that it uses.
+         */
+        InstanceEndpointOut: {
+            /** Base Url */
+            base_url: string | null;
+            /** Connection Id */
+            connection_id: string;
+            /** Has Key */
+            has_key: boolean;
+            /** Model */
+            model: string;
+            provider: components["schemas"]["ProviderName"];
         };
         /**
          * InstanceHealthOut
@@ -3655,15 +3878,28 @@ export interface components {
             failed: components["schemas"]["FailedJobOut"][];
         };
         /**
+         * InstanceTaskIn
+         * @description What serves a task of the instance.
+         */
+        InstanceTaskIn: {
+            /** Connection Id */
+            connection_id: string;
+            fallback?: components["schemas"]["ModelRefIn"] | null;
+            /** Model */
+            model: string;
+            pricing?: components["schemas"]["PricingIn"] | null;
+        };
+        /**
          * InstanceTaskOut
-         * @description The instance default for one task.
+         * @description The instance default for one task and where it comes from.
          */
         InstanceTaskOut: {
             /** Dimensions */
             dimensions: number | null;
-            endpoint: components["schemas"]["EndpointOut"];
-            fallback: components["schemas"]["EndpointOut"] | null;
+            endpoint: components["schemas"]["InstanceEndpointOut"];
+            fallback: components["schemas"]["InstanceEndpointOut"] | null;
             limits: components["schemas"]["TaskLimitsOut"];
+            origin: components["schemas"]["Origin"];
             pricing: components["schemas"]["PricingOut"] | null;
             /** Profile */
             profile: string | null;
@@ -3937,6 +4173,34 @@ export interface components {
         /** @enum {string} */
         MeterState: "ok" | "warning" | "exceeded";
         /**
+         * ModelOut
+         * @description A model that a provider offers now.
+         */
+        ModelOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string | null;
+        };
+        /**
+         * ModelRefIn
+         * @description A model of a connection.
+         */
+        ModelRefIn: {
+            /** Connection Id */
+            connection_id: string;
+            /** Model */
+            model: string;
+        };
+        /**
+         * ModelsOut
+         * @description The models of a provider for one task, the newest first when the provider gives dates.
+         */
+        ModelsOut: {
+            /** Models */
+            models: components["schemas"]["ModelOut"][];
+        };
+        /**
          * NamedRef
          * @description The id and name of a related item.
          */
@@ -4051,6 +4315,12 @@ export interface components {
          */
         Orientation: "landscape" | "portrait" | "square";
         /**
+         * Origin
+         * @description Where an instance setting comes from.
+         * @enum {string}
+         */
+        Origin: "config" | "database";
+        /**
          * OverrideIn
          * @description An organization provider for one task; leave api_key out to keep the stored key.
          */
@@ -4161,6 +4431,18 @@ export interface components {
             viewer_downloads: boolean;
         };
         /**
+         * PricingIn
+         * @description Prices that turn token counts into estimated costs.
+         */
+        PricingIn: {
+            /** Currency */
+            currency: string;
+            /** Input Per Million Tokens */
+            input_per_million_tokens: number | string;
+            /** Output Per Million Tokens */
+            output_per_million_tokens: number | string;
+        };
+        /**
          * PricingOut
          * @description Operator prices used for cost estimates.
          */
@@ -4177,7 +4459,22 @@ export interface components {
          * @description Supported AI provider adapters.
          * @enum {string}
          */
-        ProviderName: "openai" | "gemini" | "anthropic" | "ollama" | "vllm";
+        ProviderName: "openai" | "gemini" | "anthropic" | "ollama" | "vllm" | "xai" | "meta" | "mistral" | "deepseek" | "openrouter" | "other";
+        /**
+         * ProviderOut
+         * @description What Framevory can do with a provider; hosted ones have a fixed address.
+         */
+        ProviderOut: {
+            /** Default Base Url */
+            default_base_url: string | null;
+            provider: components["schemas"]["ProviderName"];
+            /** Requires Key */
+            requires_key: boolean;
+            /** Self Hosted */
+            self_hosted: boolean;
+            /** Tasks */
+            tasks: components["schemas"]["AiTask"][];
+        };
         /**
          * ProvisionIn
          * @description The organization a control plane wants; leave quotas out to keep the current limits.
@@ -5518,6 +5815,251 @@ export interface operations {
             };
         };
     };
+    add_ai_connection_api_v1_admin_providers_connections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceAiOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_ai_connection_api_v1_admin_providers_connections__connection_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceAiOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_ai_connection_api_v1_admin_providers_connections__connection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_ai_models_api_v1_admin_providers_connections__connection_id__models_get: {
+        parameters: {
+            query: {
+                task: components["schemas"]["AiTask"];
+            };
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_ai_policy_api_v1_admin_providers_policy_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiPolicyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceAiOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_ai_policy_api_v1_admin_providers_policy_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_instance_task_api_v1_admin_providers_tasks__task__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: components["schemas"]["AiTask"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstanceTaskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceAiOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_instance_task_api_v1_admin_providers_tasks__task__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: components["schemas"]["AiTask"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     test_instance_provider_api_v1_admin_providers__task__test_post: {
         parameters: {
             query?: never;
@@ -6453,6 +6995,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_org_models_api_v1_orgs__org_id__ai__task__models_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: components["schemas"]["AiTask"];
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsOut"];
+                };
             };
             /** @description Validation Error */
             422: {
