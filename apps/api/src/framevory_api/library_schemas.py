@@ -8,6 +8,7 @@ from framevory.collections.models import CollectionColor
 from framevory.events.models import EventOrigin, EventStatus
 from framevory.orgs.policies import Policies
 from framevory.shares.models import ShareTarget
+from framevory.sources.models import SourceKind
 from framevory_api.schemas import ApiModel
 from framevory_api.storage_schemas import MAX_SELECTED_ASSETS, AssetOut
 
@@ -219,11 +220,22 @@ class PublicAssetPage(ApiModel):
     next_cursor: UUID | None
 
 
+class SourceProblemOut(ApiModel):
+    """A source that does not synchronize and the reason."""
+
+    id: UUID
+    kind: SourceKind
+    name: str
+    error_code: str | None
+
+
 class HomeOut(ApiModel):
-    """The start page of an organization: recent work and things to review."""
+    """The start page of an organization: recent work and things that need attention."""
 
     recent: list[AssetOut]
     favorites: list[AssetOut]
     collections: list[CollectionOut]
     events: list[EventOut]
     suggestion_count: int
+    failed_count: int
+    source_problems: list[SourceProblemOut]

@@ -1148,6 +1148,17 @@
             "title": "Action",
             "type": "string"
           },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
           "actor_user_id": {
             "anyOf": [
               {
@@ -1216,6 +1227,7 @@
         "required": [
           "id",
           "actor_user_id",
+          "actor_name",
           "action",
           "target_type",
           "target_id",
@@ -2863,7 +2875,7 @@
       },
       "HomeOut": {
         "additionalProperties": false,
-        "description": "The start page of an organization: recent work and things to review.",
+        "description": "The start page of an organization: recent work and things that need attention.",
         "properties": {
           "collections": {
             "items": {
@@ -2879,6 +2891,10 @@
             "title": "Events",
             "type": "array"
           },
+          "failed_count": {
+            "title": "Failed Count",
+            "type": "integer"
+          },
           "favorites": {
             "items": {
               "$ref": "#/components/schemas/AssetOut"
@@ -2893,6 +2909,13 @@
             "title": "Recent",
             "type": "array"
           },
+          "source_problems": {
+            "items": {
+              "$ref": "#/components/schemas/SourceProblemOut"
+            },
+            "title": "Source Problems",
+            "type": "array"
+          },
           "suggestion_count": {
             "title": "Suggestion Count",
             "type": "integer"
@@ -2903,7 +2926,9 @@
           "favorites",
           "collections",
           "events",
-          "suggestion_count"
+          "suggestion_count",
+          "failed_count",
+          "source_problems"
         ],
         "title": "HomeOut",
         "type": "object"
@@ -6270,6 +6295,43 @@
           "group_ids"
         ],
         "title": "SourcePrincipalOut",
+        "type": "object"
+      },
+      "SourceProblemOut": {
+        "additionalProperties": false,
+        "description": "A source that does not synchronize and the reason.",
+        "properties": {
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SourceKind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "error_code"
+        ],
+        "title": "SourceProblemOut",
         "type": "object"
       },
       "SourceStatus": {
@@ -13716,7 +13778,7 @@
     },
     "/api/v1/orgs/{org_id}/home": {
       "get": {
-        "description": "Return recent assets, favorites, collections, events and open suggestions.",
+        "description": "Return recent work, and what editors and admins can review or repair.",
         "operationId": "get_home_api_v1_orgs__org_id__home_get",
         "parameters": [
           {

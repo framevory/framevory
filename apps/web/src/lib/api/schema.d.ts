@@ -1921,7 +1921,7 @@ export interface paths {
         };
         /**
          * Get Home
-         * @description Return recent assets, favorites, collections, events and open suggestions.
+         * @description Return recent work, and what editors and admins can review or repair.
          */
         get: operations["get_home_api_v1_orgs__org_id__home_get"];
         put?: never;
@@ -3327,6 +3327,8 @@ export interface components {
         AuditEventOut: {
             /** Action */
             action: string;
+            /** Actor Name */
+            actor_name: string | null;
             /** Actor User Id */
             actor_user_id: string | null;
             /**
@@ -4001,17 +4003,21 @@ export interface components {
         };
         /**
          * HomeOut
-         * @description The start page of an organization: recent work and things to review.
+         * @description The start page of an organization: recent work and things that need attention.
          */
         HomeOut: {
             /** Collections */
             collections: components["schemas"]["CollectionOut"][];
             /** Events */
             events: components["schemas"]["EventOut"][];
+            /** Failed Count */
+            failed_count: number;
             /** Favorites */
             favorites: components["schemas"]["AssetOut"][];
             /** Recent */
             recent: components["schemas"]["AssetOut"][];
+            /** Source Problems */
+            source_problems: components["schemas"]["SourceProblemOut"][];
             /** Suggestion Count */
             suggestion_count: number;
         };
@@ -5403,6 +5409,22 @@ export interface components {
             group_ids: string[];
             /** Principal */
             principal: string;
+        };
+        /**
+         * SourceProblemOut
+         * @description A source that does not synchronize and the reason.
+         */
+        SourceProblemOut: {
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["SourceKind"];
+            /** Name */
+            name: string;
         };
         /**
          * SourceStatus

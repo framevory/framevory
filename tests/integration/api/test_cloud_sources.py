@@ -303,6 +303,14 @@ async def test_google_drive_folder_follows_changes_and_upstream_access(
     await _sync(cloud, alice, alpha, source_id)
     failed = (await alice.get(f"orgs/{alpha}/sources/{source_id}")).json()
     assert (failed["status"], failed["last_error_code"]) == ("error", "credentials_revoked")
+    problem = {
+        "id": source_id,
+        "kind": "google_drive",
+        "name": failed["name"],
+        "error_code": "credentials_revoked",
+    }
+    assert (await alice.get(f"orgs/{alpha}/home")).json()["source_problems"] == [problem]
+    assert (await owner.get(f"orgs/{alpha}/home")).json()["source_problems"] == []
 
     reconnect = await alice.post(f"orgs/{alpha}/sources/{source_id}/reconnect")
     assert (await _consent(alice, cloud.google, reconnect.json()["authorize_url"]))[
