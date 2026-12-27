@@ -31,6 +31,10 @@ This file lists the notable changes of each Framevory release. The format follow
 - New AI providers: xAI, Meta, Mistral, DeepSeek, OpenRouter, and **Other service** for every
   service with the OpenAI API.
 - Organization admins select the model of their own AI provider from a list.
+- The installer can set up a second AI provider for search by meaning, for example when the
+  first one is Anthropic, which has no embedding model.
+- The setup page of the installer tests the AI key, shows the models of the provider in a
+  list and reads the vector size of an embedding model.
 
 ### Changed
 
@@ -43,6 +47,9 @@ This file lists the notable changes of each Framevory release. The format follow
   the most used pages are at the bottom.
 - Search results have three groups: strong, possible and weak matches.
 - Pages show less common actions in a menu. The first account needs one field less.
+- The setup page of the installer has six steps and a review of all answers. It shows what is
+  missing when the installation cannot start, and what search cannot do without an embedding
+  model.
 - The **Home** and **Library** pages do not show the list of uploads any more.
 - The **Sources** page shows the storage of uploads and every kind of connected folder. Forms
   open in a dialog. The page adds an S3 bucket only as the storage of uploads. S3 sources that
