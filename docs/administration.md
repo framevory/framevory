@@ -393,8 +393,8 @@ model understands the search in any language and with typing errors, so this als
 an embedding model. In a large library the model compares only the nearest files, and a button
 shows the results without a percentage. Framevory sends the search and the names, dates, sizes
 and descriptions of the compared files to the AI provider. The model sees only files that the
-member may see. The percentage is an estimate of the model and can be wrong. To turn the
-comparison off, set `search.matching.enabled` to `false`.
+member may see. The percentage is an estimate of the model and can be wrong. The
+[search method](#search-method) can turn the comparison off.
 
 When the `assistant` AI task is configured, the **Assistant** panel answers questions about
 the library. It searches with the permissions of the member and cites only files that its
@@ -459,6 +459,33 @@ back. The embedding model of search, the limits and the timeouts stay in the
 that stops a task is refused: change the provider of the task first.
 
 **Test** sends a small request to each endpoint of a task and shows the time or the error.
+
+### Search method
+
+Search always uses the words of names and descriptions. **Search method** on **Instance > AI
+providers** selects what also finds files by meaning, for all organizations:
+
+| Method | Pros | Cons |
+|---|---|---|
+| **Embeddings and AI comparison** (default) | Best for a large library: embeddings look at all files, and the AI model checks the nearest ones. Shows a percentage and a reason. Continues to work when one model does not answer. | Needs two models. Each new search costs tokens of the AI model, and the percentages show after some seconds. Sends descriptions to the AI provider. |
+| **Embeddings only** | Shows the results at once. Each search costs very little. Looks at all files. | Needs an embedding model. Can show files that are only a little similar. Shows no percentages and no reasons. |
+| **AI comparison only** | Needs no embedding model. Understands sentences, typing errors and other languages. Shows a percentage and a reason. | Compares only a limited number of files, so it can miss files in a large library. Has the costs, the time and the data transfer of the AI model. |
+
+The default method uses each model that is configured. With only an `assistant` model, it
+works like **AI comparison only**.
+
+The AI model compares 30 files for one search. You can select from 5 to 200 files. More files
+find more, but each search costs more and takes longer: the page shows an estimate of the
+tokens, and of the price when the assistant task has prices. Framevory compares more than 50
+files in more than one request, so check `requests_per_minute` of the task.
+
+A warning shows when the AI model alone searches a library that has more files than it
+compares. Then add an embedding model in the [configuration file](configuration.md#ai), or
+increase the number of files. The **Search** page shows the same warning for a search with too
+many files.
+
+A change of the method keeps the vectors. New files also continue to get vectors while an
+embedding model is configured, so you can change the method back at any time.
 
 From a shell on the server, `framevory-admin ai check` tests all configured tasks. Add
 `--task vision` to test one task. The command exits with code 1 when a test fails.

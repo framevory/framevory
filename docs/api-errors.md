@@ -77,6 +77,7 @@ response does not show whether a resource exists in another organization.
 | 409 | `ai_connection_exists` | The hosted provider is already connected. Change that connection. |
 | 409 | `ai_connection_in_file` | The connection is in the configuration file. Remove it there. |
 | 409 | `ai_connection_in_use` | A task uses the connection. Change the task first. |
+| 409 | `search_model_missing` | The search method needs an embedding model or an assistant model that is not configured. |
 | 409 | `ai_mode_in_use` | A task uses a provider that the mode does not allow. Change the task first. |
 | 409 | `edit_conflict` | Someone changed the item after you read it. Read it again and use the new `revision`. |
 | 409 | `collection_name_taken` | A collection with this name exists. |

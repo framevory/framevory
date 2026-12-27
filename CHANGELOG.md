@@ -11,7 +11,11 @@ This file lists the notable changes of each Framevory release. The format follow
 - The AI model of the assistant compares each search with the descriptions of the files. The
   results show a percentage and a short reason, and files that do not fit do not show. This
   works in all languages and without an embedding model. Each new search sends a request to
-  your AI provider; `search.matching.enabled: false` turns it off.
+  your AI provider.
+- Instance admins select the search method on **Instance > AI providers**: embeddings and the
+  AI comparison, only embeddings, or only the AI comparison. The page shows the pros and cons
+  of each method. The AI model compares 30 files for one search by default, and an admin can
+  select from 5 to 200. A warning shows when the AI model alone cannot compare a full library.
 - The **Uploads** page has a history of your own uploads, which stays after a page reload.
 - The sidebar shows how many uploads are in progress or failed.
 - Instance admins enter, change and remove the Google and Microsoft apps on the **Sources**
