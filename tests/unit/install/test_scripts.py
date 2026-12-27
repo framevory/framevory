@@ -1,94 +1,21 @@
 import os
 import shutil
-import subprocess
-import tarfile
 from pathlib import Path
 
 import pytest
 
-REPO = Path(__file__).resolve().parents[3]
-SCRIPTS = REPO / "deploy" / "install"
-BASH = shutil.which("bash") or "bash"
-OPENSSL = shutil.which("openssl") or "openssl"
-SHA256SUM = shutil.which("sha256sum") or "sha256sum"
-BUNDLE_FILES = ("install.sh", "framevory", "compose.yaml", "release.env", "release-key.pub")
-DIGEST = "sha256:" + "0" * 64
-
-pytestmark = pytest.mark.skipif(
-    os.name == "nt" or not shutil.which("bash") or not shutil.which("openssl"),
-    reason="needs bash and openssl on a POSIX system",
+from release_support import (
+    DIGEST,
+    SCRIPTS,
+    archive,
+    bash,
+    installed,
+    make_bundle,
+    needs_bash,
+    new_key,
 )
 
-
-def bash(
-    script: str, *arguments: str, env: dict[str, str] | None = None
-) -> subprocess.CompletedProcess[str]:
-    """Run a bash snippet with positional arguments."""
-    return subprocess.run(
-        [BASH, "-c", script, "bash", *arguments],
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        env={**os.environ, **(env or {})},
-        check=False,
-    )
-
-
-def new_key(path: Path) -> Path:
-    """Create an Ed25519 private key."""
-    subprocess.run([OPENSSL, "genpkey", "-algorithm", "ed25519", "-out", str(path)], check=True)
-    return path
-
-
-def sign(folder: Path, key: Path) -> None:
-    """Write SHA256SUMS and its signature."""
-    sums = subprocess.run(
-        [SHA256SUM, *BUNDLE_FILES], cwd=folder, capture_output=True, text=True, check=True
-    )
-    (folder / "SHA256SUMS").write_text(sums.stdout, encoding="utf-8")
-    command = [OPENSSL, "pkeyutl", "-sign", "-inkey", str(key), "-rawin"]
-    subprocess.run(
-        [*command, "-in", "SHA256SUMS", "-out", "SHA256SUMS.sig"], cwd=folder, check=True
-    )
-
-
-def make_bundle(root: Path, key: Path, version: str) -> Path:
-    """Create a signed bundle folder for one version."""
-    folder = root / f"framevory-{version}"
-    folder.mkdir(parents=True)
-    for name in ("install.sh", "framevory"):
-        shutil.copy(SCRIPTS / name, folder / name)
-    (folder / "compose.yaml").write_text("services: {}\n", encoding="utf-8")
-    (folder / "release.env").write_text(
-        f"FRAMEVORY_VERSION={version}\nFRAMEVORY_BACKEND_IMAGE=example/backend@{DIGEST}\n",
-        encoding="utf-8",
-    )
-    subprocess.run(
-        [OPENSSL, "pkey", "-in", str(key), "-pubout", "-out", str(folder / "release-key.pub")],
-        check=True,
-    )
-    sign(folder, key)
-    return folder
-
-
-def archive(folder: Path) -> Path:
-    """Pack a bundle folder as a tar.gz file."""
-    target = folder.parent / f"{folder.name}.tar.gz"
-    with tarfile.open(target, "w:gz") as stream:
-        stream.add(folder, arcname=folder.name)
-    return target
-
-
-@pytest.fixture
-def key(tmp_path: Path) -> Path:
-    """Return a release signing key."""
-    return new_key(tmp_path / "release.pem")
-
-
-@pytest.fixture
-def bundle(tmp_path: Path, key: Path) -> Path:
-    """Return a signed bundle folder."""
-    return make_bundle(tmp_path / "bundles", key, "1.2.3")
+pytestmark = needs_bash
 
 
 VERIFY = 'source "$1"; verify_bundle "$2" "$3" && echo verified'
@@ -131,10 +58,19 @@ def test_other_key_is_refused(bundle: Path, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("older", "newer", "expected"),
-    [("1.2.3", "1.10.0", 0), ("1.10.0", "1.2.3", 1), ("1.2.3", "1.2.3", 1), ("0.9", "1.0.0", 0)],
+    [
+        ("1.2.3", "1.10.0", 0),
+        ("1.10.0", "1.2.3", 1),
+        ("1.2.3", "1.2.3", 1),
+        ("0.9", "1.0.0", 0),
+        ("1.0.0-beta.2", "1.0.0-beta.10", 0),
+        ("1.0.0-beta.2", "1.0.0", 0),
+        ("1.0.0", "1.0.0-beta.2", 1),
+        ("0.9.9", "1.0.0-beta.1", 0),
+    ],
 )
 def test_version_order(older: str, newer: str, expected: int) -> None:
-    """Versions compare by their numbers."""
+    """Versions compare by their numbers, and a pre-release comes before its release."""
     result = bash('source "$1"; version_lt "$2" "$3"', str(SCRIPTS / "framevory"), older, newer)
 
     assert result.returncode == expected
@@ -203,15 +139,6 @@ install_timer
 
     assert off.returncode == 0, off.stderr
     assert not any(units.iterdir())
-
-
-def installed(tmp_path: Path, bundle: Path) -> Path:
-    """Create an installation folder that holds a release."""
-    folder = tmp_path / "opt"
-    shutil.copytree(bundle, folder / "release")
-    shutil.copy(bundle / "release-key.pub", folder / "release-key.pub")
-    (folder / ".env").write_text("", encoding="utf-8")
-    return folder
 
 
 UPDATE = 'source "$1"; require_root() { :; }; cmd_update "$2" "${@:3}"'

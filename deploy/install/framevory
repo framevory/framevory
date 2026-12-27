@@ -11,6 +11,14 @@ readonly COMMAND_LINK="${FRAMEVORY_COMMAND_LINK:-/usr/local/bin/framevory}"
 readonly HEALTH_URL="http://127.0.0.1:8000/api/v1/health"
 readonly RESTIC_REPOSITORY_MISSING=10
 readonly EXIT_SETUP_DONE=3
+readonly UPDATE_UNIT="framevory-update"
+readonly VERSION_PATTERN='[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(-[0-9A-Za-z.]{1,32})?'
+readonly UUID_PATTERN='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+readonly REQUEST_MAX_BYTES=160
+readonly REQUEST_MAX_AGE=600 # seconds
+readonly BUNDLE_MAX_BYTES=$((20 * 1024 * 1024))
+readonly BACKUP_WAIT=$((4 * 3600)) # seconds
+readonly KEPT_DUMPS=3
 
 say() { printf '%s\n' "$*"; }
 warn() { printf 'warning: %s\n' "$*" >&2; }
@@ -45,7 +53,10 @@ env_value() {
 installed_version() { release_value FRAMEVORY_VERSION; }
 
 version_lt() {
-  [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" == "$1" ]]
+  # "~" sorts a pre-release before its release: 1.0.0~beta.1, then 1.0.0.
+  local older="${1//-/"~"}" newer="${2//-/"~"}"
+  [[ "$older" != "$newer" ]] &&
+    [[ "$(printf '%s\n%s\n' "$older" "$newer" | sort -V | head -n 1)" == "$older" ]]
 }
 
 host_path() {
@@ -60,10 +71,23 @@ stamp() { date -u +%Y%m%dT%H%M%SZ; }
 
 random_hex() { od -An -vtx1 -N"$1" /dev/urandom | tr -d ' \n'; }
 
+hold_lock() {
+  # The lock ends with this process and the commands that it starts.
+  local name="$1" wait_seconds="$2" descriptor
+  install -d -m 0750 "$FRAMEVORY_DIR/state"
+  exec {descriptor}>"$FRAMEVORY_DIR/state/$name.lock"
+  flock --timeout "$wait_seconds" "$descriptor"
+}
+
+update_button_on() { [[ -f "$FRAMEVORY_DIR/compose.updates.yaml" ]]; }
+
 compose() {
   local files=(--file "$FRAMEVORY_DIR/release/compose.yaml")
   if [[ -f "$FRAMEVORY_DIR/compose.media.yaml" ]]; then
     files+=(--file "$FRAMEVORY_DIR/compose.media.yaml")
+  fi
+  if update_button_on; then
+    files+=(--file "$FRAMEVORY_DIR/compose.updates.yaml")
   fi
   docker compose --project-name "$PROJECT" --project-directory "$FRAMEVORY_DIR" \
     --env-file "$FRAMEVORY_DIR/release/release.env" --env-file "$FRAMEVORY_DIR/.env" \
@@ -261,6 +285,7 @@ backup_once() {
 cmd_backup_run() {
   require_root
   require_install
+  hold_lock backup "$BACKUP_WAIT" || die "another backup or an update is running"
   trap 'record_backup failed' EXIT
   backup_once
   trap - EXIT
@@ -403,6 +428,8 @@ cmd_restore() {
   backup_configured || die "backups are not configured"
   [[ "$confirmed" -eq 1 ]] ||
     confirm_typed restore "Restore replaces the database, media and settings with snapshot $snapshot."
+  hold_lock update 0 || die "an update or another restore is running"
+  hold_lock backup "$BACKUP_WAIT" || die "a backup is running"
   name="restore-$(stamp)"
   restore_snapshot "$snapshot" "$name"
   backup_version="$(sed -n 's/^FRAMEVORY_VERSION=//p' "$RESTORED/manifest.env")"
@@ -520,62 +547,333 @@ put_back_release() {
   mv "$FRAMEVORY_DIR/state/previous-release" "$FRAMEVORY_DIR/release"
 }
 
-cmd_update() {
-  require_root
-  require_install
-  local bundle="" force=0 argument work source new_version old_version revision dump
-  for argument in "$@"; do
-    case "$argument" in
-      --force) force=1 ;;
-      -*) die "unknown option: $argument" 2 ;;
-      *) bundle="$argument" ;;
-    esac
+UPDATE_ID=""
+UPDATE_TRIGGER="command"
+UPDATE_FROM=""
+UPDATE_TO=""
+UPDATE_STARTED=""
+UPDATE_STATE=""
+UPDATE_STEP=""
+UPDATE_WORK=""
+UPDATE_BUNDLE=""
+UPDATE_REVISION=""
+UPDATE_DUMP=""
+UPDATE_STOPPED=0
+
+put_file() {
+  # A reader never sees a part of the file.
+  cat >"$1.part"
+  chmod 0644 "$1.part"
+  mv -f -- "$1.part" "$1"
+}
+
+record_update() {
+  local folder="$FRAMEVORY_DIR/state/update" fields
+  UPDATE_STATE="$1"
+  UPDATE_STEP="$2"
+  [[ -d "$folder/out" && -d "$folder/public" ]] || return 0
+  fields='{"id":"%s","trigger":"%s","from":"%s","to":"%s","state":"%s","step":"%s"'
+  fields+=',"started_at":"%s","updated_at":"%s"}\n'
+  # shellcheck disable=SC2059
+  printf "$fields" "$UPDATE_ID" "$UPDATE_TRIGGER" "$UPDATE_FROM" "$UPDATE_TO" "$UPDATE_STATE" \
+    "$UPDATE_STEP" "$UPDATE_STARTED" "$(date -u +%FT%TZ)" | put_file "$folder/out/status.json"
+  printf '{"state":"%s","step":"%s"}\n' "$UPDATE_STATE" "$UPDATE_STEP" |
+    put_file "$folder/public/progress.json"
+}
+
+open_update() {
+  hold_lock update 0 || die "another update or a restore is running"
+  UPDATE_WORK="$(mktemp -d)"
+  trap close_update EXIT
+  UPDATE_FROM="$(installed_version)"
+  UPDATE_STARTED="$(date -u +%FT%TZ)"
+}
+
+go_back() {
+  local current
+  current="$(psql_owner 'SELECT version_num FROM alembic_version' 2>/dev/null || true)"
+  compose stop api worker scheduler || true
+  if [[ -d "$FRAMEVORY_DIR/state/previous-release" ]]; then
+    put_back_release
+  fi
+  if [[ "$current" != "$UPDATE_REVISION" && -s "$UPDATE_DUMP" ]]; then
+    say "Restoring the database dump from before the update"
+    restore_database "$UPDATE_DUMP"
+  fi
+  compose up -d --wait --remove-orphans
+  wait_healthy
+}
+
+close_update() {
+  local code=$? failed_step="$UPDATE_STEP" result
+  trap - EXIT
+  set +e
+  if [[ "$UPDATE_STOPPED" -eq 1 ]]; then
+    warn "the update failed; going back to $UPDATE_FROM"
+    record_update running return
+    (
+      set -e
+      go_back
+    )
+    result=$?
+    if [[ "$result" -eq 0 ]]; then
+      warn "Framevory $UPDATE_FROM is running again"
+    else
+      failed_step="return"
+      warn "Framevory $UPDATE_FROM did not start; see 'framevory logs' and docs/operations.md"
+    fi
+  fi
+  if [[ "$UPDATE_STATE" == "running" ]]; then
+    record_update failed "$failed_step"
+  fi
+  if [[ -n "$UPDATE_DUMP" ]]; then rm -f -- "${UPDATE_DUMP:?}.part"; fi
+  rm -rf -- "${UPDATE_WORK:?}"
+  exit "$code"
+}
+
+fetch_bundle() {
+  local version="$1" address
+  address="$(release_value FRAMEVORY_RELEASE_URL)"
+  [[ -n "$address" ]] ||
+    die "this release has no download address; download the bundle and give its path"
+  UPDATE_BUNDLE="$UPDATE_WORK/bundle.tar.gz"
+  say "Downloading Framevory $version"
+  curl --fail --silent --show-error --location --proto '=http,https' --proto-redir '=https' \
+    --connect-timeout 20 --max-time 900 --retry 3 --max-filesize "$BUNDLE_MAX_BYTES" \
+    --output "$UPDATE_BUNDLE" "$address/v$version/framevory-$version.tar.gz" ||
+    die "cannot download Framevory $version from $address"
+}
+
+dump_before_update() {
+  local folder="$FRAMEVORY_DIR/backup/pre-update"
+  install -d -m 0700 "$folder"
+  UPDATE_DUMP="$folder/db-$UPDATE_FROM-$(stamp).dump"
+  say "Writing a database dump to $UPDATE_DUMP"
+  compose exec -T postgres pg_dump -U framevory_owner -d framevory -Fc >"$UPDATE_DUMP.part"
+  mv -- "$UPDATE_DUMP.part" "$UPDATE_DUMP"
+}
+
+remove_old_dumps() {
+  local old
+  find "$FRAMEVORY_DIR/backup/pre-update" -maxdepth 1 -type f -name 'db-*.dump' \
+    -printf '%T@ %p\n' | sort -rn | tail -n "+$((KEPT_DUMPS + 1))" | cut -d ' ' -f 2- |
+    while IFS= read -r old; do rm -f -- "${old:?}"; done
+}
+
+remove_old_images() {
+  local previous="$FRAMEVORY_DIR/state/previous-release/release.env" key image
+  for key in FRAMEVORY_BACKEND_IMAGE FRAMEVORY_WEB_IMAGE; do
+    image="$(sed -n "s/^$key=//p" "$previous" | tail -n 1)"
+    if [[ -n "$image" && "$image" != "$(release_value "$key")" ]]; then
+      docker image rm "$image" >/dev/null 2>&1 || true
+    fi
   done
-  [[ -f "$bundle" ]] || die "give the path of a release bundle (framevory-VERSION.tar.gz)" 2
-  work="$(mktemp -d)"
-  # shellcheck disable=SC2064
-  trap "rm -rf -- '$work'" EXIT
-  tar -xzf "$bundle" -C "$work" --no-same-owner --no-same-permissions
-  source="$(dirname "$(find "$work" -maxdepth 2 -name SHA256SUMS -print -quit)")"
+}
+
+renew_update_button() { "$FRAMEVORY_DIR/release/framevory" update-button renew; }
+
+run_update() {
+  local force="$1" expected="$2" source new_version
+  install -d -m 0700 "$UPDATE_WORK/bundle"
+  tar -xzf "$UPDATE_BUNDLE" -C "$UPDATE_WORK/bundle" --no-same-owner --no-same-permissions
+  source="$(dirname "$(find "$UPDATE_WORK/bundle" -maxdepth 2 -name SHA256SUMS -print -quit)")"
   [[ -f "$source/SHA256SUMS" ]] || die "the file is not a Framevory release bundle"
   verify_bundle "$source" "$FRAMEVORY_DIR/release-key.pub"
   new_version="$(bundle_version "$source")"
-  old_version="$(installed_version)"
-  if version_lt "$new_version" "$old_version"; then
-    die "Framevory $new_version is older than the installed $old_version"
+  [[ "$new_version" =~ ^$VERSION_PATTERN$ ]] || die "the bundle has no valid version"
+  [[ -z "$expected" || "$new_version" == "$expected" ]] ||
+    die "the bundle holds Framevory $new_version, not $expected"
+  if version_lt "$new_version" "$UPDATE_FROM"; then
+    die "Framevory $new_version is older than the installed $UPDATE_FROM"
   fi
-  if [[ "$new_version" == "$old_version" && "$force" -ne 1 ]]; then
+  if [[ "$new_version" == "$UPDATE_FROM" && "$force" -ne 1 ]]; then
     die "Framevory $new_version is installed already; use --force to install it again"
   fi
-  say "Updating Framevory $old_version to $new_version"
+  UPDATE_TO="$new_version"
+  say "Updating Framevory $UPDATE_FROM to $new_version"
+  record_update running images
   pull_images "$source/release.env"
-  revision="$(psql_owner 'SELECT version_num FROM alembic_version')"
-  install -d -m 0700 "$FRAMEVORY_DIR/backup/pre-update"
-  dump="$FRAMEVORY_DIR/backup/pre-update/db-$old_version-$(stamp).dump"
-  say "Writing a database dump to $dump"
-  compose exec -T postgres pg_dump -U framevory_owner -d framevory -Fc >"$dump"
+  record_update running backup
+  hold_lock backup "$BACKUP_WAIT" || die "a backup is running"
   if backup_configured; then
     say "Writing a backup snapshot"
     backup_once
   fi
+  UPDATE_REVISION="$(psql_owner 'SELECT version_num FROM alembic_version')"
+  rm -rf -- "${FRAMEVORY_DIR:?}/state/previous-release"
+  # The dump holds every change only when nothing writes any more.
+  say "Stopping Framevory $UPDATE_FROM"
+  UPDATE_STOPPED=1
+  compose stop api worker scheduler
+  dump_before_update
   install_release "$source"
-  if compose up -d --wait --remove-orphans && wait_healthy; then
-    say "Framevory $new_version is running"
-    return 0
-  fi
-  warn "the new release does not start; going back to $old_version"
-  local current
-  current="$(psql_owner 'SELECT version_num FROM alembic_version' 2>/dev/null || true)"
-  compose stop caddy api worker scheduler || true
-  put_back_release
-  if [[ "$current" != "$revision" ]]; then
-    say "Restoring the database dump from before the update"
-    restore_database "$dump"
-  fi
+  record_update running start
   if ! compose up -d --wait --remove-orphans || ! wait_healthy; then
-    die "the rollback did not start; see 'framevory logs' and docs/operations.md"
+    die "Framevory $new_version does not start"
   fi
-  die "the update failed; Framevory $old_version is running again"
+  UPDATE_STOPPED=0
+  say "Framevory $new_version is running"
+  if update_button_on; then
+    renew_update_button ||
+      warn "the update button needs a repair; run 'framevory update-button on'"
+  fi
+  record_update succeeded "done"
+  remove_old_images
+  remove_old_dumps
+}
+
+cmd_update() {
+  require_root
+  require_install
+  local wanted="" force=0 version="" argument
+  for argument in "$@"; do
+    case "$argument" in
+      --force) force=1 ;;
+      -*) die "unknown option: $argument" 2 ;;
+      *) wanted="$argument" ;;
+    esac
+  done
+  if [[ ! -f "$wanted" ]]; then
+    [[ "$wanted" =~ ^$VERSION_PATTERN$ ]] ||
+      die "give a version or the path of a release bundle (framevory-VERSION.tar.gz)" 2
+    version="$wanted"
+  fi
+  open_update
+  UPDATE_ID="$(cat /proc/sys/kernel/random/uuid)"
+  UPDATE_BUNDLE="$wanted"
+  if [[ -n "$version" ]]; then fetch_bundle "$version"; fi
+  run_update "$force" "$version"
+}
+
+# --- update button ---------------------------------------------------------
+
+update_button_possible() {
+  if ! have_systemd; then
+    warn "the update button needs systemd; use 'framevory update VERSION' instead"
+    return 1
+  fi
+  if [[ -z "$(release_value FRAMEVORY_RELEASE_URL)" ]]; then
+    warn "this release has no download address, so the update button stays off"
+    return 1
+  fi
+}
+
+write_update_units() {
+  cat >"$SYSTEMD_DIR/$UPDATE_UNIT.service" <<EOF
+[Unit]
+Description=Framevory update that the web app requested
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=$COMMAND_LINK update-requested
+EOF
+  cat >"$SYSTEMD_DIR/$UPDATE_UNIT.path" <<EOF
+[Unit]
+Description=Wait for a Framevory update request
+
+[Path]
+PathExists=$FRAMEVORY_DIR/state/update/in/request
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+  systemctl enable --now "$UPDATE_UNIT.path" >/dev/null
+}
+
+prepare_update_button() {
+  local folder="$FRAMEVORY_DIR/state/update"
+  install -d -m 0755 "$folder" "$folder/out" "$folder/public"
+  install -d -m 0700 -o "$CONTAINER_UID" -g "$CONTAINER_UID" "$folder/in"
+  put_file "$FRAMEVORY_DIR/compose.updates.yaml" <<'EOF'
+# Written by 'framevory update-button on'.
+services:
+  api:
+    environment:
+      FRAMEVORY_UPDATE_BUTTON: "on"
+  scheduler:
+    volumes:
+      - ./state/update/in:/run/framevory/update/in
+      - ./state/update/out:/run/framevory/update/out:ro
+  caddy:
+    volumes:
+      - ./state/update/public:/run/framevory/update:ro
+EOF
+  write_update_units
+  rm -f -- "${FRAMEVORY_DIR:?}/state/update-button-off"
+}
+
+remove_update_button() {
+  if have_systemd && [[ -f "$SYSTEMD_DIR/$UPDATE_UNIT.path" ]]; then
+    systemctl disable --now "$UPDATE_UNIT.path" >/dev/null 2>&1 || true
+  fi
+  rm -f -- "${SYSTEMD_DIR:?}/$UPDATE_UNIT.path" "${SYSTEMD_DIR:?}/$UPDATE_UNIT.service" \
+    "${FRAMEVORY_DIR:?}/compose.updates.yaml"
+  rm -rf -- "${FRAMEVORY_DIR:?}/state/update"
+  if have_systemd; then systemctl daemon-reload; fi
+}
+
+cmd_update_button() {
+  require_root
+  require_install
+  local action="${1:-}"
+  case "$action" in
+    on | renew)
+      update_button_possible || die "the update button is not possible here"
+      # An update holds the lock when it renews the button.
+      [[ "$action" == "renew" ]] || hold_lock update 0 || die "an update is running"
+      prepare_update_button
+      compose up -d --wait --remove-orphans
+      say "The update button is on"
+      ;;
+    off)
+      hold_lock update 0 || die "an update is running"
+      remove_update_button
+      touch "$FRAMEVORY_DIR/state/update-button-off"
+      compose up -d --wait --remove-orphans
+      say "The update button is off"
+      ;;
+    *) die "use 'framevory update-button on' or 'framevory update-button off'" 2 ;;
+  esac
+}
+
+read_request() {
+  # The app can write any file here: root moves it out of reach first and never follows a link.
+  local folder="$FRAMEVORY_DIR/state/update" taken content="" age=0
+  local LC_ALL=C
+  taken="$(mktemp -d "$folder/request.XXXXXX")"
+  mv -T -- "$folder/in/request" "$taken/request" 2>/dev/null || true
+  if [[ -f "$taken/request" && ! -L "$taken/request" ]]; then
+    age=$(($(date +%s) - $(stat -c %Y "$taken/request")))
+    content="$(head -c "$REQUEST_MAX_BYTES" "$taken/request" | tr -d '\0')"
+  fi
+  rm -rf -- "${taken:?}"
+  if [[ ! "$content" =~ ^($VERSION_PATTERN)\ (button|automatic)\ ($UUID_PATTERN)$ ]]; then
+    warn "the update request is not valid"
+    return 1
+  fi
+  UPDATE_TO="${BASH_REMATCH[1]}"
+  UPDATE_TRIGGER="${BASH_REMATCH[3]}"
+  UPDATE_ID="${BASH_REMATCH[4]}"
+  if [[ "$age" -gt "$REQUEST_MAX_AGE" ]]; then
+    warn "the update request is too old"
+    return 1
+  fi
+}
+
+cmd_update_requested() {
+  require_root
+  require_install
+  local version
+  read_request || return 0
+  version="$UPDATE_TO"
+  open_update
+  record_update running fetch
+  fetch_bundle "$version"
+  record_update running verify
+  run_update 0 "$version"
 }
 
 # --- doctor, uninstall, version ------------------------------------------
@@ -604,6 +902,11 @@ cmd_doctor() {
   else
     say "info  Backups are not configured"
   fi
+  if update_button_on; then
+    check "Update button is active" systemctl is-active --quiet "$UPDATE_UNIT.path"
+  else
+    say "info  The update button is off"
+  fi
   compose ps --format '{{.Service}}: {{.State}} {{.Health}}'
   [[ "$problems" -eq 0 ]]
 }
@@ -623,6 +926,7 @@ cmd_uninstall() {
     confirm_typed purge "This deletes all photos, the database, settings, keys and backups in $FRAMEVORY_DIR."
   fi
   remove_timer
+  remove_update_button
   if [[ "$purge" -eq 1 ]]; then
     compose down --volumes --remove-orphans
   else
@@ -651,7 +955,9 @@ Commands:
                               Back up now, prepare, list, verify or test a restore
   restore [SNAPSHOT] --confirm
                               Replace all data with a snapshot (default: latest)
-  update BUNDLE [--force]     Install a newer signed release bundle
+  update VERSION|BUNDLE [--force]
+                              Install a newer signed release
+  update-button on|off        Turn the update button of the web app on or off
   doctor                      Check the installation
   uninstall [--purge --confirm]
                               Remove Framevory; --purge also deletes all data
@@ -670,6 +976,8 @@ main() {
     backup) cmd_backup "$@" ;;
     restore) cmd_restore "$@" ;;
     update) cmd_update "$@" ;;
+    update-button) cmd_update_button "$@" ;;
+    update-requested) cmd_update_requested ;;
     doctor) cmd_doctor ;;
     uninstall) cmd_uninstall "$@" ;;
     version) installed_version ;;
