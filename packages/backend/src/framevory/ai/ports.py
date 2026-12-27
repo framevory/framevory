@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
-from framevory.ai.registry import ProviderName
+from framevory.ai.registry import AiTask, ProviderName
 
 
 @dataclass(frozen=True)
@@ -129,6 +129,19 @@ class Generation:
     text: str
     tool_calls: list[ToolCall]
     usage: Usage
+
+
+@dataclass(frozen=True)
+class ModelInfo:
+    """A model that a provider offers; tasks is None when the provider does not say."""
+
+    id: str
+    name: str | None = None
+    tasks: frozenset[AiTask] | None = None
+
+    def fits(self, task: AiTask) -> bool:
+        """Return whether the model can do a task, as far as the provider says."""
+        return self.tasks is None or task in self.tasks
 
 
 class ProviderAdapter(Protocol):
