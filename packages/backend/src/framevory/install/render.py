@@ -1,14 +1,27 @@
 import copy
 import json
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any
 
 import yaml
 
-from framevory.ai.registry import PROVIDERS, AiMode, AiTask, ProviderName
+from framevory.ai.registry import (
+    PROVIDERS,
+    AiMode,
+    AiTask,
+    ProviderName,
+    provider_allowed,
+)
 from framevory.config.loader import ConfigError, parse_config
 from framevory.config.schema import FramevoryConfig
-from framevory.install.answers import MODEL_TASKS, AiAnswers, InstallAnswers, slug_of
+from framevory.install.answers import (
+    MODEL_TASKS,
+    AiAnswers,
+    InstallAnswers,
+    SearchAnswers,
+    slug_of,
+)
 from framevory.install.files import (
     GENERATED_SECRETS,
     OPTIONAL_SECRETS,
@@ -20,6 +33,11 @@ from framevory.install.files import (
 
 BUNDLED_ENDPOINT = "http://rustfs:9000"
 AI_SECRET = "ai_default"
+AI_SEARCH_SECRET = "ai_search"
+CONNECTOR_SECRETS = {
+    "google_drive": "google_drive_client_secret",
+    "microsoft": "microsoft_client_secret",
+}
 BACKUP_TARGET = "backup_target"
 BACKUP_PASSWORD = "backup_password"
 BACKUP_S3_ACCESS = "backup_s3_access_key"
@@ -55,37 +73,78 @@ class Rendered:
     notes: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class ChosenModel:
+    """The provider and the model that serve one AI task."""
+
+    provider: ProviderName
+    source: AiAnswers | SearchAnswers
+    model: str
+    secret: str = AI_SECRET
+    dimensions: int | None = None
+    profile: str | None = None
+
+    @property
+    def base_url(self) -> str | None:
+        """Return the entered address, or none for the fixed one of the provider."""
+        return str(self.source.base_url).rstrip("/") if self.source.base_url else None
+
+    @property
+    def api_key(self) -> str | None:
+        """Return the entered key."""
+        return self.source.api_key.get_secret_value() if self.source.api_key else None
+
+
+def chosen_models(ai: AiAnswers) -> dict[AiTask, ChosenModel]:
+    """Return what serves each AI task; search by meaning can have its own provider."""
+    if ai.provider is None:
+        return {}
+    chosen: dict[AiTask, ChosenModel] = {}
+    for task in MODEL_TASKS:
+        model = ai.models.of(task)
+        if task is AiTask.EMBEDDING and ai.search is not None:
+            search = ai.search
+            chosen[task] = ChosenModel(
+                search.provider,
+                search,
+                search.model,
+                AI_SEARCH_SECRET,
+                search.dimensions,
+                search.profile,
+            )
+        elif task is AiTask.EMBEDDING and model:
+            size, profile = ai.models.embedding_dimensions, ai.models.embedding_profile
+            chosen[task] = ChosenModel(ai.provider, ai, model, AI_SECRET, size, profile)
+        elif model:
+            chosen[task] = ChosenModel(ai.provider, ai, model)
+    return chosen
+
+
 def embedding_profile(provider: ProviderName, model: str, dimensions: int) -> str:
     """Name the vector profile after what makes vectors comparable."""
     return slug_of(f"{provider}-{model}-{dimensions}")
 
 
-def _mode(provider: ProviderName, current: str | None) -> str:
-    """Keep the current AI mode when it allows the provider, else pick the matching one."""
-    self_hosted = PROVIDERS[provider].self_hosted
-    allowed = {AiMode.HYBRID, AiMode.LOCAL} if self_hosted else {AiMode.HYBRID, AiMode.EXTERNAL}
-    if current in allowed:
-        return str(current)
-    return AiMode.LOCAL if self_hosted else AiMode.EXTERNAL
+def _mode(providers: Collection[ProviderName], current: str | None) -> str:
+    """Keep the current AI mode when it allows the providers, else pick the matching one."""
+    order = (AiMode.EXTERNAL, AiMode.LOCAL, AiMode.HYBRID)
+    allowed = [mode for mode in order if all(provider_allowed(mode, name) for name in providers)]
+    return str(current) if current in allowed else str(allowed[0])
 
 
-def _task(
-    ai: AiAnswers, provider: ProviderName, task: AiTask, model: str, previous: dict[str, Any]
-) -> dict[str, Any]:
+def _task(chosen: ChosenModel, previous: dict[str, Any]) -> dict[str, Any]:
     """Build one AI task and keep its limits when provider and model stay the same."""
+    provider, model = chosen.provider, chosen.model
     same = previous.get("provider") == provider and previous.get("model") == model
     entry = {key: previous[key] for key in KEPT_ON_SAME_MODEL if same and key in previous}
     entry.update(provider=str(provider), model=model)
-    if ai.base_url is not None:
-        entry["base_url"] = str(ai.base_url).rstrip("/")
+    if chosen.base_url is not None:
+        entry["base_url"] = chosen.base_url
     if PROVIDERS[provider].requires_key:
-        entry["secret_ref"] = AI_SECRET
-    dimensions = ai.models.embedding_dimensions
-    if task is AiTask.EMBEDDING and dimensions is not None:
-        entry["dimensions"] = dimensions
-        entry["profile"] = ai.models.embedding_profile or embedding_profile(
-            provider, model, dimensions
-        )
+        entry["secret_ref"] = chosen.secret
+    if chosen.dimensions is not None:
+        entry["dimensions"] = chosen.dimensions
+        entry["profile"] = chosen.profile or embedding_profile(provider, model, chosen.dimensions)
     return entry
 
 
@@ -96,17 +155,16 @@ def _ai(answers: InstallAnswers, current: dict[str, Any], notes: list[str]) -> d
             raise InstallError("there are no current AI settings to keep")
         return current
     kept = {key: value for key, value in current.items() if key not in ("tasks", "embedding_next")}
-    provider = answers.ai.provider
-    if provider is None:
+    chosen = chosen_models(answers.ai)
+    if not chosen:
         return {**kept, "mode": str(current.get("mode", AiMode.EXTERNAL)), "tasks": {}}
     previous_tasks: dict[str, Any] = current.get("tasks") or {}
-    tasks = {}
-    for task in MODEL_TASKS:
-        model = answers.ai.models.of(task)
-        if model:
-            previous = previous_tasks.get(task.value) or {}
-            tasks[task.value] = _task(answers.ai, provider, task, model, previous)
-    section = {**kept, "mode": _mode(provider, current.get("mode")), "tasks": tasks}
+    tasks = {
+        task.value: _task(choice, previous_tasks.get(task.value) or {})
+        for task, choice in chosen.items()
+    }
+    mode = _mode({choice.provider for choice in chosen.values()}, current.get("mode"))
+    section = {**kept, "mode": mode, "tasks": tasks}
     old, new = previous_tasks.get("embedding"), tasks.get("embedding")
     if old and new and old.get("profile") != new["profile"]:
         tasks["embedding"] = old
@@ -150,6 +208,22 @@ def _storage(answers: InstallAnswers, current: dict[str, Any]) -> dict[str, Any]
     return {**current, "managed": managed, "local_roots": roots}
 
 
+def _connectors(answers: InstallAnswers, current: dict[str, Any]) -> dict[str, Any]:
+    """Build the provider apps and keep the addresses and the secret name of an earlier app."""
+    if answers.connectors is None:
+        return current
+    section = {key: value for key, value in current.items() if key not in CONNECTOR_SECRETS}
+    for provider, secret in CONNECTOR_SECRETS.items():
+        app = getattr(answers.connectors, provider)
+        if app is None:
+            continue
+        entry = {**(current.get(provider) or {}), **app.model_dump(exclude={"client_secret"})}
+        if app.client_secret is not None or "client_secret_ref" not in entry:
+            entry["client_secret_ref"] = secret
+        section[provider] = entry
+    return section
+
+
 def _backup(answers: InstallAnswers, current: dict[str, Any]) -> dict[str, Any]:
     """Build the backup section; repository and password stay in secrets."""
     backup = answers.backup
@@ -184,6 +258,9 @@ def render_config(
     raw["instance"] = instance
     raw["storage"] = _storage(answers, dict(raw.get("storage") or {}))
     raw["ai"] = _ai(answers, dict(raw.get("ai") or {}), notes)
+    connectors = _connectors(answers, dict(raw.pop("connectors", None) or {}))
+    if connectors:
+        raw["connectors"] = connectors
     raw["backup"] = _backup(answers, dict(raw.get("backup") or {}))
     raw = json.loads(json.dumps(raw))
     try:
@@ -211,9 +288,19 @@ def render_env(answers: InstallAnswers, current: dict[str, str]) -> dict[str, st
     }
 
 
-def render_media_compose(answers: InstallAnswers) -> str | None:
-    """Mount each local folder read-only into the API and the worker."""
-    if not answers.local_folders:
+def _extra_secrets(config: FramevoryConfig) -> list[str]:
+    """Return the secrets that only some installations have: provider apps and AI for search."""
+    apps = (config.connectors.google_drive, config.connectors.microsoft)
+    used = {app.client_secret_ref for app in apps if app is not None}
+    if any(item.secret_ref == AI_SEARCH_SECRET for item in config.ai.embedding_profiles()):
+        used.add(AI_SEARCH_SECRET)
+    return sorted(used & {*CONNECTOR_SECRETS.values(), AI_SEARCH_SECRET})
+
+
+def render_media_compose(answers: InstallAnswers, config: FramevoryConfig) -> str | None:
+    """Give the API and the worker the local folders, read-only, and the extra secrets."""
+    secrets = _extra_secrets(config)
+    if not answers.local_folders and not secrets:
         return None
     volumes = [
         {
@@ -224,9 +311,18 @@ def render_media_compose(answers: InstallAnswers) -> str | None:
         }
         for folder in answers.local_folders
     ]
-    services = {name: {"volumes": volumes} for name in MEDIA_SERVICES}
+    service: dict[str, Any] = {}
+    document: dict[str, Any] = {}
+    if volumes:
+        service["volumes"] = volumes
+    if secrets:
+        service["secrets"] = secrets
+        document["secrets"] = {
+            name: {"file": f"${{FRAMEVORY_SECRETS_DIR:-./secrets}}/{name}"} for name in secrets
+        }
+    document["services"] = {name: copy.deepcopy(service) for name in MEDIA_SERVICES}
     header = "# Written by the Framevory installer; run the installer again to change it.\n"
-    return header + yaml.safe_dump({"services": services}, sort_keys=False)
+    return header + yaml.safe_dump(document, sort_keys=False)
 
 
 def _required(name: str, value: str | None, folder: InstallDir, reason: str) -> dict[str, str]:
@@ -236,6 +332,22 @@ def _required(name: str, value: str | None, folder: InstallDir, reason: str) -> 
     if folder.has_secret(name):
         return {}
     raise InstallError(f"{reason} is required")
+
+
+def _app_secrets(answers: InstallAnswers, folder: InstallDir) -> dict[str, str]:
+    """Return the new secrets of provider apps; another secret name stays with the operator."""
+    given: dict[str, str] = {}
+    current = (folder.read_config() or {}).get("connectors") or {}
+    for provider, name in CONNECTOR_SECRETS.items():
+        app = getattr(answers.connectors, provider, None)
+        if app is None:
+            continue
+        secret = app.client_secret.get_secret_value() if app.client_secret else None
+        stored = (current.get(provider) or {}).get("client_secret_ref", name)
+        if secret or stored == name:
+            reason = f"connectors.{provider}.client_secret"
+            given |= _required(name, secret, folder, reason)
+    return given
 
 
 def render_secrets(
@@ -253,10 +365,11 @@ def render_secrets(
         secret = storage.secret_key.get_secret_value() if storage.secret_key else None
         given |= _required("storage_access_key", access, folder, "storage.access_key")
         given |= _required("storage_secret_key", secret, folder, "storage.secret_key")
-    ai = answers.ai
-    if ai.provider is not None and PROVIDERS[ai.provider].requires_key:
-        key = ai.api_key.get_secret_value() if ai.api_key else None
-        given |= _required(AI_SECRET, key, folder, "ai.api_key")
+    for choice in chosen_models(answers.ai).values():
+        if PROVIDERS[choice.provider].requires_key:
+            reason = "ai.search.api_key" if choice.secret == AI_SEARCH_SECRET else "ai.api_key"
+            given |= _required(choice.secret, choice.api_key, folder, reason)
+    given |= _app_secrets(answers, folder)
     backup = answers.backup
     if backup.repository is not None:
         given[BACKUP_TARGET] = REPOSITORY_MOUNT if backup.is_folder else backup.repository
@@ -281,7 +394,7 @@ def render(answers: InstallAnswers, folder: InstallDir) -> Rendered:
         config=config,
         config_text=header + yaml.safe_dump(raw, sort_keys=False, allow_unicode=True),
         env=render_env(answers, folder.read_env()),
-        media_compose=render_media_compose(answers),
+        media_compose=render_media_compose(answers, config),
         secrets=given,
         generated=generated,
         notes=notes,

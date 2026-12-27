@@ -1,6 +1,7 @@
 import re
 from collections.abc import AsyncIterator, Sequence
 from contextlib import AsyncExitStack
+from dataclasses import dataclass
 from typing import Annotated
 from urllib.parse import quote
 from uuid import UUID
@@ -11,17 +12,31 @@ from fastapi.responses import StreamingResponse
 from starlette.exceptions import HTTPException
 
 from framevory.assets.models import Asset, AssetStatus
+from framevory.collections.models import Collection
+from framevory.collections.service import CollectionService
+from framevory.common.errors import PermissionDeniedError
 from framevory.common.ids import uuid7
+from framevory.common.zip import ARCHIVE_TYPE
 from framevory.media.models import DerivativeKind, Description, SegmentKind, Video, VideoSegment
 from framevory.media.service import MediaService
 from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Role
 from framevory.storage.ports import ByteRange
+from framevory_api.archive import stream_originals
 from framevory_api.deps import Db, Member, ServicesDep
 from framevory_api.library_schemas import CaptionBody, NamedRef
 from framevory_api.media_schemas import AssetDetailOut, DescriptionOut, SegmentOut, VideoOut
 from framevory_api.services import Services
-from framevory_api.storage_schemas import AssetOut, AssetPage
+from framevory_api.storage_schemas import (
+    AssetCountOut,
+    AssetListQuery,
+    AssetNeighborsOut,
+    AssetOut,
+    AssetPage,
+    AssetSelectionQuery,
+    CollectionRef,
+    JoinedAssetIds,
+)
 
 router = APIRouter(prefix="/orgs/{org_id}/assets", tags=["assets"])
 
@@ -41,6 +56,22 @@ IMMUTABLE = "private, max-age=31536000, immutable"
 REVALIDATE = "private, no-cache"
 
 
+@dataclass(frozen=True)
+class AssetContext:
+    """What the description of some assets needs: current derivatives and visible collections."""
+
+    versions: dict[tuple[UUID, str], str]
+    collections: dict[UUID, list[Collection]]
+
+
+async def asset_context(db: Db, access: OrgAccess, assets: Sequence[Asset]) -> AssetContext:
+    """Load the derivatives and the visible collections of some assets."""
+    return AssetContext(
+        await MediaService.current_derivatives(db, access.tenant_id, assets),
+        await CollectionService.of_assets(db, access, {asset.id for asset in assets}),
+    )
+
+
 def _derivative_url(asset: Asset, kind: str, versions: dict[tuple[UUID, str], str]) -> str | None:
     """Return the cacheable address of a current derivative, if there is one."""
     version = versions.get((asset.id, kind))
@@ -49,8 +80,9 @@ def _derivative_url(asset: Asset, kind: str, versions: dict[tuple[UUID, str], st
     return f"{API_PATH}/orgs/{asset.tenant_id}/assets/{asset.id}/{kind}?v={version}"
 
 
-def _fields(asset: Asset, versions: dict[tuple[UUID, str], str]) -> dict[str, object]:
+def _fields(asset: Asset, context: AssetContext) -> dict[str, object]:
     """Return the fields that every asset description shares."""
+    versions = context.versions
     return {
         "id": asset.id,
         "source_id": asset.source_id,
@@ -67,15 +99,19 @@ def _fields(asset: Asset, versions: dict[tuple[UUID, str], str]) -> dict[str, ob
         "thumbnail_url": _derivative_url(asset, DerivativeKind.THUMBNAIL, versions),
         "preview_url": _derivative_url(asset, DerivativeKind.PREVIEW, versions),
         "proxy_url": _derivative_url(asset, DerivativeKind.PROXY, versions),
+        "collections": [
+            CollectionRef.model_validate(item, from_attributes=True)
+            for item in context.collections.get(asset.id, [])
+        ],
         "modified_at": asset.modified_at,
         "created_at": asset.created_at,
         "updated_at": asset.updated_at,
     }
 
 
-def asset_out(asset: Asset, versions: dict[tuple[UUID, str], str]) -> AssetOut:
-    """Describe an asset with the addresses of its current derivatives."""
-    return AssetOut.model_validate(_fields(asset, versions))
+def asset_out(asset: Asset, context: AssetContext) -> AssetOut:
+    """Describe an asset with the addresses of its derivatives and its collections."""
+    return AssetOut.model_validate(_fields(asset, context))
 
 
 def thumbnail_url(asset: Asset | None, versions: dict[tuple[UUID, str], str]) -> str | None:
@@ -83,20 +119,20 @@ def thumbnail_url(asset: Asset | None, versions: dict[tuple[UUID, str], str]) ->
     return None if asset is None else _derivative_url(asset, DerivativeKind.THUMBNAIL, versions)
 
 
-async def asset_page(db: Db, tenant_id: UUID, assets: Sequence[Asset], limit: int) -> AssetPage:
+async def asset_page(db: Db, access: OrgAccess, assets: Sequence[Asset], limit: int) -> AssetPage:
     """Describe one page of assets that was read with one extra row to find the next cursor."""
     page = assets[:limit]
-    versions = await MediaService.current_derivatives(db, tenant_id, page)
+    context = await asset_context(db, access, page)
     return AssetPage(
-        items=[asset_out(asset, versions) for asset in page],
+        items=[asset_out(asset, context) for asset in page],
         next_cursor=page[-1].id if len(assets) > limit else None,
     )
 
 
-async def asset_outs(db: Db, tenant_id: UUID, assets: Sequence[Asset]) -> list[AssetOut]:
+async def asset_outs(db: Db, access: OrgAccess, assets: Sequence[Asset]) -> list[AssetOut]:
     """Describe a short list of assets."""
-    versions = await MediaService.current_derivatives(db, tenant_id, assets)
-    return [asset_out(asset, versions) for asset in assets]
+    context = await asset_context(db, access, assets)
+    return [asset_out(asset, context) for asset in assets]
 
 
 def description_out(description: Description) -> DescriptionOut:
@@ -151,17 +187,16 @@ async def asset_detail(
     db: Db, services: Services, access: OrgAccess, asset: Asset
 ) -> AssetDetailOut:
     """Describe an asset with its metadata, description and what members organized around it."""
-    versions = await MediaService.current_derivatives(db, asset.tenant_id, [asset])
+    context = await asset_context(db, access, [asset])
     description = await MediaService.description(db, asset)
     video = await MediaService.video(db, asset)
     policies = await services.policies.get(db, access.tenant_id)
     favorites = await services.favorites.marked(db, access, [asset.id])
-    collections = await services.collections.of_asset(db, access, asset.id)
     events = await services.events.of_asset(db, access, asset.id)
     people = await services.people.of_asset(db, access, asset.id)
     return AssetDetailOut.model_validate(
         {
-            **_fields(asset, versions),
+            **_fields(asset, context),
             "orientation": asset.orientation,
             "latitude": float(asset.latitude) if asset.latitude is not None else None,
             "longitude": float(asset.longitude) if asset.longitude is not None else None,
@@ -173,7 +208,6 @@ async def asset_detail(
             "revision": asset.revision,
             "favorite": asset.id in favorites,
             "download_allowed": policies.viewer_downloads or access.role != Role.VIEWER,
-            "collections": [NamedRef(id=item.id, name=item.name) for item in collections],
             "events": [NamedRef(id=item.id, name=item.name) for item in events],
             "people": [NamedRef(id=item.id, name=item.name) for item in people],
         }
@@ -208,26 +242,59 @@ def content_disposition(name: str) -> str:
     return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(name, safe='')}"
 
 
+async def check_person_filter(
+    db: Db, access: OrgAccess, services: Services, person_id: UUID | None
+) -> None:
+    """Refuse a person filter while the organization has people tags turned off."""
+    if person_id is not None and not await services.people.enabled(db, access):
+        raise PermissionDeniedError(
+            "People tags are turned off in this organization", code="people_tags_disabled"
+        )
+
+
 @router.get("")
 async def list_assets(
+    query: Annotated[AssetListQuery, Query()], access: Member, services: ServicesDep, db: Db
+) -> AssetPage:
+    """List the assets the member may see; without a selection all of them, newest first."""
+    await check_person_filter(db, access, services, query.person_id)
+    assets = await services.assets.list_assets(
+        db, access, query.domain(), limit=query.limit + 1, after=query.cursor
+    )
+    return await asset_page(db, access, assets, query.limit)
+
+
+@router.get("/count")
+async def count_assets(
+    query: Annotated[AssetSelectionQuery, Query()], access: Member, services: ServicesDep, db: Db
+) -> AssetCountOut:
+    """Count the assets of a selection that the member may see."""
+    await check_person_filter(db, access, services, query.person_id)
+    return AssetCountOut(count=await services.assets.count(db, access, query.domain()))
+
+
+@router.get(
+    "/archive",
+    response_class=StreamingResponse,
+    responses={200: {"content": {ARCHIVE_TYPE: {}}}},
+)
+async def download_assets(
+    ids: Annotated[JoinedAssetIds, Query(description="Asset ids, separated by commas")],
     access: Member,
     services: ServicesDep,
     db: Db,
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
-    cursor: UUID | None = None,
-    source_id: UUID | None = None,
-    status_filter: Annotated[AssetStatus | None, Query(alias="status")] = None,
-) -> AssetPage:
-    """List the assets the member may see, newest first."""
-    assets = await services.assets.list_assets(
-        db,
-        access,
-        limit=limit + 1,
-        before=cursor,
-        source_id=source_id,
-        status=status_filter,
-    )
-    return await asset_page(db, access.tenant_id, assets, limit)
+) -> StreamingResponse:
+    """Stream the originals of many assets as one ZIP file after checking access again."""
+    policies = await services.policies.get(db, access.tenant_id)
+    policies.require_download(access)
+    groups = await services.assets.by_source(db, access, ids)
+    slug = await services.sources.org_slug(db, access.tenant_id)
+    headers = {
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": content_disposition(f"{slug}-files.zip"),
+        "X-Content-Type-Options": "nosniff",
+    }
+    return stream_originals(services, access.tenant_id, slug, groups, headers)
 
 
 @router.get("/{asset_id}")
@@ -236,6 +303,20 @@ async def get_asset(
 ) -> AssetDetailOut:
     """Return one asset with its metadata and description."""
     return await asset_detail(db, services, access, await services.assets.get(db, access, asset_id))
+
+
+@router.get("/{asset_id}/neighbors")
+async def asset_neighbors(
+    asset_id: UUID,
+    query: Annotated[AssetSelectionQuery, Query()],
+    access: Member,
+    services: ServicesDep,
+    db: Db,
+) -> AssetNeighborsOut:
+    """Return the assets before and after an asset in a selection."""
+    await check_person_filter(db, access, services, query.person_id)
+    previous, following = await services.assets.neighbors(db, access, asset_id, query.domain())
+    return AssetNeighborsOut(previous=previous, next=following)
 
 
 @router.patch("/{asset_id}")

@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -195,25 +195,29 @@ class EventService:
             await self._update_dates(db, event)
             await self._record(db, access, "event.asset_add", event.id, {"asset_id": str(asset_id)})
 
-    async def remove_asset(
-        self, db: AsyncSession, access: OrgAccess, event_id: UUID, asset_id: UUID
+    async def remove_assets(
+        self, db: AsyncSession, access: OrgAccess, event_id: UUID, asset_ids: Collection[UUID]
     ) -> None:
-        """Take a visible asset out of a confirmed event; editors and admins only."""
+        """Take visible assets out of a confirmed event; editors and admins only."""
         event = await self._confirmed(db, access, event_id)
-        await self._assets.get(db, access, asset_id)
-        removed = await db.scalar(
+        assets = await self._assets.get_many(db, access, asset_ids)
+        removed = await db.scalars(
             delete(EventAsset)
             .where(
                 EventAsset.tenant_id == access.tenant_id,
                 EventAsset.event_id == event.id,
-                EventAsset.asset_id == asset_id,
+                EventAsset.asset_id.in_([asset.id for asset in assets]),
             )
             .returning(EventAsset.asset_id)
         )
-        if removed is None:
-            raise NotFoundError("The asset is not in this event")
+        gone = removed.all()
+        if not gone:
+            raise NotFoundError("The assets are not in this event")
         await self._update_dates(db, event)
-        await self._record(db, access, "event.asset_remove", event.id, {"asset_id": str(asset_id)})
+        for asset_id in gone:
+            await self._record(
+                db, access, "event.asset_remove", event.id, {"asset_id": str(asset_id)}
+            )
 
     async def request_suggestions(self, db: AsyncSession, access: OrgAccess) -> None:
         """Queue a new grouping of the organization's ungrouped assets; editors and admins."""

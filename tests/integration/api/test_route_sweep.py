@@ -24,7 +24,7 @@ PREFIX = "/api/v1/"
 UNSAFE = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 METHODS = UNSAFE | {"GET"}
 _PARAM = re.compile(r"{(\w+)}")
-FIXED = {"number": "1", "task": "vision", "provider_id": "corp"}
+FIXED = {"number": "1", "task": "vision", "provider_id": "corp", "provider": "google_drive"}
 PART = b"part"
 OCTETS = "application/octet-stream"
 IDEMPOTENT = {("DELETE", "/api/v1/orgs/{org_id}/favorites/{asset_id}"): 204}
@@ -47,7 +47,9 @@ PUBLIC = {
 }
 BODIES: dict[str, dict[str, Any]] = {
     "/assets/{asset_id}": {"caption": "Taken", "revision": 1},
+    "/assets/remove": {"asset_ids": [str(uuid4())]},
     "/collections/{collection_id}": {"name": "Taken"},
+    "/collections/{collection_id}/assets": {"asset_ids": [str(uuid4())]},
     "/collections/{collection_id}/access": {"restricted": False, "group_ids": []},
     "/events/{event_id}": {"name": "Taken"},
     "/events/{event_id}/confirm": {"name": "Taken"},

@@ -7,12 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Role
 from framevory.sources.models import Source, SourceAccess, SourceKind, SourceStatus
-from framevory.sources.service import (
-    LocalSettings,
-    S3Credentials,
-    S3Settings,
-    SourceChanges,
-)
+from framevory.sources.service import LocalSettings, SourceChanges
+from framevory.storage.external import S3Credentials, S3Settings
 from framevory_api.deps import Db, Member, ServicesDep
 from framevory_api.services import Services
 from framevory_api.storage_schemas import (

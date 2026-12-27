@@ -6,15 +6,18 @@ from uuid import UUID
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import Executable, insert, select, text
+from sqlalchemy import Executable, delete, insert, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from framevory.ai.models import AiConnection, AiInstancePolicy, AiTaskChoice
 from framevory.audit.models import AuditEvent
 from framevory.auth.models import User
 from framevory.common.ids import uuid7
+from framevory.connectors.models import ConnectorApp
 from framevory.db.context import allow_invitation_lookup, set_request_context
 from framevory.orgs.models import Group, Invitation, Membership, Organization
+from framevory.search.models import StoredSearchSettings
 
 
 @dataclass(frozen=True)
@@ -164,6 +167,64 @@ async def test_audit_events_are_tenant_scoped(
     admin_view = await _ids(app_engine, AuditEvent.tenant_id, instance_admin=True)
     assert tenant_view == {alpha.org_id}
     assert admin_view == {None}
+
+
+async def test_only_instance_admins_write_connector_apps(
+    app_engine: AsyncEngine, tenants: tuple[Tenant, Tenant]
+) -> None:
+    """Every request can use a provider app and only an instance admin can enter one."""
+    alpha, _ = tenants
+    entered = insert(ConnectorApp).values(
+        provider="google_drive", client_id="client", client_secret=b"sealed"
+    )
+    with pytest.raises(DBAPIError, match="row-level security"):
+        await _write_as(app_engine, entered, user_id=alpha.user_id, tenant_id=alpha.org_id)
+    await _write_as(app_engine, entered, instance_admin=True)
+    visible = await _ids(app_engine, ConnectorApp.client_id, tenant_id=alpha.org_id)
+    assert visible == {"client"}
+    changed = update(ConnectorApp).values(client_id="taken")
+    await _write_as(app_engine, changed, user_id=alpha.user_id, tenant_id=alpha.org_id)
+    assert await _ids(app_engine, ConnectorApp.client_id) == {"client"}
+
+
+async def test_only_instance_admins_write_ai_settings(
+    app_engine: AsyncEngine, tenants: tuple[Tenant, Tenant]
+) -> None:
+    """Every request can use the AI settings and only an instance admin can change them."""
+    alpha, _ = tenants
+    entered = [
+        insert(AiConnection).values(id="openai", provider="openai", credentials=b"sealed"),
+        insert(AiTaskChoice).values(task="vision", connection_id="openai", model="model"),
+        insert(AiInstancePolicy).values(
+            id=1, mode="external", allow_org_overrides=False, org_providers=[], org_endpoints=[]
+        ),
+    ]
+    for statement in entered:
+        with pytest.raises(DBAPIError, match="row-level security"):
+            await _write_as(app_engine, statement, user_id=alpha.user_id, tenant_id=alpha.org_id)
+        await _write_as(app_engine, statement, instance_admin=True)
+    assert await _ids(app_engine, AiConnection.id, tenant_id=alpha.org_id) == {"openai"}
+    for table in (AiConnection, AiTaskChoice, AiInstancePolicy):
+        await _write_as(app_engine, delete(table), user_id=alpha.user_id, tenant_id=alpha.org_id)
+    assert await _ids(app_engine, AiConnection.id) == {"openai"}
+    assert await _ids(app_engine, AiTaskChoice.model) == {"model"}
+    assert await _ids(app_engine, AiInstancePolicy.mode) == {"external"}
+
+
+async def test_only_instance_admins_write_search_settings(
+    app_engine: AsyncEngine, tenants: tuple[Tenant, Tenant]
+) -> None:
+    """Every request can read the search method and only an instance admin can change it."""
+    alpha, _ = tenants
+    entered = insert(StoredSearchSettings).values(id=1, method="ai", compared_files=30)
+    with pytest.raises(DBAPIError, match="row-level security"):
+        await _write_as(app_engine, entered, user_id=alpha.user_id, tenant_id=alpha.org_id)
+    await _write_as(app_engine, entered, instance_admin=True)
+    method = StoredSearchSettings.method
+    assert await _ids(app_engine, method, tenant_id=alpha.org_id) == {"ai"}
+    changed = update(StoredSearchSettings).values(method="embeddings")
+    await _write_as(app_engine, changed, user_id=alpha.user_id, tenant_id=alpha.org_id)
+    assert await _ids(app_engine, method) == {"ai"}
 
 
 async def test_reads_use_transaction_local_context(

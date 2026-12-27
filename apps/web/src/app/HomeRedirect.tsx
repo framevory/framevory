@@ -24,7 +24,7 @@ export function HomeRedirect() {
   return (
     <AppShell>
       <Card title={t("home.noOrganizationTitle")}>
-        <p className="text-sm text-neutral-600 dark:text-neutral-300">
+        <p className="text-sm text-muted">
           {session.data.is_instance_admin
             ? t("home.noOrganizationAdmin")
             : t("home.noOrganization")}

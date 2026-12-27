@@ -68,3 +68,15 @@ class SourceReader(Protocol):
     ) -> AsyncIterator[bytes]:
         """Stream the bytes of one object, or of a range of it."""
         ...
+
+
+async def started(stream: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
+    """Read the start of a stream, so that an unreadable object fails now, and return all of it."""
+    first = await anext(stream, b"")
+
+    async def whole() -> AsyncIterator[bytes]:
+        yield first
+        async for chunk in stream:
+            yield chunk
+
+    return whole()

@@ -76,8 +76,8 @@ async def test_removing_a_member_removes_group_membership(
 async def test_audit_log_pages_and_hides_personal_data(
     new_client: ClientFactory, make_user: MakeUser
 ) -> None:
-    """Admins page through audit events that never contain email addresses."""
-    alice, alpha, _ = await _team(new_client, make_user)
+    """Admins page through events with the names of members but without email addresses."""
+    alice, alpha, carol_id = await _team(new_client, make_user)
     first = await alice.get(f"orgs/{alpha}/audit", params={"limit": 2})
     assert first.status_code == 200
     body = first.json()
@@ -88,3 +88,7 @@ async def test_audit_log_pages_and_hides_personal_data(
     assert actions == ["invitation.accept", "invitation.create", "organization.create"]
     assert rest["next_cursor"] is None
     assert "@" not in first.text + str(rest)
+    assert body["items"][0]["actor_name"] == "Carol"
+    await alice.delete(f"orgs/{alpha}/members/{carol_id}")
+    later = (await alice.get(f"orgs/{alpha}/audit")).json()["items"]
+    assert [item["actor_name"] for item in later] == ["Alice", None, "Alice", "Alice"]

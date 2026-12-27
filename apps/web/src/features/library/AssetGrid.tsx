@@ -10,10 +10,13 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { Button } from "../../components/ui";
+import { useSelection } from "./selection";
 
-const MIN_TILE = 176; // px
-const GAP = 16; // px, the gap-4 between tiles
-const TILE_TEXT = 72; // px below the square thumbnail
+const MIN_TILE = 200; // px
+const GAP = 18; // px between tiles
+const PICTURE_RATIO = 3 / 4; // height of a thumbnail to its width
+const TILE_TEXT = 32; // px below the thumbnail
+const TOP_BAR = 80; // px that the search bar covers while scrolling
 const DEFAULT_COLUMNS = 4;
 
 interface Box {
@@ -87,6 +90,7 @@ export function AssetGrid<T extends { id: string }>({
   onLoadMore,
 }: AssetGridProps<T>) {
   const { t } = useTranslation();
+  const selection = useSelection();
   const grid = useRef<HTMLDivElement>(null);
   const box = useBox(grid);
   const columns = columnsFor(box.width);
@@ -98,9 +102,10 @@ export function AssetGrid<T extends { id: string }>({
 
   const virtualizer = useWindowVirtualizer({
     count: rowCount,
-    estimateSize: () => tile + TILE_TEXT + GAP,
+    estimateSize: () => tile * PICTURE_RATIO + TILE_TEXT + GAP,
     overscan: 3,
     scrollMargin: box.top,
+    scrollPaddingStart: TOP_BAR,
   });
   const rows = virtualizer.getVirtualItems();
   const lastRow = rows.at(-1)?.index ?? -1;
@@ -148,6 +153,7 @@ export function AssetGrid<T extends { id: string }>({
         aria-label={label}
         aria-rowcount={rowCount}
         aria-colcount={columns}
+        aria-multiselectable={selection ? true : undefined}
         onKeyDown={onKeyDown}
         onFocus={(event) => {
           const index = indexOf(event.target);
@@ -163,10 +169,12 @@ export function AssetGrid<T extends { id: string }>({
             aria-rowindex={row.index + 1}
             data-index={row.index}
             ref={virtualizer.measureElement}
-            className="absolute left-0 top-0 grid w-full gap-4 pb-4"
+            className="absolute left-0 top-0 grid w-full"
             style={{
               transform: `translateY(${String(row.start - box.top)}px)`,
               gridTemplateColumns: `repeat(${String(columns)}, minmax(0, 1fr))`,
+              columnGap: GAP,
+              paddingBottom: GAP,
             }}
           >
             {items.slice(row.index * columns, (row.index + 1) * columns).map((item, column) => {
@@ -176,6 +184,7 @@ export function AssetGrid<T extends { id: string }>({
                   key={item.id}
                   role="gridcell"
                   aria-colindex={column + 1}
+                  aria-selected={selection?.has(item.id)}
                   data-grid-index={index}
                   className="min-w-0"
                 >

@@ -50,6 +50,7 @@ from framevory.provisioning.tokens import ServiceTokenService
 from framevory.quotas.service import QuotaService
 from framevory.search.admin import GOLD_FILE, activate, backfill, evaluate, profile_coverage
 from framevory.search.service import QueryEmbedder, SearchService
+from framevory.search.settings import SearchSettingsLoader
 from framevory.storage.managed import managed_location
 from framevory.storage.s3 import open_bucket
 from framevory.system.setup import SetupRequest, SetupService
@@ -345,12 +346,13 @@ async def _ai_check(
     args: argparse.Namespace, config: FramevoryConfig, secrets: SecretResolver
 ) -> int:
     """Send a small request to each instance AI endpoint and report the outcome."""
-    tasks = [AiTask(args.task)] if args.task else [t for t in AiTask if config.ai.tasks.get(t)]
-    if not tasks:
-        print("No AI task is configured")
-        return 1
     failures = 0
     async with _ai_runtime(config, secrets) as (_, ai, _):
+        configured = [view.task for view in await ai.settings.instance_tasks()]
+        tasks = [AiTask(args.task)] if args.task else configured
+        if not tasks:
+            print("No AI task is configured")
+            return 1
         for task in tasks:
             for result in await ai.gateway.check(task):
                 role = "fallback" if result.fallback else "primary"
@@ -430,7 +432,9 @@ async def _search_evaluate(
         return 1
     async with _ai_runtime(config, secrets) as (sessions, ai, redis):
         service = SearchService(
-            config.search, QueryEmbedder(ai.gateway, redis, config.search, configured)
+            config.search,
+            QueryEmbedder(ai.gateway, redis, config.search, configured),
+            SearchSettingsLoader(config.search, editable=config.ai.editable),
         )
         print("profile	queries	recall@20	ndcg@20	keyword_fallbacks")
         for name in [args.profile] if args.profile else configured:

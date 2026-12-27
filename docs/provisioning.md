@@ -118,7 +118,7 @@ A day without use has no row. The values of a day can still increase until the d
 
 Members can still sign in, view, search and download. Existing shared links still work.
 Members see a notice on each page of the organization. Instance admins see **Suspended** in
-**Instance > Organizations**.
+**Settings > Organizations**.
 
 `POST {slug}/resume` ends the suspension. Framevory then indexes again the files that failed
 with `organization_suspended`. Both calls are safe to repeat.
@@ -159,7 +159,8 @@ and its shared links stop working. A background job then:
 After the job, `GET {slug}` answers `404` and the slug is free again. The instance audit log
 keeps the deletion request and the end of the purge, with the slug.
 
-Framevory never deletes files in server folders, S3 buckets or cloud folders. User accounts
+Framevory does not delete files in server folders, external S3 buckets or cloud folders. The
+uploads of the organization in its own bucket also stay in that bucket. User accounts
 stay; an instance admin can disable accounts that have no organization. Backups keep the
 data until the backups expire.
 

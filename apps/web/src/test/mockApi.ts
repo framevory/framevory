@@ -1,5 +1,7 @@
 import { vi } from "vitest";
 
+import type { Schemas } from "../lib/api/client";
+
 type Handler = (request: Request) => Response | Promise<Response>;
 
 /** Replace fetch with handlers keyed by "METHOD /path"; unknown calls answer 404. */
@@ -58,6 +60,7 @@ export function assetOut(id: string, name: string, status: string) {
     thumbnail_url: null as string | null,
     preview_url: null as string | null,
     proxy_url: null as string | null,
+    collections: [] as Schemas["CollectionRef"][],
     modified_at: null,
     created_at: "2026-12-08T10:00:00Z",
     updated_at: "2026-12-08T10:00:00Z",
@@ -78,9 +81,10 @@ export function collectionOut(id: string, name: string, change: Record<string, u
     id,
     name,
     description: "",
+    color: "blue",
     restricted: false,
     asset_count: 0,
-    cover_url: null as string | null,
+    cover_urls: [] as string[],
     can_manage: true,
     created_at: "2026-12-08T10:00:00Z",
     updated_at: "2026-12-08T10:00:00Z",

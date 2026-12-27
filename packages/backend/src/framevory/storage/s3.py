@@ -31,6 +31,7 @@ if TYPE_CHECKING:
 MISSING_CODES = frozenset({"404", "NoSuchKey", "NotFound", "NoSuchUpload"})
 MISSING_BUCKET_CODES = frozenset({"404", "NoSuchBucket", "NotFound"})
 UPLOAD_PART_BYTES = 16 * 1024**2
+UPLOAD_PREFIX = "framevory-uploads/"
 
 
 @dataclass(frozen=True)
@@ -241,6 +242,38 @@ class S3Bucket:
             await self.abort_multipart(key, upload_id)
             raise
 
+    async def put_stream(
+        self,
+        key: str,
+        chunks: AsyncIterator[bytes],
+        content_type: str,
+        part_bytes: int = UPLOAD_PART_BYTES,
+    ) -> None:
+        """Store a stream, in parts when it is longer than one part."""
+        buffer = bytearray()
+        parts: list[UploadedPart] = []
+        upload_id: str | None = None
+        try:
+            async for chunk in chunks:
+                buffer += chunk
+                while len(buffer) > part_bytes:
+                    if upload_id is None:
+                        upload_id = await self.create_multipart(key, content_type)
+                    number, data = len(parts) + 1, bytes(buffer[:part_bytes])
+                    del buffer[:part_bytes]
+                    etag = await self.upload_part(key, upload_id, number, data)
+                    parts.append(UploadedPart(number, etag))
+            if upload_id is None:
+                await self.put(key, bytes(buffer), content_type)
+                return
+            number = len(parts) + 1
+            etag = await self.upload_part(key, upload_id, number, bytes(buffer))
+            await self.complete_multipart(key, upload_id, [*parts, UploadedPart(number, etag)])
+        except BaseException:
+            if upload_id is not None:
+                await self.abort_multipart(key, upload_id)
+            raise
+
     async def abort_multipart(self, key: str, upload_id: str) -> None:
         """Abort an upload and free its parts; an unknown upload is not an error."""
         try:
@@ -285,7 +318,10 @@ async def open_bucket(
 
 
 class S3SourceReader:
-    """Read-only access to the media objects under a prefix of an external bucket."""
+    """Read-only access to the media objects under a prefix of an external bucket.
+
+    Uploads that Framevory stores in the same bucket are not part of the source.
+    """
 
     capabilities = Capabilities(list=True, read=True, write=False)
 
@@ -302,7 +338,9 @@ class S3SourceReader:
         start = self._prefix + start_after if start_after else None
         async for key, size, etag, modified in self._bucket.iter_keys(self._prefix, start):
             external_id = key[len(self._prefix) :]
-            if not external_id or key.endswith("/") or not media_type_for(external_id):
+            if key.startswith(UPLOAD_PREFIX) or not external_id or key.endswith("/"):
+                continue
+            if not media_type_for(external_id):
                 continue
             yield ObjectInfo(
                 external_id=external_id,

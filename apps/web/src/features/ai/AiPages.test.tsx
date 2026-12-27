@@ -16,17 +16,60 @@ const LIMITS = {
   max_output_tokens: 1024,
 };
 const OPENAI_KEYED = { provider: "openai", model: "vision-model", base_url: null, has_key: true };
+const HOSTED = { requires_key: true, self_hosted: false, tasks: ["vision", "assistant"] };
 const INSTANCE = {
+  editable: true,
   mode: "hybrid",
+  policy_origin: "config",
+  providers: [
+    { ...HOSTED, provider: "anthropic", default_base_url: "https://api.anthropic.com/v1" },
+    { ...HOSTED, provider: "openai", default_base_url: "https://api.openai.com/v1" },
+    {
+      provider: "ollama",
+      default_base_url: null,
+      requires_key: false,
+      self_hosted: true,
+      tasks: ["vision", "assistant"],
+    },
+  ],
+  connections: [
+    {
+      id: "openai",
+      provider: "openai",
+      name: null,
+      base_url: "https://api.openai.com/v1",
+      has_key: true,
+      origin: "config",
+      in_config: true,
+      tasks: ["vision"],
+    },
+    {
+      id: "server-1",
+      provider: "ollama",
+      name: "Studio server",
+      base_url: LOCAL,
+      has_key: false,
+      origin: "database",
+      in_config: false,
+      tasks: ["vision"],
+    },
+  ],
   allow_org_overrides: true,
   org_providers: ["openai", "ollama"],
   org_endpoints: [LOCAL],
   tasks: [
     {
       task: "vision",
-      endpoint: OPENAI_KEYED,
+      origin: "database",
+      endpoint: { ...OPENAI_KEYED, connection_id: "openai" },
       limits: LIMITS,
-      fallback: { provider: "ollama", model: "qwen3-vl", base_url: LOCAL, has_key: false },
+      fallback: {
+        provider: "ollama",
+        model: "qwen3-vl",
+        base_url: LOCAL,
+        has_key: false,
+        connection_id: "server-1",
+      },
       pricing: {
         currency: "EUR",
         input_per_million_tokens: "2.5",
@@ -36,6 +79,15 @@ const INSTANCE = {
       dimensions: null,
     },
   ],
+};
+const SEARCH = {
+  editable: true,
+  origin: "config",
+  method: "combined",
+  compared_files: 30,
+  embeddings_ready: false,
+  ai_ready: true,
+  largest_library: 1240,
 };
 const ORG_AI = {
   mode: "hybrid",
@@ -68,11 +120,20 @@ const ORG_AI = {
   ],
 };
 
-/** Return the card whose heading has a name. */
+/** Return the row or the card whose heading has a name. */
 async function findCard(name: string) {
-  const section = (await screen.findByRole("heading", { name })).closest("section");
-  if (!section) throw new Error(`No card named ${name}`);
-  return within(section);
+  const heading = await screen.findByRole("heading", { name });
+  const box = heading.closest<HTMLElement>("li") ?? heading.closest("section");
+  if (!box) throw new Error(`No card named ${name}`);
+  return within(box);
+}
+
+/** Open the form for an organization provider of image descriptions. */
+async function openOverride() {
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Use own provider for Image descriptions" }),
+  );
+  return within(screen.getByRole("form", { name: "Organization provider for Image descriptions" }));
 }
 
 /** Render a page as a signed-in organization admin who is also an instance admin. */
@@ -81,6 +142,7 @@ function renderPage(path: string, handlers: Parameters<typeof mockApi>[0] = {}) 
     "GET /api/v1/me": () => Response.json({ ...USER, is_instance_admin: true }),
     "GET /api/v1/orgs": () => Response.json([ORGANIZATION]),
     "GET /api/v1/admin/providers": () => Response.json(INSTANCE),
+    "GET /api/v1/admin/search": () => Response.json(SEARCH),
     [`GET ${ORG}/ai`]: () => Response.json(ORG_AI),
     ...handlers,
   });
@@ -121,21 +183,210 @@ describe("AI providers", () => {
     expect(card.getByText(/OpenAI · vision-model · key stored/)).toBeInTheDocument();
     expect(card.getByText(/120 requests per minute/)).toBeInTheDocument();
     expect(card.getByText("2.5 input, 10 output (EUR)")).toBeInTheDocument();
-    expect(screen.getByText("Search embeddings, Assistant, Transcription")).toBeInTheDocument();
-    fireEvent.click(card.getByRole("button", { name: "Test" }));
+    expect(card.getByText("Entered on this page")).toBeInTheDocument();
+    expect((await findCard("Assistant")).getByText("No provider")).toBeInTheDocument();
+    fireEvent.click(card.getByRole("button", { name: "Test Image descriptions" }));
     expect(await card.findByText(/answered in 420 ms/)).toBeInTheDocument();
     expect(card.getByText(/The AI provider is not available/)).toBeInTheDocument();
     expect(card.getByText("Provider message: connection refused")).toBeInTheDocument();
     await expectAccessible();
   });
 
+  it("connects a hosted provider with its key and a fixed address", async () => {
+    const calls = renderPage("/admin/providers", {
+      "POST /api/v1/admin/providers/connections": () => Response.json(INSTANCE, { status: 201 }),
+    });
+    const card = await findCard("Providers");
+    expect(card.getByText("Ollama · Studio server")).toBeInTheDocument();
+    expect(card.getAllByText("Connected")).toHaveLength(2);
+    fireEvent.click(card.getByRole("button", { name: "Add a provider" }));
+    expect(card.queryByRole("menuitem", { name: "OpenAI" })).not.toBeInTheDocument();
+    fireEvent.click(card.getByRole("menuitem", { name: "Anthropic" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Connect Anthropic" }));
+    expect(dialog.getByText("https://api.anthropic.com/v1")).toBeInTheDocument();
+    expect(dialog.queryByRole("textbox", { name: "Address" })).not.toBeInTheDocument();
+    await expectAccessible();
+    fireEvent.input(dialog.getByLabelText("API key"), { target: { value: "entered-key" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Test and save" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    const saved = calls.find((request) => request.method === "POST");
+    expect(await saved?.json()).toEqual({
+      provider: "anthropic",
+      name: null,
+      base_url: null,
+      api_key: "entered-key",
+    });
+  });
+
+  it("selects a model from the list that the provider gives", async () => {
+    const calls = renderPage("/admin/providers", {
+      "GET /api/v1/admin/providers/connections/openai/models": () =>
+        Response.json({ models: [{ id: "gpt-new", name: "GPT New" }] }),
+      "PUT /api/v1/admin/providers/tasks/assistant": () => problem(422, "ai_model_refused"),
+    });
+    const card = await findCard("Assistant");
+    fireEvent.click(card.getByRole("button", { name: "Set up Assistant" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Set up Assistant" }));
+    expect(await dialog.findByRole("option", { name: "GPT New (gpt-new)" })).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Test and save" }));
+    expect(await dialog.findByText("This field is required.")).toBeInTheDocument();
+    fireEvent.change(dialog.getByLabelText("Model"), { target: { value: "gpt-new" } });
+    await expectAccessible();
+    fireEvent.click(dialog.getByRole("button", { name: "Test and save" }));
+    expect(await dialog.findByText(/The model did not pass the test/)).toBeInTheDocument();
+    const saved = calls.find((request) => request.method === "PUT");
+    expect(await saved?.json()).toEqual({
+      connection_id: "openai",
+      model: "gpt-new",
+      fallback: null,
+      pricing: null,
+    });
+  });
+
+  it("accepts a typed model when the provider gives no list", async () => {
+    const calls = renderPage("/admin/providers", {
+      "GET /api/v1/admin/providers/connections/openai/models": () =>
+        Response.json({ models: [{ id: "gpt-new", name: null }] }),
+      "GET /api/v1/admin/providers/connections/server-1/models": () =>
+        problem(502, "ai_request_rejected"),
+      "PUT /api/v1/admin/providers/tasks/vision": () => Response.json(INSTANCE),
+    });
+    const card = await findCard("Image descriptions");
+    fireEvent.click(card.getByRole("button", { name: "Change Image descriptions" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(await dialog.findByText(/You can type the model ID/)).toBeInTheDocument();
+    expect(dialog.getByLabelText("Fallback model")).toHaveValue("qwen3-vl");
+    fireEvent.input(dialog.getByLabelText("Fallback model"), { target: { value: "my-model" } });
+    await dialog.findByRole("option", { name: "gpt-new" });
+    fireEvent.change(dialog.getByLabelText("Model"), { target: { value: "::type-an-id" } });
+    fireEvent.input(dialog.getByLabelText("Model"), { target: { value: "gpt-secret-preview" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Test and save" }));
+    await waitFor(() => {
+      expect(calls.some((request) => request.method === "PUT")).toBe(true);
+    });
+    const saved = calls.find((request) => request.method === "PUT");
+    expect(await saved?.json()).toEqual({
+      connection_id: "openai",
+      model: "gpt-secret-preview",
+      fallback: { connection_id: "server-1", model: "my-model" },
+      pricing: INSTANCE.tasks[0]?.pricing,
+    });
+  });
+
+  it("changes the policy and keeps only providers that the mode permits", async () => {
+    const calls = renderPage("/admin/providers", {
+      "PUT /api/v1/admin/providers/policy": () => Response.json(INSTANCE),
+    });
+    const card = await findCard("Instance policy");
+    fireEvent.click(card.getByRole("button", { name: "Edit the instance policy" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Mode"), { target: { value: "external" } });
+    expect(dialog.queryByLabelText("Ollama")).not.toBeInTheDocument();
+    fireEvent.click(dialog.getByLabelText("Anthropic"));
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls.some((request) => request.method === "PUT")).toBe(true);
+    });
+    const saved = calls.find((request) => request.method === "PUT");
+    expect(await saved?.json()).toEqual({
+      mode: "external",
+      allow_org_overrides: true,
+      org_providers: ["anthropic", "openai"],
+      org_endpoints: [LOCAL],
+    });
+  });
+
+  it("warns about a large library and compares more files", async () => {
+    const calls = renderPage("/admin/providers", {
+      "PUT /api/v1/admin/search": () =>
+        Response.json({ ...SEARCH, origin: "database", method: "ai", compared_files: 200 }),
+    });
+    const card = await findCard("Search method");
+    expect(await card.findByRole("radio", { name: "Embeddings and AI" })).toBeChecked();
+    expect(card.getByText(/No embedding model is configured/)).toBeInTheDocument();
+    expect(card.getByText(/1,240 files, but the AI model compares only 30/)).toHaveTextContent(
+      "Add an embedding model in the configuration file, or increase the number of files.",
+    );
+    expect(card.getAllByText("Pros")).toHaveLength(3);
+    expect(card.getByRole("radio", { name: "Embeddings only" })).toBeDisabled();
+    expect(card.getByText(/up to about 10,500 tokens/)).toBeInTheDocument();
+    await expectAccessible();
+    expect(card.queryByRole("button", { name: "Save the search method" })).not.toBeInTheDocument();
+    fireEvent.click(card.getByRole("radio", { name: "AI only" }));
+    const files = card.getByLabelText("Files that the AI model compares for one search");
+    fireEvent.change(files, { target: { value: "500" } });
+    fireEvent.click(card.getByRole("button", { name: "Save the search method" }));
+    expect(card.getByText("Enter a whole number from 5 to 200.")).toBeInTheDocument();
+    expect(calls.some((request) => request.method === "PUT")).toBe(false);
+    fireEvent.change(files, { target: { value: "200" } });
+    fireEvent.click(card.getByRole("button", { name: "Save the search method" }));
+    expect(
+      await card.findByRole("button", { name: "Use the configuration file" }),
+    ).toBeInTheDocument();
+    expect(files).toHaveValue(200);
+    const saved = calls.find((request) => request.method === "PUT");
+    expect(await saved?.json()).toEqual({ method: "ai", compared_files: 200 });
+  });
+
+  it("does not warn when embeddings search the complete library", async () => {
+    const ready = { ...SEARCH, embeddings_ready: true };
+    const calls = renderPage("/admin/providers", {
+      "GET /api/v1/admin/search": () => Response.json(ready),
+      "PUT /api/v1/admin/search": () =>
+        Response.json({ ...ready, origin: "database", method: "embeddings" }),
+    });
+    const card = await findCard("Search method");
+    const comparison = await card.findByRole("radio", { name: "AI only" });
+    expect(screen.queryByText(/Search can miss files/)).not.toBeInTheDocument();
+    fireEvent.click(comparison);
+    expect(card.getByText(/Select Embeddings and AI, or increase/)).toBeVisible();
+    fireEvent.click(card.getByRole("radio", { name: "Embeddings only" }));
+    expect(card.queryByLabelText(/Files that the AI model compares/)).not.toBeInTheDocument();
+    fireEvent.click(card.getByRole("button", { name: "Save the search method" }));
+    expect(
+      await card.findByRole("button", { name: "Use the configuration file" }),
+    ).toBeInTheDocument();
+    expect(card.getByRole("radio", { name: "Embeddings only" })).toBeChecked();
+    const saved = calls.find((request) => request.method === "PUT");
+    expect(await saved?.json()).toEqual({ method: "embeddings", compared_files: 30 });
+  });
+
+  it("shows locked settings without buttons that change them", async () => {
+    renderPage("/admin/providers", {
+      "GET /api/v1/admin/providers": () => Response.json({ ...INSTANCE, editable: false }),
+      "GET /api/v1/admin/search": () => Response.json({ ...SEARCH, editable: false }),
+    });
+    expect(await screen.findByText(/The configuration file locks these settings/)).toBeVisible();
+    expect(await screen.findByText("30 files for each search")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^(Edit|Connect|Change|Set up|Add|Save)/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("loads the models of an organization account", async () => {
+    const calls = renderPage("/org-admin/studio/ai", {
+      [`POST ${ORG}/ai/vision/models`]: () =>
+        Response.json({ models: [{ id: "gpt-new", name: null }] }),
+    });
+    const form = await openOverride();
+    fireEvent.input(form.getByLabelText("API key"), { target: { value: "org-key" } });
+    fireEvent.click(form.getByRole("button", { name: "Load the models" }));
+    expect(await form.findByRole("option", { name: "gpt-new" })).toBeInTheDocument();
+    const asked = calls.find((request) => request.method === "POST");
+    expect(await asked?.json()).toEqual({
+      provider: "openai",
+      base_url: null,
+      api_key: "org-key",
+    });
+  });
+
   it("saves an organization provider without sending an empty key", async () => {
     const calls = renderPage("/org-admin/studio/ai", {
       [`PUT ${ORG}/ai/vision`]: () => Response.json(ORG_AI),
     });
-    const form = within(
-      await screen.findByRole("form", { name: "Organization provider for Image descriptions" }),
-    );
+    const form = await openOverride();
     fireEvent.change(form.getByLabelText("Provider"), { target: { value: "ollama" } });
     fireEvent.input(form.getByLabelText("Model"), { target: { value: "qwen3-vl" } });
     fireEvent.change(form.getByLabelText("Address"), { target: { value: LOCAL } });
@@ -165,9 +416,7 @@ describe("AI providers", () => {
     await waitFor(() => {
       expect(calls.some((request) => request.method === "DELETE")).toBe(true);
     });
-    const form = within(
-      screen.getByRole("form", { name: "Organization provider for Image descriptions" }),
-    );
+    const form = await openOverride();
     fireEvent.input(form.getByLabelText("Model"), { target: { value: "x" } });
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(

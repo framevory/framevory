@@ -1,10 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { useForm } from "react-hook-form";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
+import { Dialog } from "../../components/Dialog";
+import { Row, Rows } from "../../components/Rows";
 import {
   Alert,
   Button,
@@ -18,8 +21,9 @@ import {
 import { api, unwrap, type Schemas } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { useOrganization } from "../../lib/session";
+import { EndpointSummary } from "./aiShared";
 import { HealthResults } from "./HealthResults";
-import { Detail, EndpointSummary } from "./ProvidersPage";
+import { ModelField } from "./ModelField";
 
 type OrgTask = Schemas["OrgTaskOut"];
 type Provider = Schemas["ProviderName"];
@@ -50,13 +54,10 @@ export function OrgAiPage() {
   return (
     <>
       <PageHeader
-        title={t("ai.orgTitle", { organization: organization.name })}
+        title={t("nav.ai")}
+        intro={settings.data && t("ai.orgIntro", { mode: t(`ai.modes.${settings.data.mode}`) })}
         actions={
-          <Link
-            to="/org-admin/$orgSlug/usage"
-            params={{ orgSlug }}
-            className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-          >
+          <Link to="/org-admin/$orgSlug/usage" params={{ orgSlug }} className="link text-sm">
             {t("ai.viewUsage")}
           </Link>
         }
@@ -64,26 +65,25 @@ export function OrgAiPage() {
       {settings.isPending && <Spinner label={t("common.loading")} />}
       {settings.isError && <Alert>{errorMessage(settings.error, t)}</Alert>}
       {settings.data && (
-        <div className="space-y-6">
-          <p className="text-sm text-neutral-600 dark:text-neutral-300">
-            {t("ai.orgIntro", { mode: t(`ai.modes.${settings.data.mode}`) })}
-          </p>
-          {settings.data.tasks.map((task) => (
-            <OrgTaskCard
-              key={task.task}
-              orgId={orgId}
-              task={task}
-              endpoints={settings.data.endpoints}
-            />
-          ))}
-        </div>
+        <Card title={t("ai.tasksTitle")} flush>
+          <Rows label={t("ai.tasksTitle")}>
+            {settings.data.tasks.map((task) => (
+              <OrgTaskRow
+                key={task.task}
+                orgId={orgId}
+                task={task}
+                endpoints={settings.data.endpoints}
+              />
+            ))}
+          </Rows>
+        </Card>
       )}
     </>
   );
 }
 
-/** One task: what serves it, a test button and the override form. */
-function OrgTaskCard({
+/** One task: what serves it, a test and a dialog for a provider of the organization. */
+function OrgTaskRow({
   orgId,
   task,
   endpoints,
@@ -107,43 +107,65 @@ function OrgTaskCard({
     onSettled: refresh,
   });
   const serving = task.override ?? task.instance;
+  const [editing, setEditing] = useState(false);
+  const name = t(`ai.tasks.${task.task}`);
+  const close = () => {
+    setEditing(false);
+  };
   return (
-    <Card
-      title={t(`ai.tasks.${task.task}`)}
-      actions={
-        serving && (
-          <Button
-            variant="secondary"
-            busy={test.isPending}
-            onClick={() => {
-              test.mutate();
-            }}
-          >
-            {t("ai.test")}
-          </Button>
+    <Row
+      title={<h3>{name}</h3>}
+      detail={
+        serving ? (
+          <>
+            {t(task.override ? "ai.organizationProvider" : "ai.instanceDefault")}:{" "}
+            <EndpointSummary endpoint={serving} />
+          </>
+        ) : (
+          t("ai.notConfiguredTask")
         )
       }
-    >
-      <dl className="space-y-2 text-sm">
-        <Detail term={t("ai.inUse")}>
-          {serving ? (
-            <>
-              {t(task.override ? "ai.organizationProvider" : "ai.instanceDefault")}:{" "}
-              <EndpointSummary endpoint={serving} />
-            </>
-          ) : (
-            t("ai.notConfiguredTask")
+      below={
+        <div className="space-y-3 text-muted not-empty:mt-1">
+          {!task.override_allowed && (
+            <p>{t(task.task === "embedding" ? "ai.embeddingFixed" : "ai.overrideUnavailable")}</p>
           )}
-        </Detail>
-      </dl>
-      {task.override_blocked && <Alert>{t("ai.blocked")}</Alert>}
-      {test.error && <Alert>{errorMessage(test.error, t)}</Alert>}
-      {test.data && <HealthResults results={test.data} />}
-      {remove.error && <Alert>{errorMessage(remove.error, t)}</Alert>}
+          {task.override_blocked && <Alert tone="warning">{t("ai.blocked")}</Alert>}
+          {(test.error ?? remove.error) && (
+            <Alert>{errorMessage(test.error ?? remove.error, t)}</Alert>
+          )}
+          {test.data && <HealthResults results={test.data} />}
+          {editing && (
+            <Dialog title={t("ai.overrideFor", { task: name })} onClose={close}>
+              <OverrideForm
+                orgId={orgId}
+                task={task}
+                endpoints={endpoints}
+                onSaved={() => {
+                  test.reset();
+                  close();
+                }}
+              />
+            </Dialog>
+          )}
+        </div>
+      }
+    >
+      {serving && (
+        <Button
+          variant="ghost"
+          busy={test.isPending}
+          aria-label={t("ai.testTask", { task: name })}
+          onClick={() => {
+            test.mutate();
+          }}
+        >
+          {t("ai.test")}
+        </Button>
+      )}
       {task.override && (
         <Button
           variant="secondary"
-          className="mt-4"
           busy={remove.isPending}
           onClick={() => {
             remove.mutate();
@@ -152,14 +174,18 @@ function OrgTaskCard({
           {t("ai.useInstanceDefault")}
         </Button>
       )}
-      {task.override_allowed ? (
-        <OverrideForm orgId={orgId} task={task} endpoints={endpoints} onSaved={test.reset} />
-      ) : (
-        <p className="mt-4 text-sm text-neutral-500">
-          {t(task.task === "embedding" ? "ai.embeddingFixed" : "ai.overrideUnavailable")}
-        </p>
+      {task.override_allowed && (
+        <Button
+          variant="secondary"
+          aria-label={t(task.override ? "ai.changeTask" : "ai.useOwnProviderFor", { task: name })}
+          onClick={() => {
+            setEditing(true);
+          }}
+        >
+          {t(task.override ? "ai.change" : "ai.useOwnProvider")}
+        </Button>
       )}
-    </Card>
+    </Row>
   );
 }
 
@@ -187,6 +213,19 @@ function OverrideForm({
       api_key: "",
     },
   });
+  const models = useMutation({
+    mutationFn: (values: OverrideValues) =>
+      unwrap(
+        api.POST("/api/v1/orgs/{org_id}/ai/{task}/models", {
+          params: { path: { org_id: orgId, task: task.task } },
+          body: {
+            provider: values.provider as Provider,
+            base_url: values.base_url || null,
+            api_key: values.api_key || null,
+          },
+        }),
+      ),
+  });
   const save = useMutation({
     mutationFn: (values: OverrideValues) =>
       unwrap(
@@ -209,7 +248,7 @@ function OverrideForm({
   return (
     <form
       noValidate
-      className="mt-6 grid gap-4 border-t border-neutral-200 pt-6 sm:grid-cols-2 dark:border-neutral-800"
+      className="grid gap-4 sm:grid-cols-2"
       aria-label={t("ai.overrideFor", { task: t(`ai.tasks.${task.task}`) })}
       onSubmit={(event) =>
         void form.handleSubmit((values) => {
@@ -217,7 +256,6 @@ function OverrideForm({
         })(event)
       }
     >
-      <p className="text-sm font-medium sm:col-span-2">{t("ai.useOwnProvider")}</p>
       {save.error && (
         <div className="sm:col-span-2">
           <Alert>{errorMessage(save.error, t)}</Alert>
@@ -225,22 +263,13 @@ function OverrideForm({
       )}
       <Field label={t("ai.provider")}>
         {(id) => (
-          <Select id={id} {...form.register("provider")}>
+          <Select id={id} {...form.register("provider", { onChange: models.reset })}>
             {task.providers.map((provider) => (
               <option key={provider} value={provider}>
                 {t(`ai.providers.${provider}`)}
               </option>
             ))}
           </Select>
-        )}
-      </Field>
-      <Field
-        label={t("ai.model")}
-        hint={t("ai.modelHint")}
-        error={form.formState.errors.model && t("validation.required")}
-      >
-        {(id, describedBy) => (
-          <Input id={id} aria-describedby={describedBy} {...form.register("model")} />
         )}
       </Field>
       <Field label={t("ai.endpoint")} hint={t("ai.endpointHint")}>
@@ -266,6 +295,32 @@ function OverrideForm({
           />
         )}
       </Field>
+      <div className="space-y-2 sm:col-span-2">
+        <Controller
+          control={form.control}
+          name="model"
+          render={({ field, fieldState }) => (
+            <ModelField
+              label={t("ai.model")}
+              value={field.value}
+              onChange={field.onChange}
+              models={models.data?.models}
+              loading={models.isPending}
+              failure={models.error ? errorMessage(models.error, t) : undefined}
+              error={fieldState.error && t("validation.required")}
+            />
+          )}
+        />
+        <Button
+          variant="secondary"
+          busy={models.isPending}
+          onClick={() => {
+            models.mutate(form.getValues());
+          }}
+        >
+          {t("ai.loadModels")}
+        </Button>
+      </div>
       <div className="sm:col-span-2">
         <Button type="submit" busy={save.isPending}>
           {t("ai.save")}

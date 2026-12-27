@@ -23,6 +23,7 @@ ALLOWED = (
     "MIT-0",
     "MIT-CMU",
     "MPL-2.0",
+    "OFL-1.1",
     "PSF-2.0",
     "Unlicense",
     "Zlib",
@@ -74,7 +75,8 @@ libraries under GPL-3.0-or-later, which is compatible with its AGPL-3.0-only lic
 images. The license texts are in the images:
 
 - backend: `/usr/share/doc/framevory/third-party-notices.txt`, the `*.dist-info/licenses`
-  folders of the Python packages, and `/usr/share/doc/*/copyright` for Debian packages
+  folders of the Python packages, `framevory_api/install/static/geist-license.txt` for the
+  Geist font of the setup page (OFL-1.1), and `/usr/share/doc/*/copyright` for Debian packages
 - web: `/usr/share/doc/framevory/third-party-notices.txt` for Caddy and its Go modules,
   and `/third-party-licenses.txt` of the web app for its npm packages
 

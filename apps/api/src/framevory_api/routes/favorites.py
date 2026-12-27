@@ -5,7 +5,7 @@ from fastapi import APIRouter, Query, status
 
 from framevory_api.deps import Db, Member, ServicesDep
 from framevory_api.routes.assets import asset_page
-from framevory_api.storage_schemas import AssetPage
+from framevory_api.storage_schemas import AssetIdsBody, AssetPage
 
 router = APIRouter(prefix="/orgs/{org_id}/favorites", tags=["favorites"])
 
@@ -20,16 +20,30 @@ async def list_favorites(
 ) -> AssetPage:
     """List the member's favorite assets, newest first."""
     assets = await services.favorites.list_assets(db, access, limit=limit + 1, before=cursor)
-    return await asset_page(db, access.tenant_id, assets, limit)
+    return await asset_page(db, access, assets, limit)
+
+
+@router.post("", status_code=status.HTTP_204_NO_CONTENT)
+async def add_favorites(body: AssetIdsBody, access: Member, services: ServicesDep, db: Db) -> None:
+    """Mark many assets as favorites."""
+    await services.favorites.add(db, access, body.asset_ids)
+
+
+@router.post("/remove", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_favorites(
+    body: AssetIdsBody, access: Member, services: ServicesDep, db: Db
+) -> None:
+    """Remove many favorite marks."""
+    await services.favorites.remove(db, access, body.asset_ids)
 
 
 @router.put("/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def add_favorite(asset_id: UUID, access: Member, services: ServicesDep, db: Db) -> None:
     """Mark an asset as a favorite."""
-    await services.favorites.add(db, access, asset_id)
+    await services.favorites.add(db, access, [asset_id])
 
 
 @router.delete("/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_favorite(asset_id: UUID, access: Member, services: ServicesDep, db: Db) -> None:
     """Remove a favorite mark."""
-    await services.favorites.remove(db, access, asset_id)
+    await services.favorites.remove(db, access, [asset_id])

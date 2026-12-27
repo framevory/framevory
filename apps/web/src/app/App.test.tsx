@@ -111,13 +111,15 @@ describe("sign-in", () => {
           collections: [],
           events: [],
           suggestion_count: 0,
+          failed_count: 0,
+          source_problems: [],
         }),
     });
     renderAt("/login");
     await type("Email", "ada@example.com");
     await type("Password", "correct horse battery");
     fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
-    expect(await screen.findByRole("heading", { name: "Studio" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
     expect(await screen.findByText("Your library is empty")).toBeInTheDocument();
   });
 
@@ -174,16 +176,21 @@ describe("one-time links", () => {
     await type("Email", "ada@example.com");
     await type("Password", "a long enough passphrase");
     await type("Organization name", "My Studio");
+    expect(screen.getByText(/Its address is .*\/app\/my-studio\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Change the address" }));
     expect(screen.getByLabelText("Organization address")).toHaveValue("my-studio");
+    await type("Organization address", "studio-one");
+    await type("Organization name", "My Studio Ltd");
     expect(window.location.hash).toBe("");
-    fireEvent.click(screen.getByRole("button", { name: "Create account and organization" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() => {
       expect(calls.some((request) => request.url.endsWith("/setup/complete"))).toBe(true);
     });
     const request = calls.find((item) => item.url.endsWith("/setup/complete"));
     expect(await request?.json()).toMatchObject({
       token: "setup-token-value-0123456789",
-      organization_slug: "my-studio",
+      organization_name: "My Studio Ltd",
+      organization_slug: "studio-one",
     });
   });
 

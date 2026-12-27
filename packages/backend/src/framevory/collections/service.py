@@ -1,10 +1,11 @@
+from collections import defaultdict
 from collections.abc import Collection as Ids
 from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy import delete, func, select
-from sqlalchemy.dialects.postgresql import distinct_on, insert
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from framevory.assets.access import asset_visible, collection_visible
@@ -12,7 +13,12 @@ from framevory.assets.models import Asset, AssetStatus
 from framevory.assets.service import AssetService
 from framevory.audit.models import AuditResult
 from framevory.audit.service import AuditEntry, AuditLog
-from framevory.collections.models import Collection, CollectionAsset, CollectionGrant
+from framevory.collections.models import (
+    Collection,
+    CollectionAsset,
+    CollectionColor,
+    CollectionGrant,
+)
 from framevory.common.errors import (
     ConflictError,
     InvalidInputError,
@@ -23,6 +29,7 @@ from framevory.orgs.access import OrgAccess
 from framevory.orgs.models import Group, Role
 
 HIDDEN_STATUSES = (AssetStatus.DELETED, AssetStatus.MISSING)
+COVERS = 3
 
 
 @dataclass(frozen=True)
@@ -31,7 +38,7 @@ class CollectionSummary:
 
     collection: Collection
     asset_count: int
-    cover: Asset | None
+    covers: list[Asset]
 
 
 class CollectionService:
@@ -75,15 +82,21 @@ class CollectionService:
         return collection
 
     async def create(
-        self, db: AsyncSession, access: OrgAccess, name: str, description: str
+        self,
+        db: AsyncSession,
+        access: OrgAccess,
+        name: str,
+        description: str,
+        color: CollectionColor | None = None,
     ) -> Collection:
-        """Create an open collection; editors and admins only."""
+        """Create an open collection; without a color it gets the least used one."""
         access.require(Role.EDITOR)
         await self._ensure_name_free(db, access, name)
         collection = Collection(
             tenant_id=access.tenant_id,
             name=name.strip(),
             description=description.strip(),
+            color=color or await self._least_used_color(db, access),
             created_by=access.user_id,
         )
         db.add(collection)
@@ -99,14 +112,17 @@ class CollectionService:
         *,
         name: str | None,
         description: str | None,
+        color: CollectionColor | None = None,
     ) -> Collection:
-        """Rename or describe a collection; its creator and admins only."""
+        """Change the name, text or color of a collection; its creator and admins only."""
         collection = await self._managed(db, access, collection_id)
         if name is not None and name.strip() != collection.name:
             await self._ensure_name_free(db, access, name)
             collection.name = name.strip()
         if description is not None:
             collection.description = description.strip()
+        if color is not None:
+            collection.color = color
         await db.flush()
         await self._record(db, access, "collection.update", collection.id)
         return collection
@@ -214,75 +230,99 @@ class CollectionService:
             statement = statement.where(Asset.id < before)
         return (await db.scalars(statement)).all()
 
-    async def add_asset(
-        self, db: AsyncSession, access: OrgAccess, collection_id: UUID, asset_id: UUID
+    async def add_assets(
+        self, db: AsyncSession, access: OrgAccess, collection_id: UUID, asset_ids: Ids[UUID]
     ) -> None:
-        """Put a visible asset in a visible collection; editors and admins only."""
+        """Put visible assets in a visible collection; editors and admins only."""
         access.require(Role.EDITOR)
         await self.get(db, access, collection_id)
-        await self._assets.get(db, access, asset_id)
-        added = await db.scalar(
+        assets = await self._assets.get_many(db, access, asset_ids)
+        added = await db.scalars(
             insert(CollectionAsset)
             .values(
-                tenant_id=access.tenant_id,
-                collection_id=collection_id,
-                asset_id=asset_id,
-                added_by=access.user_id,
+                [
+                    {
+                        "tenant_id": access.tenant_id,
+                        "collection_id": collection_id,
+                        "asset_id": asset.id,
+                        "added_by": access.user_id,
+                    }
+                    for asset in assets
+                ]
             )
             .on_conflict_do_nothing()
             .returning(CollectionAsset.asset_id)
         )
-        if added is not None:
+        for asset_id in added.all():
             await self._record(
                 db, access, "collection.asset_add", collection_id, {"asset_id": str(asset_id)}
             )
 
-    async def remove_asset(
-        self, db: AsyncSession, access: OrgAccess, collection_id: UUID, asset_id: UUID
+    async def remove_assets(
+        self, db: AsyncSession, access: OrgAccess, collection_id: UUID, asset_ids: Ids[UUID]
     ) -> None:
-        """Take a visible asset out of a collection; editors and admins only."""
+        """Take visible assets out of a collection; editors and admins only."""
         access.require(Role.EDITOR)
         await self.get(db, access, collection_id)
-        await self._assets.get(db, access, asset_id)
-        removed = await db.scalar(
+        assets = await self._assets.get_many(db, access, asset_ids)
+        removed = await db.scalars(
             delete(CollectionAsset)
             .where(
                 CollectionAsset.tenant_id == access.tenant_id,
                 CollectionAsset.collection_id == collection_id,
-                CollectionAsset.asset_id == asset_id,
+                CollectionAsset.asset_id.in_([asset.id for asset in assets]),
             )
             .returning(CollectionAsset.asset_id)
         )
-        if removed is None:
-            raise NotFoundError("The asset is not in this collection")
-        await self._record(
-            db, access, "collection.asset_remove", collection_id, {"asset_id": str(asset_id)}
-        )
+        gone = removed.all()
+        if not gone:
+            raise NotFoundError("The assets are not in this collection")
+        for asset_id in gone:
+            await self._record(
+                db, access, "collection.asset_remove", collection_id, {"asset_id": str(asset_id)}
+            )
 
     @staticmethod
-    async def of_asset(db: AsyncSession, access: OrgAccess, asset_id: UUID) -> list[Collection]:
-        """Return the visible collections that contain an asset."""
-        return list(
-            await db.scalars(
-                select(Collection)
-                .join(
-                    CollectionAsset,
-                    (CollectionAsset.tenant_id == Collection.tenant_id)
-                    & (CollectionAsset.collection_id == Collection.id),
-                )
-                .where(
-                    Collection.tenant_id == access.tenant_id,
-                    CollectionAsset.asset_id == asset_id,
-                    collection_visible(access),
-                )
-                .order_by(Collection.name)
+    async def of_assets(
+        db: AsyncSession, access: OrgAccess, asset_ids: Ids[UUID]
+    ) -> dict[UUID, list[Collection]]:
+        """Return the visible collections that contain each asset, by name."""
+        found: dict[UUID, list[Collection]] = defaultdict(list)
+        if not asset_ids:
+            return found
+        rows = await db.execute(
+            select(CollectionAsset.asset_id, Collection)
+            .join(
+                Collection,
+                (Collection.tenant_id == CollectionAsset.tenant_id)
+                & (Collection.id == CollectionAsset.collection_id),
             )
+            .where(
+                CollectionAsset.tenant_id == access.tenant_id,
+                CollectionAsset.asset_id.in_(asset_ids),
+                collection_visible(access),
+            )
+            .order_by(Collection.name)
         )
+        for asset_id, collection in rows:
+            found[asset_id].append(collection)
+        return found
+
+    @staticmethod
+    async def _least_used_color(db: AsyncSession, access: OrgAccess) -> CollectionColor:
+        """Return the first color that the fewest collections of the organization use."""
+        rows = await db.execute(
+            select(Collection.color, func.count())
+            .where(Collection.tenant_id == access.tenant_id)
+            .group_by(Collection.color)
+        )
+        used: dict[str, int] = dict(rows.all())
+        return min(CollectionColor, key=lambda color: used.get(color, 0))
 
     async def _summaries(
         self, db: AsyncSession, access: OrgAccess, collections: Sequence[Collection]
     ) -> list[CollectionSummary]:
-        """Count the visible assets of collections and pick the newest one as cover."""
+        """Count the visible assets of collections and pick the newest ones as covers."""
         if not collections:
             return []
         ids = [collection.id for collection in collections]
@@ -302,16 +342,26 @@ class CollectionService:
             .group_by(CollectionAsset.collection_id)
         )
         counts: dict[UUID, int] = dict(counted.all())
-        newest = await db.execute(
-            select(CollectionAsset.collection_id, Asset)
+        place = func.row_number().over(
+            partition_by=CollectionAsset.collection_id, order_by=Asset.id.desc()
+        )
+        ranked = (
+            select(CollectionAsset.collection_id, Asset.id.label("asset_id"), place.label("place"))
             .join(Asset, joined)
             .where(*where)
-            .order_by(CollectionAsset.collection_id, Asset.id.desc())
-            .ext(distinct_on(CollectionAsset.collection_id))
+            .subquery()
         )
-        covers: dict[UUID, Asset] = dict(newest.all())
+        newest = await db.execute(
+            select(ranked.c.collection_id, Asset)
+            .join(Asset, Asset.id == ranked.c.asset_id)
+            .where(ranked.c.place <= COVERS)
+            .order_by(ranked.c.place)
+        )
+        covers: dict[UUID, list[Asset]] = defaultdict(list)
+        for collection_id, asset in newest:
+            covers[collection_id].append(asset)
         return [
-            CollectionSummary(collection, counts.get(collection.id, 0), covers.get(collection.id))
+            CollectionSummary(collection, counts.get(collection.id, 0), covers[collection.id])
             for collection in collections
         ]
 

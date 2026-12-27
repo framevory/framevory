@@ -1,21 +1,27 @@
+from dataclasses import asdict
 from urllib.parse import urlencode
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, status
 from fastapi.responses import RedirectResponse
 
 from framevory.audit.models import AuditResult
 from framevory.audit.service import AuditEntry
 from framevory.common.errors import DomainError
+from framevory.connectors.apps import AppInput
 from framevory.connectors.oauth import ConnectFailedError
 from framevory.orgs.models import Role
 from framevory.sources.connect import ConnectRequest
-from framevory.sources.models import SourceKind
-from framevory_api.deps import Db, MaybePrincipal, Member, ServicesDep
+from framevory.sources.models import CLOUD_KINDS, SourceKind
+from framevory_api.deps import Db, InstanceAdmin, MaybePrincipal, Member, ServicesDep
 from framevory_api.services import Services
 from framevory_api.storage_schemas import (
     AuthorizeOut,
     CloudConnect,
+    CloudProvider,
+    ConnectorAppIn,
+    ConnectorAppOut,
+    ConnectorAppsOut,
     ConnectorOut,
     SourcePermissions,
     SourcePrincipalOut,
@@ -32,9 +38,46 @@ def _callback_uri(services: Services) -> str:
 
 @router.get("/orgs/{org_id}/connectors")
 async def list_connectors(access: Member, services: ServicesDep) -> list[ConnectorOut]:
-    """List the cloud providers this instance can connect to; admins only."""
+    """List the cloud providers and whether each one has an app; admins only."""
     access.require(Role.ADMIN)
-    return [ConnectorOut(provider=kind) for kind in services.connectors.available()]
+    available = await services.connectors.available()
+    return [
+        ConnectorOut(provider=kind, configured=kind in available) for kind in sorted(CLOUD_KINDS)
+    ]
+
+
+@router.get("/admin/connectors")
+async def list_connector_apps(
+    admin: InstanceAdmin, services: ServicesDep, db: Db
+) -> ConnectorAppsOut:
+    """Show the OAuth app of every cloud provider without its secret."""
+    views = await services.connector_apps.views(db)
+    return ConnectorAppsOut(
+        redirect_uri=_callback_uri(services),
+        apps=[ConnectorAppOut(**asdict(view)) for view in views],
+    )
+
+
+@router.put("/admin/connectors/{provider}")
+async def set_connector_app(
+    provider: CloudProvider,
+    body: ConnectorAppIn,
+    admin: InstanceAdmin,
+    services: ServicesDep,
+    db: Db,
+) -> ConnectorAppOut:
+    """Enter or change the OAuth app of a provider; it replaces the configuration file."""
+    value = AppInput(client_id=body.client_id, client_secret=body.client_secret, tenant=body.tenant)
+    view = await services.connector_apps.save(db, admin.user_id, SourceKind(provider), value)
+    return ConnectorAppOut(**asdict(view))
+
+
+@router.delete("/admin/connectors/{provider}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_connector_app(
+    provider: CloudProvider, admin: InstanceAdmin, services: ServicesDep, db: Db
+) -> None:
+    """Remove an entered app; an app in the configuration file serves again."""
+    await services.connector_apps.delete(db, admin.user_id, SourceKind(provider))
 
 
 @router.post("/orgs/{org_id}/sources/connect")

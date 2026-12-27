@@ -1,11 +1,10 @@
-import json
 import re
 from dataclasses import dataclass
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from framevory.ai.errors import AiProviderError
+from framevory.ai.json_reply import parse_json_reply
 
 VISION_PROMPT_VERSION = "vision-v2"
 MAX_CONTEXT_CHARS = 500
@@ -39,7 +38,6 @@ LISTS = (
     ("Colors", "colors"),
     ("Visible text", "visible_text"),
 )
-FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
 
 
 class ImageDescription(BaseModel):
@@ -103,17 +101,7 @@ def vision_user_prompt(context: ImageContext) -> str:
 
 def parse_description(text: str) -> ImageDescription:
     """Validate a model reply against the description schema."""
-    body = text.strip()
-    fenced = FENCE.match(body)
-    if fenced:
-        body = fenced.group(1)
-    try:
-        return ImageDescription.model_validate(json.loads(body))
-    except (ValueError, ValidationError) as exc:
-        raise AiProviderError(
-            "The image description does not match the expected JSON schema",
-            code="ai_invalid_output",
-        ) from exc
+    return parse_json_reply(text, ImageDescription, "image description")
 
 
 def without_context_echoes(

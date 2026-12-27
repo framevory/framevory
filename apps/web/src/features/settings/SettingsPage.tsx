@@ -17,19 +17,17 @@ export function SettingsPage() {
   const [theme, setTheme] = useState<ThemeChoice>(readTheme);
   return (
     <>
-      <PageHeader title={t("nav.settings")} />
-      <Card title={t("settings.appearance")}>
+      <PageHeader title={t("settings.appearance")} />
+      <Card title={t("settings.theme")}>
         <fieldset className="space-y-3">
-          <legend className="text-sm text-neutral-600 dark:text-neutral-300">
-            {t("settings.themeHint")}
-          </legend>
+          <legend className="text-sm text-muted">{t("settings.themeHint")}</legend>
           <div className="grid gap-3 sm:grid-cols-3">
             {THEMES.map((choice) => {
               const Icon = ICONS[choice];
               return (
                 <label
                   key={choice}
-                  className="flex cursor-pointer items-center gap-3 rounded-md p-3 text-sm ring-1 ring-neutral-300 has-[:checked]:ring-2 has-[:checked]:ring-indigo-600 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-indigo-600 dark:ring-neutral-700"
+                  className="flex cursor-pointer items-center gap-3 rounded-lg p-3 text-sm font-medium text-body ring-1 ring-line-strong has-checked:text-ink has-checked:ring-2 has-checked:ring-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-focus"
                 >
                   <input
                     type="radio"

@@ -213,6 +213,7 @@ class AuditEventOut(ApiModel):
 
     id: UUID
     actor_user_id: UUID | None
+    actor_name: str | None
     action: str
     target_type: str | None
     target_id: str | None

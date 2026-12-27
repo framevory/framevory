@@ -42,23 +42,23 @@ class FavoriteService:
             statement = statement.where(Asset.id < before)
         return (await db.scalars(statement)).all()
 
-    async def add(self, db: AsyncSession, access: OrgAccess, asset_id: UUID) -> None:
-        """Mark a visible asset as a favorite."""
-        await self._assets.get(db, access, asset_id)
-        await db.execute(
-            insert(Favorite)
-            .values(tenant_id=access.tenant_id, user_id=access.user_id, asset_id=asset_id)
-            .on_conflict_do_nothing()
-        )
+    async def add(self, db: AsyncSession, access: OrgAccess, asset_ids: Collection[UUID]) -> None:
+        """Mark visible assets as favorites."""
+        assets = await self._assets.get_many(db, access, asset_ids)
+        marks = [
+            {"tenant_id": access.tenant_id, "user_id": access.user_id, "asset_id": asset.id}
+            for asset in assets
+        ]
+        await db.execute(insert(Favorite).values(marks).on_conflict_do_nothing())
 
     @staticmethod
-    async def remove(db: AsyncSession, access: OrgAccess, asset_id: UUID) -> None:
-        """Remove a favorite mark; removing a missing mark changes nothing."""
+    async def remove(db: AsyncSession, access: OrgAccess, asset_ids: Collection[UUID]) -> None:
+        """Remove favorite marks; removing a missing mark changes nothing."""
         await db.execute(
             delete(Favorite).where(
                 Favorite.tenant_id == access.tenant_id,
                 Favorite.user_id == access.user_id,
-                Favorite.asset_id == asset_id,
+                Favorite.asset_id.in_(asset_ids),
             )
         )
 

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { App } from "../../app/App";
 import { mockApi, ORGANIZATION, problem, USER } from "../../test/mockApi";
 import { expectAccessible } from "../../test/axe";
+import { selectAction } from "../../test/menu";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
 const GROUP = { id: "0190a000-0000-7000-8000-000000000201", name: "Photographers" };
@@ -31,6 +32,58 @@ const DRIVE = {
   last_error_code: "credentials_revoked",
 };
 const DESIGN = "group:google_drive:design@corp.test";
+const APPS = "/api/v1/admin/connectors";
+const REDIRECT = "https://photos.example.com/api/v1/connectors/oauth/callback";
+const GOOGLE_APP = { provider: "google_drive", origin: null, client_id: null, tenant: null };
+const ENTRA_APP = {
+  provider: "microsoft",
+  origin: "database",
+  client_id: "entra-client",
+  tenant: "organizations",
+};
+const INSTANCE_ADMIN = {
+  "GET /api/v1/me": () => Response.json({ ...USER, is_instance_admin: true }),
+  [`GET ${APPS}`]: () => Response.json({ redirect_uri: REDIRECT, apps: [GOOGLE_APP, ENTRA_APP] }),
+};
+const CONNECTORS = [
+  { provider: "google_drive", configured: false },
+  { provider: "microsoft", configured: true },
+];
+
+const BUCKET = {
+  endpoint: "https://s3.example.com",
+  region: "us-east-1",
+  bucket: "studio-uploads",
+  path_style: true,
+  access_key: "key",
+  secret_key: "secret",
+};
+const INTERNAL = {
+  type: "internal",
+  endpoint: null,
+  region: null,
+  bucket: null,
+  path_style: null,
+  files_elsewhere: 0,
+  external_files: 0,
+  moving: false,
+};
+const EXTERNAL = {
+  type: "external",
+  endpoint: BUCKET.endpoint,
+  region: BUCKET.region,
+  bucket: BUCKET.bucket,
+  path_style: true,
+  files_elsewhere: 0,
+  external_files: 5,
+  moving: false,
+};
+const REPORT = {
+  movable_files: 3,
+  existing_files: 12,
+  existing_more: false,
+  already_source: false,
+};
 
 /** Render the sources page of the test organization. */
 function renderSources(
@@ -44,7 +97,8 @@ function renderSources(
     [`GET ${ORG}/sources`]: () => Response.json([LOCAL]),
     [`GET ${ORG}/local-roots`]: () => Response.json([{ id: "media", display_name: "Media" }]),
     [`GET ${ORG}/groups`]: () => Response.json([GROUP]),
-    [`GET ${ORG}/jobs`]: () => Response.json({ items: [], next_cursor: null }),
+    [`GET ${ORG}/connectors`]: () => Response.json(CONNECTORS),
+    [`GET ${ORG}/upload-storage`]: () => Response.json(INTERNAL),
     ...handlers,
   });
   render(<App history={createMemoryHistory({ initialEntries: [entry] })} />);
@@ -55,7 +109,11 @@ describe("sources", () => {
   it("shows the state and the last error of each source", async () => {
     renderSources();
     expect(await screen.findByText("Archive")).toBeInTheDocument();
-    expect(screen.getByText(/Server folder · Error/)).toBeInTheDocument();
+    expect(kind("Uploads").getByText("Internal S3")).toBeInTheDocument();
+    expect(kind("Server folder").getByText("1 folder")).toBeInTheDocument();
+    expect(kind("Server folder").getByText("Error")).toBeInTheDocument();
+    expect(kind("Google Drive").getByText("Not connected")).toBeInTheDocument();
+    expect(kind("OneDrive and SharePoint").getByText("Not connected")).toBeInTheDocument();
     expect(
       screen.getByText("The folder does not exist or Framevory cannot read it."),
     ).toBeInTheDocument();
@@ -67,7 +125,7 @@ describe("sources", () => {
     const calls = renderSources({
       [`POST ${ORG}/sources`]: () => Response.json(LOCAL, { status: 201 }),
     });
-    const form = await findForm("Add a server folder");
+    const form = await openDialog("Add a folder of Server folder");
     fireEvent.input(form.getByLabelText("Name"), { target: { value: "Events" } });
     fireEvent.change(form.getByLabelText("Media folder"), { target: { value: "media" } });
     fireEvent.input(form.getByLabelText("Subfolder"), { target: { value: "2026/events" } });
@@ -75,7 +133,7 @@ describe("sources", () => {
     fireEvent.click(await form.findByLabelText("Photographers"));
     fireEvent.click(form.getByRole("button", { name: "Add source" }));
     await waitFor(() => {
-      expect(calls.some((request) => request.method === "POST")).toBe(true);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     const create = calls.find((request) => request.method === "POST");
     expect(await create?.json()).toEqual({
@@ -88,33 +146,87 @@ describe("sources", () => {
     });
   });
 
-  it("explains a refused bucket address", async () => {
-    renderSources({ [`POST ${ORG}/sources`]: () => problem(422, "endpoint_not_allowed") });
-    const form = await findForm("Add an S3 bucket");
-    fireEvent.input(form.getByLabelText("Name"), { target: { value: "Bucket" } });
-    fireEvent.input(form.getByLabelText("Endpoint"), {
-      target: { value: "http://169.254.169.254" },
+  it("tests an external bucket, then asks about current uploads and existing photos", async () => {
+    let storage: object = INTERNAL;
+    const calls = renderSources({
+      [`GET ${ORG}/upload-storage`]: () => Response.json(storage),
+      [`POST ${ORG}/upload-storage/check`]: () => Response.json(REPORT),
+      [`PUT ${ORG}/upload-storage`]: () => {
+        storage = { ...EXTERNAL, files_elsewhere: 3, moving: true };
+        return Response.json(storage);
+      },
     });
-    fireEvent.input(form.getByLabelText("Bucket"), { target: { value: "photos" } });
-    fireEvent.input(form.getByLabelText("Access key"), { target: { value: "key" } });
-    fireEvent.input(form.getByLabelText("Secret key"), { target: { value: "secret" } });
-    fireEvent.click(form.getByRole("button", { name: "Add source" }));
+    const dialog = await openDialog("Change storage");
+    expect(dialog.getByRole("radio", { name: "Internal S3" })).toBeChecked();
+    fireEvent.click(dialog.getByRole("radio", { name: "External S3" }));
+    fillBucket(dialog);
+    fireEvent.click(dialog.getByRole("button", { name: "Test and continue" }));
+    fireEvent.click(await dialog.findByLabelText(/^Move the current uploads .*\(3 files\)/));
+    fireEvent.click(dialog.getByLabelText(/already in this bucket \(12 files\)/));
+    fireEvent.change(dialog.getByLabelText("Access"), { target: { value: "restricted" } });
+    fireEvent.click(await dialog.findByLabelText("Photographers"));
+    await expectAccessible();
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
     expect(
-      await screen.findByText("Framevory does not connect to this address."),
+      await screen.findByText("Moving uploads to this storage: 3 files remain."),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(kind("Uploads").getByText("External S3 · studio-uploads")).toBeInTheDocument();
+    const save = calls.find((request) => request.method === "PUT");
+    expect(await save?.json()).toEqual({
+      type: "external",
+      ...BUCKET,
+      move_uploads: true,
+      add_existing: { access: "restricted", group_ids: [GROUP.id] },
+    });
+  });
+
+  it("explains a bucket that refuses the test and keeps the form open", async () => {
+    renderSources({
+      [`POST ${ORG}/upload-storage/check`]: () => problem(422, "endpoint_not_allowed"),
+    });
+    const dialog = await openDialog("Change storage");
+    fireEvent.click(dialog.getByRole("radio", { name: "External S3" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Test and continue" }));
+    expect(
+      await dialog.findByText("Enter an address that starts with http:// or https://."),
+    ).toBeInTheDocument();
+    fillBucket(dialog);
+    fireEvent.click(dialog.getByRole("button", { name: "Test and continue" }));
+    expect(
+      await dialog.findByText("Framevory does not connect to this address."),
+    ).toBeInTheDocument();
+    expect(dialog.getByLabelText("Bucket")).toHaveValue("studio-uploads");
+  });
+
+  it("goes back to the internal storage and moves the files on request", async () => {
+    const calls = renderSources({
+      [`GET ${ORG}/upload-storage`]: () => Response.json(EXTERNAL),
+      [`PUT ${ORG}/upload-storage`]: () => Response.json(INTERNAL),
+    });
+    const dialog = await openDialog("Change storage");
+    expect(dialog.getByLabelText("Endpoint")).toHaveValue(BUCKET.endpoint);
+    expect(
+      dialog.getByText("Leave both keys empty to keep the stored keys of this bucket."),
+    ).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("radio", { name: "Internal S3" }));
+    fireEvent.click(dialog.getByLabelText(/^Move the uploads of the external storage/));
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    const save = calls.find((request) => request.method === "PUT");
+    expect(await save?.json()).toEqual({ type: "internal", move_uploads: true });
   });
 
   it("connects a cloud folder through the provider consent page", async () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { origin: window.location.origin, assign });
     const calls = renderSources({
-      [`GET ${ORG}/connectors`]: () =>
-        Response.json([{ provider: "google_drive" }, { provider: "microsoft" }]),
       [`POST ${ORG}/sources/connect`]: () =>
         Response.json({ authorize_url: "https://accounts.example.test/consent" }),
     });
-    const form = await findForm("Connect a cloud folder");
-    fireEvent.change(form.getByLabelText("Service"), { target: { value: "microsoft" } });
+    const form = await openDialog("Connect OneDrive and SharePoint");
     fireEvent.input(form.getByLabelText("Name"), { target: { value: "Projects" } });
     fireEvent.input(form.getByLabelText("Folder link"), {
       target: { value: "https://contoso.sharepoint.com/:f:/s/team/projects" },
@@ -135,6 +247,77 @@ describe("sources", () => {
     });
   });
 
+  it("says why a service without an app cannot be connected", async () => {
+    renderSources();
+    const dialog = await openDialog("Connect Google Drive");
+    expect(
+      dialog.getByText(
+        "This instance has no app for Google Drive yet. Ask an instance admin to add it on this page.",
+      ),
+    ).toBeInTheDocument();
+    expect(dialog.queryByRole("button", { name: "Connect" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Actions for OneDrive and SharePoint" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lets an instance admin add the missing app and continue with the folder", async () => {
+    let entered = false;
+    const calls = renderSources({
+      ...INSTANCE_ADMIN,
+      [`GET ${ORG}/connectors`]: () =>
+        Response.json([{ provider: "google_drive", configured: entered }, CONNECTORS[1]]),
+      [`PUT ${APPS}/google_drive`]: () => {
+        entered = true;
+        return Response.json({ ...GOOGLE_APP, origin: "database", client_id: "client-1" });
+      },
+    });
+    const dialog = await openDialog("Connect Google Drive");
+    expect(await dialog.findByLabelText("Redirect address")).toHaveValue(REDIRECT);
+    expect(dialog.queryByLabelText("Tenant")).not.toBeInTheDocument();
+    fireEvent.input(dialog.getByLabelText("Client ID"), { target: { value: " client-1 " } });
+    fireEvent.input(dialog.getByLabelText("Client secret"), { target: { value: "s3cret" } });
+    await expectAccessible();
+    fireEvent.click(dialog.getByRole("button", { name: "Save app" }));
+    expect(await dialog.findByLabelText("Folder link")).toBeInTheDocument();
+    const put = calls.find((request) => request.method === "PUT");
+    expect(await put?.json()).toEqual({
+      client_id: "client-1",
+      client_secret: "s3cret",
+      tenant: null,
+    });
+  });
+
+  it("changes a stored app without its secret and removes it", async () => {
+    vi.stubGlobal(
+      "confirm",
+      vi.fn(() => true),
+    );
+    const calls = renderSources({
+      ...INSTANCE_ADMIN,
+      [`PUT ${APPS}/microsoft`]: () => problem(422, "client_secret_required"),
+      [`DELETE ${APPS}/microsoft`]: () => new Response(null, { status: 204 }),
+    });
+    await selectAction("Actions for OneDrive and SharePoint", "App settings");
+    const dialog = within(screen.getByRole("dialog"));
+    expect(await dialog.findByLabelText("Client ID")).toHaveValue("entra-client");
+    expect(dialog.getByText("Leave this empty to keep the stored secret.")).toBeInTheDocument();
+    fireEvent.input(dialog.getByLabelText("Tenant"), { target: { value: "contoso.com" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save app" }));
+    expect(await dialog.findByText("Enter the client secret of this app.")).toBeInTheDocument();
+    const put = calls.find((request) => request.method === "PUT");
+    expect(await put?.json()).toEqual({
+      client_id: "entra-client",
+      client_secret: null,
+      tenant: "contoso.com",
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Remove app" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(calls.some((request) => request.method === "DELETE")).toBe(true);
+  });
+
   it("shows a cloud source, reconnects it and maps an upstream group", async () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { origin: window.location.origin, assign });
@@ -149,13 +332,10 @@ describe("sources", () => {
       [`POST ${ORG}/sources/${DRIVE.id}/reconnect`]: () =>
         Response.json({ authorize_url: "https://accounts.example.test/again" }),
     });
-    expect(await screen.findByText("ada@example.com · Shoot 2026")).toBeInTheDocument();
-    expect(screen.getByText(/Google Drive · Error · Upstream permissions/)).toBeInTheDocument();
     expect(
-      screen.getByText(
-        "The service no longer accepts the access of this source. Select Reconnect.",
-      ),
+      await screen.findByText("ada@example.com · Shoot 2026 · Upstream permissions"),
     ).toBeInTheDocument();
+    expect(screen.getByText("Needs a new sign-in")).toBeInTheDocument();
     expect(await screen.findByText("· 2 files")).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Give Group design@corp.test files to Photographers"));
     await waitFor(() => {
@@ -163,7 +343,7 @@ describe("sources", () => {
     });
     const put = calls.find((request) => request.method === "PUT");
     expect(await put?.json()).toEqual({ principals: ["domain:corp.test", DESIGN] });
-    fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect again" }));
     await waitFor(() => {
       expect(assign).toHaveBeenCalledWith("https://accounts.example.test/again");
     });
@@ -186,8 +366,34 @@ describe("sources", () => {
   });
 });
 
-/** Return queries scoped to the card with the given heading. */
-async function findForm(title: string) {
-  const heading = await screen.findByRole("heading", { name: title });
-  return within(heading.closest("section") as HTMLElement);
+/** Return queries scoped to one storage or kind of source. */
+function kind(name: string) {
+  const heading = screen.getByRole("heading", { name });
+  return within((heading.closest("li") ?? heading.closest("section")) as HTMLElement);
+}
+
+/** Open a dialog with a button and return queries scoped to it. */
+async function openDialog(button: string) {
+  const opener = await screen.findByRole("button", { name: button });
+  await waitFor(() => {
+    expect(opener).toBeEnabled();
+  });
+  fireEvent.click(opener);
+  await waitFor(() => {
+    expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
+  });
+  return within(screen.getByRole("dialog"));
+}
+
+/** Type the address and the keys of a bucket. */
+function fillBucket(dialog: Awaited<ReturnType<typeof openDialog>>) {
+  const fields = {
+    Endpoint: BUCKET.endpoint,
+    Bucket: BUCKET.bucket,
+    "Access key": BUCKET.access_key,
+    "Secret key": BUCKET.secret_key,
+  };
+  for (const [label, value] of Object.entries(fields)) {
+    fireEvent.input(dialog.getByLabelText(label), { target: { value } });
+  }
 }

@@ -10,7 +10,7 @@ from framevory.config.loader import parse_config
 from framevory.config.schema import AiTasksConfig
 from framevory.install.files import GENERATED_SECRETS, OPTIONAL_SECRETS, InstallDir
 from framevory.install.render import InstallError, render
-from install_support import OPENAI_AI, answers, install
+from install_support import OPENAI_AI, TWO_PROVIDERS, answers, install
 
 POSIX = pytest.mark.skipif(os.name == "nt", reason="file modes need POSIX")
 
@@ -167,6 +167,57 @@ def test_self_hosted_provider_uses_local_mode(folder: InstallDir) -> None:
     assert "secret_ref" not in ai["tasks"]["vision"]
 
 
+def test_search_can_use_a_second_provider(folder: InstallDir) -> None:
+    """The second key has its own file, which only the API and the worker mount."""
+    install(folder, ai=TWO_PROVIDERS)
+
+    ai = config_of(folder)["ai"]
+    assert ai["mode"] == "external"
+    assert ai["tasks"]["vision"]["secret_ref"] == "ai_default"
+    assert ai["tasks"]["embedding"] == {
+        "provider": "openai",
+        "model": "embed-model",
+        "secret_ref": "ai_search",
+        "dimensions": 8,
+        "profile": "openai-embed-model-8",
+    }
+    assert folder.read_secret("ai_default") == "sk-main-key"
+    assert folder.read_secret("ai_search") == "sk-search-key"
+    media = yaml.safe_load(folder.media_compose_path.read_text(encoding="utf-8"))
+    assert media["services"] == {
+        "api": {"secrets": ["ai_search"]},
+        "worker": {"secrets": ["ai_search"]},
+    }
+
+    install(folder, ai={"provider": "anthropic", "models": TWO_PROVIDERS["models"]})
+
+    assert not folder.media_compose_path.exists()
+
+
+def test_second_provider_needs_its_own_key(folder: InstallDir) -> None:
+    """The key of the first provider does not serve the second one."""
+    search = {key: value for key, value in TWO_PROVIDERS["search"].items() if key != "api_key"}
+
+    with pytest.raises(InstallError, match=r"ai\.search\.api_key"):
+        render(answers(ai={**TWO_PROVIDERS, "search": search}), folder)
+
+
+def test_hosted_and_own_providers_use_hybrid_mode(folder: InstallDir) -> None:
+    """A hosted provider together with an own server needs the hybrid mode."""
+    search = {
+        "provider": "ollama",
+        "base_url": "http://ollama:11434",
+        "model": "embed-model",
+        "dimensions": 8,
+    }
+
+    install(folder, ai={**TWO_PROVIDERS, "search": search})
+
+    ai = config_of(folder)["ai"]
+    assert ai["mode"] == "hybrid"
+    assert "secret_ref" not in ai["tasks"]["embedding"]
+
+
 def test_same_model_keeps_task_limits(folder: InstallDir) -> None:
     """Limits of a task stay when its provider and model stay."""
     install(folder, ai=OPENAI_AI)
@@ -244,3 +295,55 @@ def test_backup_to_s3_needs_keys(folder: InstallDir) -> None:
     install(folder, backup={"enabled": True, "repository": "/srv/backups"})
 
     assert "s3_access_key_ref" not in config_of(folder)["backup"]
+
+
+def test_provider_apps_need_their_secret_once(folder: InstallDir) -> None:
+    """An app writes its secret to a file that only the API and the worker mount."""
+    google = {"client_id": "google-client"}
+    with pytest.raises(InstallError, match=r"connectors\.google_drive\.client_secret"):
+        render(answers(connectors={"google_drive": google}), folder)
+
+    install(folder, connectors={"google_drive": {**google, "client_secret": "google-secret"}})
+    install(folder, connectors={"google_drive": google})
+    install(folder)
+
+    name = "google_drive_client_secret"
+    assert folder.read_secret(name) == "google-secret"
+    config = parse_config(config_of(folder))
+    assert config.connectors.google_drive is not None
+    assert config.connectors.google_drive.client_secret_ref == name
+    assert "google-secret" not in folder.config_path.read_text(encoding="utf-8")
+    media = yaml.safe_load(folder.media_compose_path.read_text(encoding="utf-8"))
+    assert media == {
+        "secrets": {name: {"file": f"${{FRAMEVORY_SECRETS_DIR:-./secrets}}/{name}"}},
+        "services": {"api": {"secrets": [name]}, "worker": {"secrets": [name]}},
+    }
+
+    install(folder, connectors={})
+
+    assert "connectors" not in config_of(folder)
+    assert not folder.media_compose_path.exists()
+
+
+def test_operator_secret_of_an_app_is_kept(folder: InstallDir) -> None:
+    """An app that the operator configured keeps its secret name and its addresses."""
+    install(folder)
+    raw = config_of(folder)
+    raw["connectors"] = {
+        "microsoft": {
+            "client_id": "old-client",
+            "client_secret_ref": "my_entra_secret",
+            "graph_url": "https://graph.example.com/v1.0",
+        }
+    }
+    folder.config_path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+
+    install(folder, connectors={"microsoft": {"client_id": "new-client", "tenant": "contoso.com"}})
+
+    assert config_of(folder)["connectors"]["microsoft"] == {
+        "client_id": "new-client",
+        "client_secret_ref": "my_entra_secret",
+        "graph_url": "https://graph.example.com/v1.0",
+        "tenant": "contoso.com",
+    }
+    assert not folder.media_compose_path.exists()

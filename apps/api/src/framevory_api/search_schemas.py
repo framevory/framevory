@@ -1,42 +1,36 @@
-from datetime import date, datetime
-from typing import Annotated, Literal, Self
+from datetime import datetime
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, StringConstraints
 
+from framevory.ai.instance import Origin
+from framevory.assets.filters import AssetFilters, MediaKind, Orientation
 from framevory.media.models import SegmentKind
-from framevory.search.query import MediaKind, Orientation, ParsedFilter, SearchFilters
+from framevory.search.methods import MAX_COMPARED_FILES, MIN_COMPARED_FILES, SearchMethod
+from framevory.search.query import ParsedFilter
 from framevory.search.service import MatchedField, SearchMode
 from framevory_api.schemas import ApiModel
-from framevory_api.storage_schemas import AssetOut
+from framevory_api.storage_schemas import AssetOut, CapturedRange
 
 MAX_QUERY_LENGTH = 500
 MAX_MESSAGE_LENGTH = 2000
 
 
-class SearchFiltersBody(ApiModel):
+class SearchFiltersBody(CapturedRange):
     """Filters that narrow a search; dates are inclusive UTC days."""
 
     media: MediaKind | None = None
     orientation: Orientation | None = None
-    captured_from: date | None = None
-    captured_to: date | None = None
     source_ids: list[UUID] = Field(default_factory=list, max_length=100)
     collection_id: UUID | None = None
     event_id: UUID | None = None
     person_id: UUID | None = None
     favorites: bool = False
 
-    @model_validator(mode="after")
-    def _check_dates(self) -> Self:
-        """Refuse a date range that ends before it starts."""
-        if self.captured_from and self.captured_to and self.captured_from > self.captured_to:
-            raise ValueError("captured_from must not be after captured_to")
-        return self
-
-    def domain(self) -> SearchFilters:
+    def domain(self) -> AssetFilters:
         """Return the filters as the search service takes them."""
-        return SearchFilters(
+        return AssetFilters(
             media=self.media,
             orientation=self.orientation,
             captured_from=self.captured_from,
@@ -49,7 +43,7 @@ class SearchFiltersBody(ApiModel):
         )
 
     @classmethod
-    def of(cls, filters: SearchFilters) -> "SearchFiltersBody":
+    def of(cls, filters: AssetFilters) -> "SearchFiltersBody":
         """Describe the filters that a search applied."""
         return cls(
             media=filters.media,
@@ -107,11 +101,55 @@ class SearchOut(ApiModel):
     parsed: list[ParsedFilter]
 
 
+class SearchMatchesBody(ApiModel):
+    """Search text and explicit filters to compare with the descriptions."""
+
+    query: str = Field(min_length=1, max_length=MAX_QUERY_LENGTH)
+    filters: SearchFiltersBody = Field(default_factory=SearchFiltersBody)
+    parse_query: bool = True
+
+
+class SearchMatchOut(ApiModel):
+    """A result with the percentage and the plain-text reason that the AI model gave."""
+
+    hit: SearchHitOut
+    percent: int
+    reason: str
+
+
+class SearchMatchesOut(ApiModel):
+    """The matches, best first; complete is true when the AI model compared every asset."""
+
+    matches: list[SearchMatchOut]
+    compared: list[UUID]
+    complete: bool
+
+
 class SearchFeaturesOut(ApiModel):
     """Which search features the organization can use now."""
 
     semantic: bool
+    matching: bool
     assistant: bool
+
+
+class SearchSettingsIn(ApiModel):
+    """The search method and how many files the AI model compares for one search."""
+
+    method: SearchMethod
+    compared_files: int = Field(ge=MIN_COMPARED_FILES, le=MAX_COMPARED_FILES)
+
+
+class SearchSettingsOut(ApiModel):
+    """The search settings of the instance and what decides whether they fit."""
+
+    editable: bool
+    origin: Origin
+    method: SearchMethod
+    compared_files: int
+    embeddings_ready: bool
+    ai_ready: bool
+    largest_library: int
 
 
 class AssistantRequestBody(ApiModel):

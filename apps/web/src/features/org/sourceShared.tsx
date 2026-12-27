@@ -12,12 +12,12 @@ export function orgPath(orgId: string) {
   return { params: { path: { org_id: orgId } } };
 }
 
-/** Refresh sources, jobs and assets after a change. */
+/** Refresh sources, upload storage, jobs, assets and the start page after a change. */
 export function useRefresh(orgId: string) {
   const queryClient = useQueryClient();
   return async () => {
     await Promise.all(
-      ["sources", "jobs", "assets"].map((key) =>
+      ["sources", "upload-storage", "jobs", "assets", "home"].map((key) =>
         queryClient.invalidateQueries({ queryKey: [key, orgId] }),
       ),
     );
@@ -55,7 +55,7 @@ export function AccessFields({
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">{t("sources.groups")}</legend>
           {groups.data?.length === 0 && (
-            <p className="text-sm text-neutral-500">{t("sources.noGroups")}</p>
+            <p className="text-sm text-muted">{t("sources.noGroups")}</p>
           )}
           {groups.data?.map((group) => (
             <label key={group.id} className="flex items-center gap-2 text-sm">

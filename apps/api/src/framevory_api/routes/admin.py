@@ -5,6 +5,7 @@ from fastapi import APIRouter, Query, status
 
 from framevory.auth.admin import UserChanges
 from framevory_api.deps import Db, InstanceAdmin, ServicesDep
+from framevory_api.routes.audit import audit_page
 from framevory_api.schemas import (
     AdminOrganizationOut,
     AdminUserCreate,
@@ -12,7 +13,6 @@ from framevory_api.schemas import (
     AdminUserOut,
     AdminUserPage,
     AdminUserUpdate,
-    AuditEventOut,
     AuditPage,
     PasswordLink,
 )
@@ -107,9 +107,4 @@ async def list_instance_audit(
     cursor: UUID | None = None,
 ) -> AuditPage:
     """List instance-level audit events, newest first."""
-    events = await services.audit.list_for_tenant(db, None, limit=limit + 1, before=cursor)
-    page = events[:limit]
-    return AuditPage(
-        items=[AuditEventOut.model_validate(event, from_attributes=True) for event in page],
-        next_cursor=page[-1].id if len(events) > limit else None,
-    )
+    return await audit_page(db, services, None, limit, cursor)

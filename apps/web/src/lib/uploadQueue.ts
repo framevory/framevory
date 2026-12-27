@@ -9,13 +9,14 @@ export interface UploadItem {
   file: File;
   path: string;
   status: UploadStatus;
+  uploadId?: string;
   progress?: UploadProgress;
   error?: unknown;
 }
 
 type Listener = () => void;
 
-/** Files waiting for upload, sent one after the other so that pages can change meanwhile. */
+/** Files sent one after the other; a completed file leaves when `onFinished` resolves. */
 export class UploadQueue {
   private items: readonly UploadItem[] = [];
   private readonly listeners = new Set<Listener>();
@@ -23,7 +24,7 @@ export class UploadQueue {
   private running = false;
   private nextId = 1;
 
-  constructor(private readonly onFinished: (orgId: string) => void) {}
+  constructor(private readonly onFinished: (orgId: string) => Promise<unknown>) {}
 
   readonly subscribe = (listener: Listener): (() => void) => {
     this.listeners.add(listener);
@@ -68,11 +69,11 @@ export class UploadQueue {
     void this.run();
   }
 
-  /** Remove the finished uploads of an organization from the list. */
-  clearFinished(orgId: string): void {
+  /** Remove the failed and cancelled uploads of an organization from the list. */
+  clearStopped(orgId: string): void {
     this.set(
       this.items.filter(
-        (item) => item.orgId !== orgId || item.status === "waiting" || item.status === "running",
+        (item) => item.orgId !== orgId || (item.status !== "failed" && item.status !== "cancelled"),
       ),
     );
   }
@@ -109,7 +110,8 @@ export class UploadQueue {
         item.orgId,
         item.file,
         (progress) => {
-          if (!controller.signal.aborted) this.patch(item.id, { progress });
+          if (controller.signal.aborted) return;
+          this.patch(item.id, { progress, uploadId: progress.uploadId });
         },
         controller.signal,
       );
@@ -123,7 +125,13 @@ export class UploadQueue {
       if (!controller.signal.aborted) this.patch(item.id, { status: "failed", error });
     } finally {
       this.controllers.delete(item.id);
-      this.onFinished(item.orgId);
+      void this.onFinished(item.orgId).then(() => {
+        this.dropCompleted(item.id);
+      });
     }
+  }
+
+  private dropCompleted(id: number): void {
+    this.set(this.items.filter((item) => item.id !== id || item.status !== "completed"));
   }
 }

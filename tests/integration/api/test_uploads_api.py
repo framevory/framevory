@@ -61,6 +61,11 @@ def _services(app: FastAPI) -> Services:
     return cast("Services", app.state.services)
 
 
+def _stored_key(org_id: str, upload_id: str) -> str:
+    """Return the key of an upload in the managed bucket."""
+    return f"tenants/{org_id}/uploads/{upload_id}"
+
+
 async def test_upload_is_verified_then_downloadable(
     storage_app: FastAPI, storage_client: ClientFactory, make_user: MakeUser
 ) -> None:
@@ -178,9 +183,7 @@ async def test_checksums_are_enforced(
     )
     services = _services(storage_app)
     with pytest.raises(ObjectNotFoundError):
-        await services.managed.bucket.head(
-            services.managed.upload_key(UUID(alpha), UUID(declared_wrong["id"]))
-        )
+        await services.managed.bucket.head(_stored_key(alpha, declared_wrong["id"]))
 
 
 async def test_only_media_content_is_accepted(
@@ -253,6 +256,35 @@ async def test_upload_permissions_and_isolation(
     assert (await bob.get(f"orgs/{beta}/assets")).json()["items"] == []
 
 
+async def test_history_lists_own_uploads(
+    storage_app: FastAPI, storage_client: ClientFactory, make_user: MakeUser
+) -> None:
+    """Members page through their own uploads; the asset is given while they can open it."""
+    alice, alpha, (viewer, editor) = await _alpha(storage_client, make_user, "viewer", "editor")
+    url = f"orgs/{alpha}/uploads"
+    first = await upload_file(editor, alpha, "first.jpg", photo(2000), key="history-key-1")
+    await run_jobs(storage_app)
+    second = await start_upload(editor, alpha, "second.jpg", photo(3000), key="history-key-2")
+    other = await start_upload(alice, alpha, "other.jpg", photo(3000), key="history-key-3")
+
+    newest = (await editor.get(url, params={"limit": 1})).json()
+    assert [(item["id"], item["status"]) for item in newest["items"]] == [(second["id"], "open")]
+    assert newest["next_cursor"] == second["id"]
+    oldest = (await editor.get(url, params={"cursor": newest["next_cursor"]})).json()
+    assert oldest["next_cursor"] is None
+    (record,) = oldest["items"]
+    assert (record["id"], record["name"], record["size"]) == (first["id"], "first.jpg", 2000)
+    assert (record["status"], record["error_code"]) == ("completed", None)
+    assert (await editor.get(f"orgs/{alpha}/assets/{record['asset_id']}")).status_code == 200
+
+    assert [item["id"] for item in (await alice.get(url)).json()["items"]] == [other["id"]]
+    assert (await viewer.get(url)).json() == {"items": [], "next_cursor": None}
+
+    assert (await alice.delete(f"orgs/{alpha}/assets/{record['asset_id']}")).status_code == 204
+    trashed = (await editor.get(url)).json()["items"][1]
+    assert (trashed["status"], trashed["asset_id"]) == ("completed", None)
+
+
 async def test_abort_trash_purge_and_expiry(
     storage_app: FastAPI, storage_client: ClientFactory, make_user: MakeUser
 ) -> None:
@@ -287,8 +319,6 @@ async def test_abort_trash_purge_and_expiry(
         await services.jobs.enqueue(db, maintenance_job("uploads.cleanup"))
     await run_jobs(storage_app)
     with pytest.raises(ObjectNotFoundError):
-        await services.managed.bucket.head(
-            services.managed.upload_key(UUID(alpha), UUID(upload["id"]))
-        )
+        await services.managed.bucket.head(_stored_key(alpha, upload["id"]))
     expired = (await alice.get(f"orgs/{alpha}/uploads/{stale['id']}")).json()
     assert (expired["status"], expired["error_code"]) == ("aborted", "expired")

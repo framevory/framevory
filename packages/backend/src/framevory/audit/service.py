@@ -6,8 +6,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from framevory.audit.models import AuditEvent, AuditResult
+from framevory.auth.models import User
 from framevory.common.context import request_id_var
 from framevory.db.context import set_request_context
+from framevory.orgs.models import Membership
 
 
 @dataclass(frozen=True)
@@ -52,6 +54,19 @@ class AuditLog:
         if before is not None:
             statement = statement.where(AuditEvent.id < before)
         return (await db.scalars(statement)).all()
+
+    async def actor_names(
+        self, db: AsyncSession, tenant_id: UUID | None, events: Sequence[AuditEvent]
+    ) -> dict[UUID, str]:
+        """Return the current names of actors; an organization gets only those of its members."""
+        actors = {event.actor_user_id for event in events if event.actor_user_id is not None}
+        statement = select(User.id, User.display_name).where(User.id.in_(actors))
+        if tenant_id is not None:
+            statement = statement.join(Membership, Membership.user_id == User.id).where(
+                Membership.tenant_id == tenant_id
+            )
+        names: dict[UUID, str] = dict((await db.execute(statement)).all())
+        return names
 
 
 def _to_event(entry: AuditEntry) -> AuditEvent:

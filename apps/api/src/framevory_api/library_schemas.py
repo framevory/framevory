@@ -4,11 +4,13 @@ from uuid import UUID
 
 from pydantic import Field, StringConstraints
 
+from framevory.collections.models import CollectionColor
 from framevory.events.models import EventOrigin, EventStatus
 from framevory.orgs.policies import Policies
 from framevory.shares.models import ShareTarget
+from framevory.sources.models import SourceKind
 from framevory_api.schemas import ApiModel
-from framevory_api.storage_schemas import AssetOut
+from framevory_api.storage_schemas import MAX_SELECTED_ASSETS, AssetOut
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
@@ -55,10 +57,12 @@ class NamedRef(ApiModel):
 
 
 class CollectionWrite(ApiModel):
-    """The name and description of a new collection."""
+    """A new collection; without a color Framevory selects the least used one."""
 
     name: Name
     description: Text = ""
+    color: CollectionColor | None = None
+    asset_ids: list[UUID] = Field(default_factory=list, max_length=MAX_SELECTED_ASSETS)
 
 
 class CollectionPatch(ApiModel):
@@ -66,6 +70,7 @@ class CollectionPatch(ApiModel):
 
     name: Name | None = None
     description: Text | None = None
+    color: CollectionColor | None = None
 
 
 class CollectionOut(ApiModel):
@@ -74,9 +79,10 @@ class CollectionOut(ApiModel):
     id: UUID
     name: str
     description: str
+    color: CollectionColor
     restricted: bool
     asset_count: int
-    cover_url: str | None
+    cover_urls: list[str]
     can_manage: bool
     created_at: datetime
     updated_at: datetime
@@ -139,19 +145,6 @@ class PersonOut(ApiModel):
     name: str
     directory_ref: str | None
     asset_count: int
-
-
-class AssetRelationsOut(ApiModel):
-    """What a member organized around an asset."""
-
-    caption: str | None
-    caption_at: datetime | None
-    revision: int
-    favorite: bool
-    download_allowed: bool
-    collections: list[NamedRef]
-    events: list[NamedRef]
-    people: list[NamedRef]
 
 
 class ShareCreate(ApiModel):
@@ -227,11 +220,22 @@ class PublicAssetPage(ApiModel):
     next_cursor: UUID | None
 
 
+class SourceProblemOut(ApiModel):
+    """A source that does not synchronize and the reason."""
+
+    id: UUID
+    kind: SourceKind
+    name: str
+    error_code: str | None
+
+
 class HomeOut(ApiModel):
-    """The start page of an organization: recent work and things to review."""
+    """The start page of an organization: recent work and things that need attention."""
 
     recent: list[AssetOut]
     favorites: list[AssetOut]
     collections: list[CollectionOut]
     events: list[EventOut]
     suggestion_count: int
+    failed_count: int
+    source_problems: list[SourceProblemOut]

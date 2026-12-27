@@ -4,7 +4,7 @@ This file lists the packages that the Framevory release images run, with the lic
 each package declares. `scripts/check-licenses.sh` writes it from `uv.lock` and
 `apps/web/package-lock.json`, and CI checks that it is current.
 
-Licenses outside this list need a review before a release: 0BSD, Apache-2.0, BSD-2-Clause, BSD-3-Clause, CC0-1.0, HPND, ISC, LGPL-2.1-or-later, LGPL-3.0-or-later, MIT, MIT-0, MIT-CMU, MPL-2.0, PSF-2.0, Unlicense, Zlib.
+Licenses outside this list need a review before a release: 0BSD, Apache-2.0, BSD-2-Clause, BSD-3-Clause, CC0-1.0, HPND, ISC, LGPL-2.1-or-later, LGPL-3.0-or-later, MIT, MIT-0, MIT-CMU, MPL-2.0, OFL-1.1, PSF-2.0, Unlicense, Zlib.
 
 ## Native libraries and images
 
@@ -16,7 +16,8 @@ libraries under GPL-3.0-or-later, which is compatible with its AGPL-3.0-only lic
 images. The license texts are in the images:
 
 - backend: `/usr/share/doc/framevory/third-party-notices.txt`, the `*.dist-info/licenses`
-  folders of the Python packages, and `/usr/share/doc/*/copyright` for Debian packages
+  folders of the Python packages, `framevory_api/install/static/geist-license.txt` for the
+  Geist font of the setup page (OFL-1.1), and `/usr/share/doc/*/copyright` for Debian packages
 - web: `/usr/share/doc/framevory/third-party-notices.txt` for Caddy and its Go modules,
   and `/third-party-licenses.txt` of the web app for its npm packages
 
@@ -135,6 +136,7 @@ Redis over the network with the `redis` Python package (MIT).
 
 | Package | Version | License |
 |---|---|---|
+| @fontsource-variable/geist | 5.3.1 | OFL-1.1 |
 | @hookform/resolvers | 7.0.12 | MIT |
 | @noble/hashes | 2.5.0 | MIT |
 | @standard-schema/utils | 0.3.0 | MIT |

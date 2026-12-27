@@ -12,9 +12,11 @@ from framevory.ai.registry import (
     provider_allowed,
     provider_supports,
 )
+from framevory.search.methods import MAX_COMPARED_FILES, MIN_COMPARED_FILES, SearchMethod
 
 SCHEMA_VERSION = 1
 
+EntraTenant = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$")]
 SecretRef = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,62}$")]
 BucketName = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")]
@@ -195,7 +197,7 @@ class AiTaskConfig(AiEndpointConfig):
     max_retries: int = Field(default=2, ge=0, le=5)
     requests_per_minute: int | None = Field(default=None, ge=1, le=100_000)
     max_input_bytes: int = Field(default=20 * 1024**2, ge=1024, le=512 * 1024**2)
-    max_output_tokens: int = Field(default=1024, ge=16, le=65_536)
+    max_output_tokens: int = Field(default=4096, ge=16, le=65_536)
     pricing: AiPricing | None = None
     fallback: AiEndpointConfig | None = None
 
@@ -231,6 +233,7 @@ class AiTasksConfig(StrictModel):
 class AiConfig(StrictModel):
     """AI gateway defaults and what organizations may override."""
 
+    editable: bool = True
     mode: AiMode = AiMode.EXTERNAL
     tasks: AiTasksConfig = Field(default_factory=AiTasksConfig)
     embedding_next: EmbeddingTaskConfig | None = None
@@ -288,14 +291,24 @@ class AssistantConfig(StrictModel):
     retention_days: int = Field(default=30, ge=1, le=3650)
 
 
-class SearchConfig(StrictModel):
-    """Ranking, relevance threshold and query embedding of hybrid search."""
+class MatchingConfig(StrictModel):
+    """Comparison of a search with asset descriptions by the assistant model."""
 
+    max_candidates: int = Field(default=30, ge=MIN_COMPARED_FILES, le=MAX_COMPARED_FILES)
+    min_percent: int = Field(default=40, ge=1, le=100)
+    timeout_seconds: float = Field(default=60.0, gt=0, le=600)
+
+
+class SearchConfig(StrictModel):
+    """Method, ranking, relevance threshold and query embedding of search."""
+
+    method: SearchMethod = SearchMethod.COMBINED
     rrf_k: int = Field(default=60, ge=1, le=1000)
     min_similarity: float = Field(default=0.3, ge=-1.0, le=1.0)
     max_candidates: int = Field(default=200, ge=10, le=2000)
     query_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
     query_cache_seconds: int = Field(default=600, ge=0, le=86_400)
+    matching: MatchingConfig = Field(default_factory=MatchingConfig)
     assistant: AssistantConfig = Field(default_factory=AssistantConfig)
 
 
@@ -390,25 +403,38 @@ class AuthConfig(StrictModel):
         return self
 
 
-class GoogleDriveConfig(StrictModel):
-    """The Google OAuth client that the operator registered for Drive sources."""
+DEFAULT_ENTRA_TENANT = "organizations"
 
-    client_id: str = Field(min_length=1, max_length=255)
-    client_secret_ref: SecretRef
+
+class GoogleDriveEndpoints(StrictModel):
+    """Addresses of Google's sign-in and Drive services."""
+
     authorize_url: AnyHttpUrl = AnyHttpUrl("https://accounts.google.com/o/oauth2/v2/auth")
     token_url: AnyHttpUrl = AnyHttpUrl("https://oauth2.googleapis.com/token")
     revoke_url: AnyHttpUrl = AnyHttpUrl("https://oauth2.googleapis.com/revoke")
     api_url: AnyHttpUrl = AnyHttpUrl("https://www.googleapis.com/drive/v3")
 
 
-class MicrosoftConfig(StrictModel):
+class GoogleDriveConfig(GoogleDriveEndpoints):
+    """The Google OAuth client that the operator registered for Drive sources."""
+
+    client_id: str = Field(min_length=1, max_length=255)
+    client_secret_ref: SecretRef
+
+
+class MicrosoftEndpoints(StrictModel):
+    """Addresses of Microsoft's sign-in and Graph services."""
+
+    authority_url: AnyHttpUrl = AnyHttpUrl("https://login.microsoftonline.com")
+    graph_url: AnyHttpUrl = AnyHttpUrl("https://graph.microsoft.com/v1.0")
+
+
+class MicrosoftConfig(MicrosoftEndpoints):
     """The Microsoft Entra app that the operator registered for OneDrive and SharePoint."""
 
     client_id: str = Field(min_length=1, max_length=255)
     client_secret_ref: SecretRef
-    tenant: str = Field(default="organizations", pattern=r"^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$")
-    authority_url: AnyHttpUrl = AnyHttpUrl("https://login.microsoftonline.com")
-    graph_url: AnyHttpUrl = AnyHttpUrl("https://graph.microsoft.com/v1.0")
+    tenant: EntraTenant = DEFAULT_ENTRA_TENANT
 
 
 class ConnectorsConfig(StrictModel):

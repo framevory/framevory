@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
+import { Row, RowNote, Rows } from "../../components/Rows";
 import { Alert, Button, Card, Field, Input, PageHeader } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
@@ -28,13 +29,13 @@ export function AccountPage() {
   return (
     <>
       <PageHeader title={t("account.title")} />
-      <div className="space-y-6">
+      <div className="space-y-8">
         <Card title={t("account.profile")}>
           <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-[10rem_1fr]">
-            <dt className="text-neutral-500">{t("fields.displayName")}</dt>
-            <dd>{user?.display_name}</dd>
-            <dt className="text-neutral-500">{t("fields.email")}</dt>
-            <dd>{user?.email}</dd>
+            <dt className="text-muted">{t("fields.displayName")}</dt>
+            <dd className="text-ink">{user?.display_name}</dd>
+            <dt className="text-muted">{t("fields.email")}</dt>
+            <dd className="text-ink">{user?.email}</dd>
           </dl>
         </Card>
         <PasswordForm />
@@ -151,22 +152,26 @@ function Sessions() {
     timeStyle: "short",
   });
   return (
-    <Card title={t("account.sessions")}>
-      {revoke.isError && <Alert>{errorMessage(revoke.error, t)}</Alert>}
-      <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+    <Card title={t("account.sessions")} flush>
+      {revoke.isError && (
+        <RowNote>
+          <Alert>{errorMessage(revoke.error, t)}</Alert>
+        </RowNote>
+      )}
+      <Rows label={t("account.sessions")}>
         {sessions.data?.map((item) => (
-          <li key={item.id} className="flex items-center gap-3 py-2 text-sm">
-            <div className="flex-1">
-              <p className="font-medium">
+          <Row
+            key={item.id}
+            title={
+              <>
                 {t(`account.method.${item.auth_method}`, { defaultValue: item.auth_method })}
                 {item.current && (
-                  <span className="text-neutral-500"> ({t("account.thisDevice")})</span>
+                  <span className="font-normal text-muted"> ({t("account.thisDevice")})</span>
                 )}
-              </p>
-              <p className="text-neutral-500">
-                {t("account.lastSeen", { time: format.format(new Date(item.last_seen_at)) })}
-              </p>
-            </div>
+              </>
+            }
+            detail={t("account.lastSeen", { time: format.format(new Date(item.last_seen_at)) })}
+          >
             {!item.current && (
               <Button
                 variant="ghost"
@@ -177,9 +182,9 @@ function Sessions() {
                 {t("account.signOutDevice")}
               </Button>
             )}
-          </li>
+          </Row>
         ))}
-      </ul>
+      </Rows>
     </Card>
   );
 }
@@ -225,21 +230,23 @@ function Identities() {
         {(link.error ?? unlink.error) && (
           <Alert>{errorMessage(link.error ?? unlink.error, t)}</Alert>
         )}
-        <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-          {identities.data?.map((identity) => (
-            <li key={identity.id} className="flex items-center gap-3 py-2 text-sm">
-              <span className="flex-1 truncate">{identity.issuer}</span>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  unlink.mutate(identity.id);
-                }}
-              >
-                {t("account.unlink")}
-              </Button>
-            </li>
-          ))}
-        </ul>
+        {!!identities.data?.length && (
+          <ul className="divide-y divide-line">
+            {identities.data.map((identity) => (
+              <li key={identity.id} className="flex items-center gap-3 py-2 text-sm">
+                <span className="flex-1 truncate">{identity.issuer}</span>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    unlink.mutate(identity.id);
+                  }}
+                >
+                  {t("account.unlink")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="flex flex-wrap gap-2">
           {providers.data?.map((provider) => (
             <Button

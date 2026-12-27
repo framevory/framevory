@@ -104,6 +104,32 @@ async def test_vllm_uses_only_widely_supported_parameters(http: httpx.AsyncClien
     assert "authorization" not in chat.calls.last.request.headers
 
 
+@pytest.mark.parametrize(
+    ("provider", "limit", "json_mode"),
+    [
+        (ProviderName.XAI, "max_completion_tokens", False),
+        (ProviderName.META, "max_completion_tokens", True),
+        (ProviderName.MISTRAL, "max_tokens", True),
+        (ProviderName.DEEPSEEK, "max_tokens", True),
+        (ProviderName.OPENROUTER, "max_tokens", True),
+        (ProviderName.OTHER, "max_tokens", False),
+    ],
+)
+@respx.mock
+async def test_each_service_gets_the_parameters_that_it_documents(
+    http: httpx.AsyncClient, provider: ProviderName, limit: str, json_mode: bool
+) -> None:
+    """Services with the OpenAI API differ in the token limit and in JSON mode."""
+    chat = respx.post("https://service.test/v1/chat/completions").respond(
+        json={"choices": [{"message": {"content": "{}"}}]}
+    )
+    adapter = build_adapters(http)[provider]
+    await adapter.describe_image(endpoint(provider, "https://service.test/v1"), IMAGE)
+    limits = {"max_tokens", "max_completion_tokens"} & set(sent(chat))
+    assert limits == {limit}
+    assert ("response_format" in sent(chat)) is json_mode
+
+
 @respx.mock
 async def test_openai_embeddings_keep_input_order(http: httpx.AsyncClient) -> None:
     """Vectors come back sorted by index whatever the reply order."""

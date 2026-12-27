@@ -44,6 +44,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Connector Apps
+         * @description Show the OAuth app of every cloud provider without its secret.
+         */
+        get: operations["list_connector_apps_api_v1_admin_connectors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/connectors/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Connector App
+         * @description Enter or change the OAuth app of a provider; it replaces the configuration file.
+         */
+        put: operations["set_connector_app_api_v1_admin_connectors__provider__put"];
+        post?: never;
+        /**
+         * Delete Connector App
+         * @description Remove an entered app; an app in the configuration file serves again.
+         */
+        delete: operations["delete_connector_app_api_v1_admin_connectors__provider__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/health": {
         parameters: {
             query?: never;
@@ -137,12 +181,124 @@ export interface paths {
         };
         /**
          * Instance Providers
-         * @description Show the instance AI defaults and the organization policy.
+         * @description Show the AI connections, tasks and policy of the instance.
          */
         get: operations["instance_providers_api_v1_admin_providers_get"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Ai Connection
+         * @description Connect a provider or a server after its model list was read.
+         */
+        post: operations["add_ai_connection_api_v1_admin_providers_connections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Ai Connection
+         * @description Change the key, name or address of a connection for every task that uses it.
+         */
+        put: operations["change_ai_connection_api_v1_admin_providers_connections__connection_id__put"];
+        post?: never;
+        /**
+         * Delete Ai Connection
+         * @description Remove a stored connection that no task needs.
+         */
+        delete: operations["delete_ai_connection_api_v1_admin_providers_connections__connection_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/connections/{connection_id}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Ai Models
+         * @description Ask the provider which models it offers now for a task.
+         */
+        get: operations["list_ai_models_api_v1_admin_providers_connections__connection_id__models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Ai Policy
+         * @description Set where inference may run and what organizations may choose.
+         */
+        put: operations["set_ai_policy_api_v1_admin_providers_policy_put"];
+        post?: never;
+        /**
+         * Delete Ai Policy
+         * @description Return to the policy of the configuration file.
+         */
+        delete: operations["delete_ai_policy_api_v1_admin_providers_policy_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/tasks/{task}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Instance Task
+         * @description Select what serves a task after each model answered a small request.
+         */
+        put: operations["set_instance_task_api_v1_admin_providers_tasks__task__put"];
+        post?: never;
+        /**
+         * Delete Instance Task
+         * @description Return a task to the configuration file.
+         */
+        delete: operations["delete_instance_task_api_v1_admin_providers_tasks__task__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -163,6 +319,34 @@ export interface paths {
          */
         post: operations["test_instance_provider_api_v1_admin_providers__task__test_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Settings
+         * @description Show the search method, the models that it can use and the size of the largest library.
+         */
+        get: operations["search_settings_api_v1_admin_search_get"];
+        /**
+         * Set Search Settings
+         * @description Select the search method and how many files the AI model compares.
+         */
+        put: operations["set_search_settings_api_v1_admin_search_put"];
+        post?: never;
+        /**
+         * Delete Search Settings
+         * @description Return to the search settings of the configuration file.
+         */
+        delete: operations["delete_search_settings_api_v1_admin_search_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -744,6 +928,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/ai/{task}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List Org Models
+         * @description Ask a provider which models the organization account can use; admins only.
+         */
+        post: operations["list_org_models_api_v1_orgs__org_id__ai__task__models_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/ai/{task}/test": {
         parameters: {
             query?: never;
@@ -773,9 +977,49 @@ export interface paths {
         };
         /**
          * List Assets
-         * @description List the assets the member may see, newest first.
+         * @description List the assets the member may see; without a selection all of them, newest first.
          */
         get: operations["list_assets_api_v1_orgs__org_id__assets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/assets/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Assets
+         * @description Stream the originals of many assets as one ZIP file after checking access again.
+         */
+        get: operations["download_assets_api_v1_orgs__org_id__assets_archive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/assets/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count Assets
+         * @description Count the assets of a selection that the member may see.
+         */
+        get: operations["count_assets_api_v1_orgs__org_id__assets_count_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -824,6 +1068,26 @@ export interface paths {
          * @description Stream the original file from its source after checking access again.
          */
         get: operations["download_asset_api_v1_orgs__org_id__assets__asset_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/assets/{asset_id}/neighbors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset Neighbors
+         * @description Return the assets before and after an asset in a selection.
+         */
+        get: operations["asset_neighbors_api_v1_orgs__org_id__assets__asset_id__neighbors_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1055,7 +1319,7 @@ export interface paths {
         put?: never;
         /**
          * Create Collection
-         * @description Create a collection; editors and admins only.
+         * @description Create a collection, with assets if some are given; editors and admins only.
          */
         post: operations["create_collection_api_v1_orgs__org_id__collections_post"];
         delete?: never;
@@ -1087,7 +1351,7 @@ export interface paths {
         head?: never;
         /**
          * Update Collection
-         * @description Rename or describe a collection; its creator and admins only.
+         * @description Change the name, text or color of a collection; its creator and admins only.
          */
         patch: operations["update_collection_api_v1_orgs__org_id__collections__collection_id__patch"];
         trace?: never;
@@ -1129,7 +1393,31 @@ export interface paths {
          */
         get: operations["list_collection_assets_api_v1_orgs__org_id__collections__collection_id__assets_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add Collection Assets
+         * @description Put many assets in a collection; editors and admins only.
+         */
+        post: operations["add_collection_assets_api_v1_orgs__org_id__collections__collection_id__assets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/collections/{collection_id}/assets/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Collection Assets
+         * @description Take many assets out of a collection; editors and admins only.
+         */
+        post: operations["remove_collection_assets_api_v1_orgs__org_id__collections__collection_id__assets_remove_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1169,7 +1457,7 @@ export interface paths {
         };
         /**
          * List Connectors
-         * @description List the cloud providers this instance can connect to; admins only.
+         * @description List the cloud providers and whether each one has an app; admins only.
          */
         get: operations["list_connectors_api_v1_orgs__org_id__connectors_get"];
         put?: never;
@@ -1312,6 +1600,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/events/{event_id}/assets/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Event Assets
+         * @description Take many assets out of a confirmed event; editors and admins only.
+         */
+        post: operations["remove_event_assets_api_v1_orgs__org_id__events__event_id__assets_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/events/{event_id}/assets/{asset_id}": {
         parameters: {
             query?: never;
@@ -1433,7 +1741,31 @@ export interface paths {
          */
         get: operations["list_favorites_api_v1_orgs__org_id__favorites_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add Favorites
+         * @description Mark many assets as favorites.
+         */
+        post: operations["add_favorites_api_v1_orgs__org_id__favorites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/favorites/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Favorites
+         * @description Remove many favorite marks.
+         */
+        post: operations["remove_favorites_api_v1_orgs__org_id__favorites_remove_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1589,7 +1921,7 @@ export interface paths {
         };
         /**
          * Get Home
-         * @description Return recent assets, favorites, collections, events and open suggestions.
+         * @description Return recent work, and what editors and admins can review or repair.
          */
         get: operations["get_home_api_v1_orgs__org_id__home_get"];
         put?: never;
@@ -1889,11 +2221,31 @@ export interface paths {
         };
         /**
          * Search Features
-         * @description Report whether semantic search and the assistant are available.
+         * @description Report whether semantic search, AI matching and the assistant are available.
          */
         get: operations["search_features_api_v1_orgs__org_id__search_features_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/search/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search Matches
+         * @description Let the AI model say how well the descriptions fit a search, in percent.
+         */
+        post: operations["search_matches_api_v1_orgs__org_id__search_matches_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2096,7 +2448,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/orgs/{org_id}/uploads": {
+    "/api/v1/orgs/{org_id}/upload-storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Upload Storage
+         * @description Return where new uploads go; admins only.
+         */
+        get: operations["get_upload_storage_api_v1_orgs__org_id__upload_storage_get"];
+        /**
+         * Set Upload Storage
+         * @description Select where new uploads go and optionally move the older ones; admins only.
+         */
+        put: operations["set_upload_storage_api_v1_orgs__org_id__upload_storage_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/upload-storage/check": {
         parameters: {
             query?: never;
             header?: never;
@@ -2104,6 +2480,30 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
+        /**
+         * Check Upload Bucket
+         * @description Test a bucket with a small object that Framevory deletes again; admins only.
+         */
+        post: operations["check_upload_bucket_api_v1_orgs__org_id__upload_storage_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Uploads
+         * @description List the member's own uploads, newest first.
+         */
+        get: operations["list_uploads_api_v1_orgs__org_id__uploads_get"];
         put?: never;
         /**
          * Create Upload
@@ -2551,6 +2951,17 @@ export interface components {
             version: string;
         };
         /**
+         * AccountIn
+         * @description An organization account at a provider; leave api_key out to use the stored key.
+         */
+        AccountIn: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            provider: components["schemas"]["ProviderName"];
+        };
+        /**
          * AdminOrganizationOut
          * @description An organization as seen by an instance admin.
          */
@@ -2659,6 +3070,19 @@ export interface components {
          */
         AiMode: "external" | "hybrid" | "local";
         /**
+         * AiPolicyIn
+         * @description Where inference may run and what organizations may choose.
+         */
+        AiPolicyIn: {
+            /** Allow Org Overrides */
+            allow_org_overrides: boolean;
+            mode: components["schemas"]["AiMode"];
+            /** Org Endpoints */
+            org_endpoints?: string[];
+            /** Org Providers */
+            org_providers?: components["schemas"]["ProviderName"][];
+        };
+        /**
          * AiRouteOut
          * @description Whether the instance default of one AI task can run; read from the configuration only.
          */
@@ -2682,6 +3106,20 @@ export interface components {
          */
         AiTask: "vision" | "embedding" | "assistant" | "transcription";
         /**
+         * AppOrigin
+         * @description Where the app of a provider comes from.
+         * @enum {string}
+         */
+        AppOrigin: "config" | "database";
+        /**
+         * AssetCountOut
+         * @description The number of files in a library list.
+         */
+        AssetCountOut: {
+            /** Count */
+            count: number;
+        };
+        /**
          * AssetDetailOut
          * @description An asset with its metadata and description.
          */
@@ -2693,7 +3131,7 @@ export interface components {
             /** Captured At */
             captured_at: string | null;
             /** Collections */
-            collections: components["schemas"]["NamedRef"][];
+            collections: components["schemas"]["CollectionRef"][];
             /**
              * Created At
              * Format: date-time
@@ -2761,12 +3199,32 @@ export interface components {
             width: number | null;
         };
         /**
+         * AssetIdsBody
+         * @description The assets that one action changes together.
+         */
+        AssetIdsBody: {
+            /** Asset Ids */
+            asset_ids: string[];
+        };
+        /**
+         * AssetNeighborsOut
+         * @description The files before and after a file in a library list.
+         */
+        AssetNeighborsOut: {
+            /** Next */
+            next: string | null;
+            /** Previous */
+            previous: string | null;
+        };
+        /**
          * AssetOut
          * @description An asset record.
          */
         AssetOut: {
             /** Captured At */
             captured_at: string | null;
+            /** Collections */
+            collections: components["schemas"]["CollectionRef"][];
             /**
              * Created At
              * Format: date-time
@@ -2824,6 +3282,12 @@ export interface components {
             next_cursor: string | null;
         };
         /**
+         * AssetSort
+         * @description Order of a list of assets; the date is the capture time or the best other date.
+         * @enum {string}
+         */
+        AssetSort: "newest" | "oldest" | "date" | "name";
+        /**
          * AssetStatus
          * @description Lifecycle of an asset record.
          * @enum {string}
@@ -2863,6 +3327,8 @@ export interface components {
         AuditEventOut: {
             /** Action */
             action: string;
+            /** Actor Name */
+            actor_name: string | null;
             /** Actor User Id */
             actor_user_id: string | null;
             /**
@@ -2948,6 +3414,12 @@ export interface components {
             restricted: boolean;
         };
         /**
+         * CollectionColor
+         * @description Color that marks a collection on every page, in the order of selection.
+         * @enum {string}
+         */
+        CollectionColor: "blue" | "clay" | "teal" | "violet" | "pink" | "sand";
+        /**
          * CollectionOut
          * @description A collection with what the member may see of it.
          */
@@ -2956,8 +3428,9 @@ export interface components {
             asset_count: number;
             /** Can Manage */
             can_manage: boolean;
-            /** Cover Url */
-            cover_url: string | null;
+            color: components["schemas"]["CollectionColor"];
+            /** Cover Urls */
+            cover_urls: string[];
             /**
              * Created At
              * Format: date-time
@@ -2985,16 +3458,34 @@ export interface components {
          * @description Changes to a collection; missing fields stay as they are.
          */
         CollectionPatch: {
+            color?: components["schemas"]["CollectionColor"] | null;
             /** Description */
             description?: string | null;
             /** Name */
             name?: string | null;
         };
         /**
+         * CollectionRef
+         * @description The name and color of a collection that contains an asset.
+         */
+        CollectionRef: {
+            color: components["schemas"]["CollectionColor"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * CollectionWrite
-         * @description The name and description of a new collection.
+         * @description A new collection; without a color Framevory selects the least used one.
          */
         CollectionWrite: {
+            /** Asset Ids */
+            asset_ids?: string[];
+            color?: components["schemas"]["CollectionColor"] | null;
             /**
              * Description
              * @default
@@ -3010,10 +3501,91 @@ export interface components {
          */
         ConfiguredBy: "instance" | "organization";
         /**
+         * ConnectionChangeIn
+         * @description The name, address and key of a connection; leave api_key out to keep the stored key.
+         */
+        ConnectionChangeIn: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * ConnectionIn
+         * @description A new connection to a provider.
+         */
+        ConnectionIn: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /** Name */
+            name?: string | null;
+            provider: components["schemas"]["ProviderName"];
+        };
+        /**
+         * ConnectionOut
+         * @description An account or a server of a provider; in_config tells that the file has it too.
+         */
+        ConnectionOut: {
+            /** Base Url */
+            base_url: string;
+            /** Has Key */
+            has_key: boolean;
+            /** Id */
+            id: string;
+            /** In Config */
+            in_config: boolean;
+            /** Name */
+            name: string | null;
+            origin: components["schemas"]["Origin"];
+            provider: components["schemas"]["ProviderName"];
+            /** Tasks */
+            tasks: components["schemas"]["AiTask"][];
+        };
+        /**
+         * ConnectorAppIn
+         * @description The OAuth app of a provider; without a secret the stored one stays.
+         */
+        ConnectorAppIn: {
+            /** Client Id */
+            client_id: string;
+            /** Client Secret */
+            client_secret?: string | null;
+            /** Tenant */
+            tenant?: string | null;
+        };
+        /**
+         * ConnectorAppOut
+         * @description The OAuth app of a provider without its secret; origin is null without an app.
+         */
+        ConnectorAppOut: {
+            /** Client Id */
+            client_id: string | null;
+            origin: components["schemas"]["AppOrigin"] | null;
+            provider: components["schemas"]["SourceKind"];
+            /** Tenant */
+            tenant: string | null;
+        };
+        /**
+         * ConnectorAppsOut
+         * @description The apps of all providers and the redirect address to register in each one.
+         */
+        ConnectorAppsOut: {
+            /** Apps */
+            apps: components["schemas"]["ConnectorAppOut"][];
+            /** Redirect Uri */
+            redirect_uri: string;
+        };
+        /**
          * ConnectorOut
-         * @description A cloud provider that sources can connect to.
+         * @description A cloud provider and whether this instance has an app to connect to it.
          */
         ConnectorOut: {
+            /** Configured */
+            configured: boolean;
             provider: components["schemas"]["SourceKind"];
         };
         /**
@@ -3237,6 +3809,16 @@ export interface components {
             name: string;
         };
         /**
+         * ExistingFilesIn
+         * @description Add the photos that the bucket already holds as a read-only source.
+         */
+        ExistingFilesIn: {
+            /** @default organization */
+            access: components["schemas"]["SourceAccess"];
+            /** Group Ids */
+            group_ids?: string[];
+        };
+        /**
          * ExportOut
          * @description An organization export; a ready export can be downloaded until it expires.
          */
@@ -3267,6 +3849,44 @@ export interface components {
         };
         /** @enum {string} */
         ExportState: "pending" | "running" | "ready" | "failed" | "expired";
+        /**
+         * ExternalStorageIn
+         * @description Send new uploads to an S3 bucket of the organization.
+         */
+        ExternalStorageIn: {
+            /** Access Key */
+            access_key?: string | null;
+            add_existing?: components["schemas"]["ExistingFilesIn"] | null;
+            /** Bucket */
+            bucket: string;
+            /**
+             * Endpoint
+             * Format: uri
+             */
+            endpoint: string;
+            /**
+             * Move Uploads
+             * @default false
+             */
+            move_uploads: boolean;
+            /**
+             * Path Style
+             * @default true
+             */
+            path_style: boolean;
+            /**
+             * Region
+             * @default us-east-1
+             */
+            region: string;
+            /** Secret Key */
+            secret_key?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "external";
+        };
         /**
          * FailedJobOut
          * @description A job that stopped after its last attempt; it carries no payload or content.
@@ -3383,17 +4003,21 @@ export interface components {
         };
         /**
          * HomeOut
-         * @description The start page of an organization: recent work and things to review.
+         * @description The start page of an organization: recent work and things that need attention.
          */
         HomeOut: {
             /** Collections */
             collections: components["schemas"]["CollectionOut"][];
             /** Events */
             events: components["schemas"]["EventOut"][];
+            /** Failed Count */
+            failed_count: number;
             /** Favorites */
             favorites: components["schemas"]["AssetOut"][];
             /** Recent */
             recent: components["schemas"]["AssetOut"][];
+            /** Source Problems */
+            source_problems: components["schemas"]["SourceProblemOut"][];
             /** Suggestion Count */
             suggestion_count: number;
         };
@@ -3417,18 +4041,40 @@ export interface components {
         };
         /**
          * InstanceAiOut
-         * @description The instance AI configuration, read from the configuration file.
+         * @description The AI settings of the instance; stored settings replace the configuration file.
          */
         InstanceAiOut: {
             /** Allow Org Overrides */
             allow_org_overrides: boolean;
+            /** Connections */
+            connections: components["schemas"]["ConnectionOut"][];
+            /** Editable */
+            editable: boolean;
             mode: components["schemas"]["AiMode"];
             /** Org Endpoints */
             org_endpoints: string[];
             /** Org Providers */
             org_providers: components["schemas"]["ProviderName"][];
+            policy_origin: components["schemas"]["Origin"];
+            /** Providers */
+            providers: components["schemas"]["ProviderOut"][];
             /** Tasks */
             tasks: components["schemas"]["InstanceTaskOut"][];
+        };
+        /**
+         * InstanceEndpointOut
+         * @description An endpoint of the instance with the connection that it uses.
+         */
+        InstanceEndpointOut: {
+            /** Base Url */
+            base_url: string | null;
+            /** Connection Id */
+            connection_id: string;
+            /** Has Key */
+            has_key: boolean;
+            /** Model */
+            model: string;
+            provider: components["schemas"]["ProviderName"];
         };
         /**
          * InstanceHealthOut
@@ -3453,19 +4099,48 @@ export interface components {
             failed: components["schemas"]["FailedJobOut"][];
         };
         /**
+         * InstanceTaskIn
+         * @description What serves a task of the instance.
+         */
+        InstanceTaskIn: {
+            /** Connection Id */
+            connection_id: string;
+            fallback?: components["schemas"]["ModelRefIn"] | null;
+            /** Model */
+            model: string;
+            pricing?: components["schemas"]["PricingIn"] | null;
+        };
+        /**
          * InstanceTaskOut
-         * @description The instance default for one task.
+         * @description The instance default for one task and where it comes from.
          */
         InstanceTaskOut: {
             /** Dimensions */
             dimensions: number | null;
-            endpoint: components["schemas"]["EndpointOut"];
-            fallback: components["schemas"]["EndpointOut"] | null;
+            endpoint: components["schemas"]["InstanceEndpointOut"];
+            fallback: components["schemas"]["InstanceEndpointOut"] | null;
             limits: components["schemas"]["TaskLimitsOut"];
+            origin: components["schemas"]["Origin"];
             pricing: components["schemas"]["PricingOut"] | null;
             /** Profile */
             profile: string | null;
             task: components["schemas"]["AiTask"];
+        };
+        /**
+         * InternalStorageIn
+         * @description Send new uploads to the storage of the instance.
+         */
+        InternalStorageIn: {
+            /**
+             * Move Uploads
+             * @default false
+             */
+            move_uploads: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "internal";
         };
         /**
          * InvitationAccept
@@ -3719,6 +4394,34 @@ export interface components {
         /** @enum {string} */
         MeterState: "ok" | "warning" | "exceeded";
         /**
+         * ModelOut
+         * @description A model that a provider offers now.
+         */
+        ModelOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string | null;
+        };
+        /**
+         * ModelRefIn
+         * @description A model of a connection.
+         */
+        ModelRefIn: {
+            /** Connection Id */
+            connection_id: string;
+            /** Model */
+            model: string;
+        };
+        /**
+         * ModelsOut
+         * @description The models of a provider for one task, the newest first when the provider gives dates.
+         */
+        ModelsOut: {
+            /** Models */
+            models: components["schemas"]["ModelOut"][];
+        };
+        /**
          * NamedRef
          * @description The id and name of a related item.
          */
@@ -3833,6 +4536,12 @@ export interface components {
          */
         Orientation: "landscape" | "portrait" | "square";
         /**
+         * Origin
+         * @description Where an instance setting comes from.
+         * @enum {string}
+         */
+        Origin: "config" | "database";
+        /**
          * OverrideIn
          * @description An organization provider for one task; leave api_key out to keep the stored key.
          */
@@ -3943,6 +4652,18 @@ export interface components {
             viewer_downloads: boolean;
         };
         /**
+         * PricingIn
+         * @description Prices that turn token counts into estimated costs.
+         */
+        PricingIn: {
+            /** Currency */
+            currency: string;
+            /** Input Per Million Tokens */
+            input_per_million_tokens: number | string;
+            /** Output Per Million Tokens */
+            output_per_million_tokens: number | string;
+        };
+        /**
          * PricingOut
          * @description Operator prices used for cost estimates.
          */
@@ -3959,7 +4680,22 @@ export interface components {
          * @description Supported AI provider adapters.
          * @enum {string}
          */
-        ProviderName: "openai" | "gemini" | "anthropic" | "ollama" | "vllm";
+        ProviderName: "openai" | "gemini" | "anthropic" | "ollama" | "vllm" | "xai" | "meta" | "mistral" | "deepseek" | "openrouter" | "other";
+        /**
+         * ProviderOut
+         * @description What Framevory can do with a provider; hosted ones have a fixed address.
+         */
+        ProviderOut: {
+            /** Default Base Url */
+            default_base_url: string | null;
+            provider: components["schemas"]["ProviderName"];
+            /** Requires Key */
+            requires_key: boolean;
+            /** Self Hosted */
+            self_hosted: boolean;
+            /** Tasks */
+            tasks: components["schemas"]["AiTask"][];
+        };
         /**
          * ProvisionIn
          * @description The organization a control plane wants; leave quotas out to keep the current limits.
@@ -4191,6 +4927,8 @@ export interface components {
         SearchFeaturesOut: {
             /** Assistant */
             assistant: boolean;
+            /** Matching */
+            matching: boolean;
             /** Semantic */
             semantic: boolean;
         };
@@ -4240,6 +4978,49 @@ export interface components {
             summary: string | null;
         };
         /**
+         * SearchMatchOut
+         * @description A result with the percentage and the plain-text reason that the AI model gave.
+         */
+        SearchMatchOut: {
+            hit: components["schemas"]["SearchHitOut"];
+            /** Percent */
+            percent: number;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * SearchMatchesBody
+         * @description Search text and explicit filters to compare with the descriptions.
+         */
+        SearchMatchesBody: {
+            filters?: components["schemas"]["SearchFiltersBody"];
+            /**
+             * Parse Query
+             * @default true
+             */
+            parse_query: boolean;
+            /** Query */
+            query: string;
+        };
+        /**
+         * SearchMatchesOut
+         * @description The matches, best first; complete is true when the AI model compared every asset.
+         */
+        SearchMatchesOut: {
+            /** Compared */
+            compared: string[];
+            /** Complete */
+            complete: boolean;
+            /** Matches */
+            matches: components["schemas"]["SearchMatchOut"][];
+        };
+        /**
+         * SearchMethod
+         * @description What finds files by meaning; every method also uses the words of the search.
+         * @enum {string}
+         */
+        SearchMethod: "combined" | "embeddings" | "ai";
+        /**
          * SearchMode
          * @description How a search found its results.
          * @enum {string}
@@ -4284,6 +5065,33 @@ export interface components {
              * @default
              */
             query: string;
+        };
+        /**
+         * SearchSettingsIn
+         * @description The search method and how many files the AI model compares for one search.
+         */
+        SearchSettingsIn: {
+            /** Compared Files */
+            compared_files: number;
+            method: components["schemas"]["SearchMethod"];
+        };
+        /**
+         * SearchSettingsOut
+         * @description The search settings of the instance and what decides whether they fit.
+         */
+        SearchSettingsOut: {
+            /** Ai Ready */
+            ai_ready: boolean;
+            /** Compared Files */
+            compared_files: number;
+            /** Editable */
+            editable: boolean;
+            /** Embeddings Ready */
+            embeddings_ready: boolean;
+            /** Largest Library */
+            largest_library: number;
+            method: components["schemas"]["SearchMethod"];
+            origin: components["schemas"]["Origin"];
         };
         /**
          * SegmentKind
@@ -4603,6 +5411,22 @@ export interface components {
             principal: string;
         };
         /**
+         * SourceProblemOut
+         * @description A source that does not synchronize and the reason.
+         */
+        SourceProblemOut: {
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["SourceKind"];
+            /** Name */
+            name: string;
+        };
+        /**
          * SourceStatus
          * @description Whether a source is synchronized.
          * @enum {string}
@@ -4648,6 +5472,47 @@ export interface components {
          * @enum {string}
          */
         TranscriptStatus: "none" | "silent" | "unavailable" | "pending" | "done" | "failed";
+        /**
+         * UploadBucketIn
+         * @description An S3 bucket for uploads; omitted keys keep the stored keys of the same bucket.
+         */
+        UploadBucketIn: {
+            /** Access Key */
+            access_key?: string | null;
+            /** Bucket */
+            bucket: string;
+            /**
+             * Endpoint
+             * Format: uri
+             */
+            endpoint: string;
+            /**
+             * Path Style
+             * @default true
+             */
+            path_style: boolean;
+            /**
+             * Region
+             * @default us-east-1
+             */
+            region: string;
+            /** Secret Key */
+            secret_key?: string | null;
+        };
+        /**
+         * UploadBucketReport
+         * @description The result of a bucket test: files that can move and files that the bucket holds.
+         */
+        UploadBucketReport: {
+            /** Already Source */
+            already_source: boolean;
+            /** Existing Files */
+            existing_files: number;
+            /** Existing More */
+            existing_more: boolean;
+            /** Movable Files */
+            movable_files: number;
+        };
         /**
          * UploadCreate
          * @description A file the client is about to send.
@@ -4696,6 +5561,16 @@ export interface components {
             status: components["schemas"]["UploadStatus"];
         };
         /**
+         * UploadPage
+         * @description A page of the member's uploads with the cursor for the next one.
+         */
+        UploadPage: {
+            /** Items */
+            items: components["schemas"]["UploadRecordOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
          * UploadPartOut
          * @description A part the server stored.
          */
@@ -4706,11 +5581,63 @@ export interface components {
             size: number;
         };
         /**
+         * UploadRecordOut
+         * @description An upload in the member's history; the asset is set while the member can open it.
+         */
+        UploadRecordOut: {
+            /** Asset Id */
+            asset_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+            status: components["schemas"]["UploadStatus"];
+        };
+        /**
          * UploadStatus
          * @description Lifecycle of a resumable upload.
          * @enum {string}
          */
         UploadStatus: "open" | "verifying" | "completed" | "failed" | "aborted";
+        /**
+         * UploadStorageOut
+         * @description The storage of new uploads; `files_elsewhere` counts the uploads in another storage.
+         */
+        UploadStorageOut: {
+            /** Bucket */
+            bucket: string | null;
+            /** Endpoint */
+            endpoint: string | null;
+            /** External Files */
+            external_files: number;
+            /** Files Elsewhere */
+            files_elsewhere: number;
+            /** Moving */
+            moving: boolean;
+            /** Path Style */
+            path_style: boolean | null;
+            /** Region */
+            region: string | null;
+            type: components["schemas"]["UploadStorageType"];
+        };
+        /**
+         * UploadStorageType
+         * @description Whether uploads go to the storage of the instance or to a bucket of the organization.
+         * @enum {string}
+         */
+        UploadStorageType: "internal" | "external";
         /**
          * UsageAmountOut
          * @description A metered amount of one UTC day.
@@ -4928,6 +5855,90 @@ export interface operations {
             };
         };
     };
+    list_connector_apps_api_v1_admin_connectors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorAppsOut"];
+                };
+            };
+        };
+    };
+    set_connector_app_api_v1_admin_connectors__provider__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "google_drive" | "microsoft";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorAppIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorAppOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_connector_app_api_v1_admin_connectors__provider__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "google_drive" | "microsoft";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     instance_health_api_v1_admin_health_get: {
         parameters: {
             query?: never;
@@ -5074,6 +6085,251 @@ export interface operations {
             };
         };
     };
+    add_ai_connection_api_v1_admin_providers_connections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceAiOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_ai_connection_api_v1_admin_providers_connections__connection_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceAiOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_ai_connection_api_v1_admin_providers_connections__connection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_ai_models_api_v1_admin_providers_connections__connection_id__models_get: {
+        parameters: {
+            query: {
+                task: components["schemas"]["AiTask"];
+            };
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_ai_policy_api_v1_admin_providers_policy_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiPolicyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceAiOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_ai_policy_api_v1_admin_providers_policy_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_instance_task_api_v1_admin_providers_tasks__task__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: components["schemas"]["AiTask"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstanceTaskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceAiOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_instance_task_api_v1_admin_providers_tasks__task__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: components["schemas"]["AiTask"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     test_instance_provider_api_v1_admin_providers__task__test_post: {
         parameters: {
             query?: never;
@@ -5102,6 +6358,77 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    search_settings_api_v1_admin_search_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchSettingsOut"];
+                };
+            };
+        };
+    };
+    set_search_settings_api_v1_admin_search_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_search_settings_api_v1_admin_search_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6021,6 +7348,42 @@ export interface operations {
             };
         };
     };
+    list_org_models_api_v1_orgs__org_id__ai__task__models_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: components["schemas"]["AiTask"];
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     test_org_provider_api_v1_orgs__org_id__ai__task__test_post: {
         parameters: {
             query?: never;
@@ -6056,10 +7419,19 @@ export interface operations {
     list_assets_api_v1_orgs__org_id__assets_get: {
         parameters: {
             query?: {
+                captured_from?: string | null;
+                captured_to?: string | null;
+                media?: components["schemas"]["MediaKind"] | null;
+                orientation?: components["schemas"]["Orientation"] | null;
+                source_id?: string | null;
+                collection_id?: string | null;
+                event_id?: string | null;
+                person_id?: string | null;
+                favorites?: boolean;
+                status?: components["schemas"]["AssetStatus"] | null;
+                sort?: components["schemas"]["AssetSort"];
                 limit?: number;
                 cursor?: string | null;
-                source_id?: string | null;
-                status?: components["schemas"]["AssetStatus"] | null;
             };
             header?: never;
             path: {
@@ -6076,6 +7448,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_assets_api_v1_orgs__org_id__assets_archive_get: {
+        parameters: {
+            query: {
+                /** @description Asset ids, separated by commas */
+                ids: string[];
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    count_assets_api_v1_orgs__org_id__assets_count_get: {
+        parameters: {
+            query?: {
+                captured_from?: string | null;
+                captured_to?: string | null;
+                media?: components["schemas"]["MediaKind"] | null;
+                orientation?: components["schemas"]["Orientation"] | null;
+                source_id?: string | null;
+                collection_id?: string | null;
+                event_id?: string | null;
+                person_id?: string | null;
+                favorites?: boolean;
+                status?: components["schemas"]["AssetStatus"] | null;
+                sort?: components["schemas"]["AssetSort"];
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCountOut"];
                 };
             };
             /** @description Validation Error */
@@ -6216,6 +7665,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    asset_neighbors_api_v1_orgs__org_id__assets__asset_id__neighbors_get: {
+        parameters: {
+            query?: {
+                captured_from?: string | null;
+                captured_to?: string | null;
+                media?: components["schemas"]["MediaKind"] | null;
+                orientation?: components["schemas"]["Orientation"] | null;
+                source_id?: string | null;
+                collection_id?: string | null;
+                event_id?: string | null;
+                person_id?: string | null;
+                favorites?: boolean;
+                status?: components["schemas"]["AssetStatus"] | null;
+                sort?: components["schemas"]["AssetSort"];
+            };
+            header?: never;
+            path: {
+                asset_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetNeighborsOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -6930,6 +8423,74 @@ export interface operations {
             };
         };
     };
+    add_collection_assets_api_v1_orgs__org_id__collections__collection_id__assets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_collection_assets_api_v1_orgs__org_id__collections__collection_id__assets_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_collection_asset_api_v1_orgs__org_id__collections__collection_id__assets__asset_id__put: {
         parameters: {
             query?: never;
@@ -7319,6 +8880,40 @@ export interface operations {
             };
         };
     };
+    remove_event_assets_api_v1_orgs__org_id__events__event_id__assets_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_event_asset_api_v1_orgs__org_id__events__event_id__assets__asset_id__put: {
         parameters: {
             query?: never;
@@ -7567,6 +9162,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AssetPage"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_favorites_api_v1_orgs__org_id__favorites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_favorites_api_v1_orgs__org_id__favorites_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -8585,6 +10246,41 @@ export interface operations {
             };
         };
     };
+    search_matches_api_v1_orgs__org_id__search_matches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchMatchesBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchMatchesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_shares_api_v1_orgs__org_id__shares_get: {
         parameters: {
             query?: never;
@@ -8994,6 +10690,141 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_upload_storage_api_v1_orgs__org_id__upload_storage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadStorageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_upload_storage_api_v1_orgs__org_id__upload_storage_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InternalStorageIn"] | components["schemas"]["ExternalStorageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadStorageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_upload_bucket_api_v1_orgs__org_id__upload_storage_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadBucketIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadBucketReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_uploads_api_v1_orgs__org_id__uploads_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadPage"];
+                };
             };
             /** @description Validation Error */
             422: {

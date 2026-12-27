@@ -1,15 +1,18 @@
 import getpass
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import Any, Protocol
 
 from pydantic import AnyHttpUrl, BaseModel, TypeAdapter, ValidationError
 
 from framevory.ai.registry import PROVIDERS, AiTask, ProviderName
+from framevory.config.schema import DEFAULT_ENTRA_TENANT
 from framevory.install.answers import (
     MODEL_TASKS,
     AdminAnswers,
     AiAnswers,
     BackupAnswers,
+    ConnectorAnswers,
     InstallAnswers,
     LocalFolderAnswers,
     StorageAnswers,
@@ -29,7 +32,14 @@ PROVIDER_LABELS = {
     ProviderName.ANTHROPIC: "Anthropic",
     ProviderName.OLLAMA: "Ollama (self-hosted)",
     ProviderName.VLLM: "vLLM (self-hosted)",
+    ProviderName.XAI: "xAI",
+    ProviderName.META: "Meta",
+    ProviderName.MISTRAL: "Mistral",
+    ProviderName.DEEPSEEK: "DeepSeek",
+    ProviderName.OPENROUTER: "OpenRouter",
 }
+CLOUD_LABELS = {"google_drive": "Google Drive", "microsoft": "OneDrive and SharePoint"}
+CALLBACK_PATH = "/api/v1/connectors/oauth/callback"
 
 
 class Console(Protocol):
@@ -225,18 +235,7 @@ class Questions:
         info = PROVIDERS[ProviderName(provider)]
         same = current.get("provider") == provider
         models: dict[str, Any] = dict(current.get("models") or {}) if same else {}
-        answers: dict[str, Any] = {"provider": provider}
-        base_url = self.text(
-            "Base URL of the provider",
-            current.get("base_url") if same else info.default_base_url,
-            required=info.default_base_url is None,
-        )
-        if base_url and base_url != info.default_base_url:
-            answers["base_url"] = base_url
-        if info.requires_key:
-            answers["api_key"] = self.secret(
-                "API key", same and self._stored.get("ai_default", False)
-            )
+        answers = self._provider(provider, current, "ai_default")
         self._console.say(
             "Enter the exact model name for each task. Leave a task empty to skip it."
         )
@@ -255,6 +254,80 @@ class Questions:
             if models.get("embedding") == chosen["embedding"] and models.get("embedding_profile"):
                 chosen["embedding_profile"] = models["embedding_profile"]
         answers["models"] = chosen
+        if AiTask.EMBEDDING not in info.tasks:
+            answers["search"] = self._search(current.get("search") or {})
+        return answers
+
+    def _provider(self, provider: str, current: dict[str, Any], secret: str) -> dict[str, Any]:
+        """Ask for the address and the key of an AI provider."""
+        info = PROVIDERS[ProviderName(provider)]
+        same = current.get("provider") == provider
+        answers: dict[str, Any] = {"provider": provider}
+        base_url = self.text(
+            "Base URL of the provider",
+            current.get("base_url") if same else info.default_base_url,
+            required=info.default_base_url is None,
+        )
+        if base_url and base_url != info.default_base_url:
+            answers["base_url"] = base_url
+        if info.requires_key:
+            answers["api_key"] = self.secret("API key", same and self._stored.get(secret, False))
+        return answers
+
+    def _search(self, current: dict[str, Any]) -> dict[str, Any] | None:
+        """Ask for a second provider when the first one has no embedding models."""
+        self._console.say(
+            "This provider has no embedding model. Search then compares only a limited number "
+            "of files with the AI model. For a large library, add a provider for search."
+        )
+        options = [("none", "No second provider")]
+        options += [
+            (str(name), label)
+            for name, label in PROVIDER_LABELS.items()
+            if AiTask.EMBEDDING in PROVIDERS[name].tasks
+        ]
+        provider = self.choice(
+            "Which provider for search by meaning?", options, current.get("provider", "none")
+        )
+        if provider == "none":
+            return None
+        answers = self._provider(provider, current, "ai_search")
+        known = current if current.get("provider") == provider else {}
+        label = f"Model for {TASK_LABELS[AiTask.EMBEDDING]}"
+        answers["model"] = self.text(label, known.get("model"))
+        answers["dimensions"] = self.text(
+            "Vector size of the embedding model", known.get("dimensions")
+        )
+        if known.get("model") == answers["model"] and known.get("profile"):
+            answers["profile"] = known["profile"]
+        return answers
+
+    def connectors(self, public_url: str) -> dict[str, Any]:
+        """Ask for the OAuth apps of the cloud drives."""
+        current = self._defaults.get("connectors") or {}
+        self._console.say("\nCloud drives")
+        self._console.say(
+            "Framevory can read folders of Google Drive, OneDrive and SharePoint. Each service "
+            "needs an OAuth app that you register. You can add the apps later on the Sources "
+            f"page. The redirect address of the app is {public_url.rstrip('/')}{CALLBACK_PATH}"
+        )
+        answers: dict[str, Any] = {}
+        for provider, label in CLOUD_LABELS.items():
+            app = current.get(provider) or {}
+            if not self.yes(f"Set up {label}", bool(app)):
+                continue
+            client_id = self.text("Client ID", app.get("client_id"))
+            stored = self._stored.get(f"{provider}_client_secret", False)
+            answers[provider] = {
+                "client_id": client_id,
+                "client_secret": self.secret(
+                    "Client secret", stored and client_id == app.get("client_id")
+                ),
+            }
+            if provider == "microsoft":
+                answers[provider]["tenant"] = self.text(
+                    "Tenant", app.get("tenant", DEFAULT_ENTRA_TENANT)
+                )
         return answers
 
     def backup(self) -> dict[str, Any]:
@@ -305,6 +378,8 @@ class Questions:
             storage = self.section(self.storage, StorageAnswers)
             folders = self.folders(admin.slug if admin else None)
             ai = self.section(self.ai, AiAnswers)
+            ask_connectors = partial(self.connectors, str(instance["public_url"]))
+            connectors = self.section(ask_connectors, ConnectorAnswers)
             workers = self.text(
                 "\nFiles that one worker processes at the same time",
                 self._defaults.get("worker_concurrency", 2),
@@ -318,6 +393,7 @@ class Questions:
                         "storage": storage,
                         "local_folders": folders,
                         "ai": ai,
+                        "connectors": connectors,
                         "worker_concurrency": workers,
                         "backup": backup,
                         "admin": admin,

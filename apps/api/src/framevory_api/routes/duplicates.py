@@ -4,10 +4,9 @@ from uuid import UUID
 from fastapi import APIRouter, Query, status
 
 from framevory.media.models import DuplicateKind
-from framevory.media.service import MediaService
 from framevory_api.deps import Db, Member, ServicesDep
 from framevory_api.media_schemas import DuplicateOut, DuplicatePage
-from framevory_api.routes.assets import asset_out
+from framevory_api.routes.assets import asset_context, asset_out
 
 router = APIRouter(prefix="/orgs/{org_id}/duplicates", tags=["duplicates"])
 
@@ -24,15 +23,15 @@ async def list_duplicates(
     pairs = await services.duplicates.list_open(db, access, limit=limit + 1, before=cursor)
     page = pairs[:limit]
     assets = [asset for pair in page for asset in (pair.first, pair.second)]
-    versions = await MediaService.current_derivatives(db, access.tenant_id, assets)
+    context = await asset_context(db, access, assets)
     return DuplicatePage(
         items=[
             DuplicateOut(
                 id=pair.candidate.id,
                 kind=DuplicateKind(pair.candidate.kind),
                 distance=pair.candidate.distance,
-                first=asset_out(pair.first, versions),
-                second=asset_out(pair.second, versions),
+                first=asset_out(pair.first, context),
+                second=asset_out(pair.second, context),
                 created_at=pair.candidate.created_at,
             )
             for pair in page

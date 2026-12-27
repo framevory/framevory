@@ -38,6 +38,49 @@
         "title": "About",
         "type": "object"
       },
+      "AccountIn": {
+        "additionalProperties": false,
+        "description": "An organization account at a provider; leave api_key out to use the stored key.",
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderName"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "title": "AccountIn",
+        "type": "object"
+      },
       "AdminOrganizationOut": {
         "additionalProperties": false,
         "description": "An organization as seen by an instance admin.",
@@ -289,6 +332,43 @@
         "title": "AiMode",
         "type": "string"
       },
+      "AiPolicyIn": {
+        "additionalProperties": false,
+        "description": "Where inference may run and what organizations may choose.",
+        "properties": {
+          "allow_org_overrides": {
+            "title": "Allow Org Overrides",
+            "type": "boolean"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AiMode"
+          },
+          "org_endpoints": {
+            "items": {
+              "format": "uri",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Org Endpoints",
+            "type": "array"
+          },
+          "org_providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderName"
+            },
+            "maxItems": 11,
+            "title": "Org Providers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "allow_org_overrides"
+        ],
+        "title": "AiPolicyIn",
+        "type": "object"
+      },
       "AiRouteOut": {
         "additionalProperties": false,
         "description": "Whether the instance default of one AI task can run; read from the configuration only.",
@@ -352,6 +432,30 @@
         "title": "AiTask",
         "type": "string"
       },
+      "AppOrigin": {
+        "description": "Where the app of a provider comes from.",
+        "enum": [
+          "config",
+          "database"
+        ],
+        "title": "AppOrigin",
+        "type": "string"
+      },
+      "AssetCountOut": {
+        "additionalProperties": false,
+        "description": "The number of files in a library list.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "AssetCountOut",
+        "type": "object"
+      },
       "AssetDetailOut": {
         "additionalProperties": false,
         "description": "An asset with its metadata and description.",
@@ -393,7 +497,7 @@
           },
           "collections": {
             "items": {
-              "$ref": "#/components/schemas/NamedRef"
+              "$ref": "#/components/schemas/CollectionRef"
             },
             "title": "Collections",
             "type": "array"
@@ -648,6 +752,7 @@
           "thumbnail_url",
           "preview_url",
           "proxy_url",
+          "collections",
           "modified_at",
           "created_at",
           "updated_at",
@@ -662,11 +767,67 @@
           "revision",
           "favorite",
           "download_allowed",
-          "collections",
           "events",
           "people"
         ],
         "title": "AssetDetailOut",
+        "type": "object"
+      },
+      "AssetIdsBody": {
+        "additionalProperties": false,
+        "description": "The assets that one action changes together.",
+        "properties": {
+          "asset_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Asset Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "asset_ids"
+        ],
+        "title": "AssetIdsBody",
+        "type": "object"
+      },
+      "AssetNeighborsOut": {
+        "additionalProperties": false,
+        "description": "The files before and after a file in a library list.",
+        "properties": {
+          "next": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous"
+          }
+        },
+        "required": [
+          "previous",
+          "next"
+        ],
+        "title": "AssetNeighborsOut",
         "type": "object"
       },
       "AssetOut": {
@@ -684,6 +845,13 @@
               }
             ],
             "title": "Captured At"
+          },
+          "collections": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionRef"
+            },
+            "title": "Collections",
+            "type": "array"
           },
           "created_at": {
             "format": "date-time",
@@ -844,6 +1012,7 @@
           "thumbnail_url",
           "preview_url",
           "proxy_url",
+          "collections",
           "modified_at",
           "created_at",
           "updated_at"
@@ -881,6 +1050,17 @@
         ],
         "title": "AssetPage",
         "type": "object"
+      },
+      "AssetSort": {
+        "description": "Order of a list of assets; the date is the capture time or the best other date.",
+        "enum": [
+          "newest",
+          "oldest",
+          "date",
+          "name"
+        ],
+        "title": "AssetSort",
+        "type": "string"
       },
       "AssetStatus": {
         "description": "Lifecycle of an asset record.",
@@ -968,6 +1148,17 @@
             "title": "Action",
             "type": "string"
           },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
           "actor_user_id": {
             "anyOf": [
               {
@@ -1036,6 +1227,7 @@
         "required": [
           "id",
           "actor_user_id",
+          "actor_name",
           "action",
           "target_type",
           "target_id",
@@ -1189,6 +1381,19 @@
         "title": "CollectionAccessBody",
         "type": "object"
       },
+      "CollectionColor": {
+        "description": "Color that marks a collection on every page, in the order of selection.",
+        "enum": [
+          "blue",
+          "clay",
+          "teal",
+          "violet",
+          "pink",
+          "sand"
+        ],
+        "title": "CollectionColor",
+        "type": "string"
+      },
       "CollectionOut": {
         "additionalProperties": false,
         "description": "A collection with what the member may see of it.",
@@ -1201,16 +1406,15 @@
             "title": "Can Manage",
             "type": "boolean"
           },
-          "cover_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cover Url"
+          "color": {
+            "$ref": "#/components/schemas/CollectionColor"
+          },
+          "cover_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cover Urls",
+            "type": "array"
           },
           "created_at": {
             "format": "date-time",
@@ -1244,9 +1448,10 @@
           "id",
           "name",
           "description",
+          "color",
           "restricted",
           "asset_count",
-          "cover_url",
+          "cover_urls",
           "can_manage",
           "created_at",
           "updated_at"
@@ -1258,6 +1463,16 @@
         "additionalProperties": false,
         "description": "Changes to a collection; missing fields stay as they are.",
         "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CollectionColor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description": {
             "anyOf": [
               {
@@ -1287,10 +1502,54 @@
         "title": "CollectionPatch",
         "type": "object"
       },
+      "CollectionRef": {
+        "additionalProperties": false,
+        "description": "The name and color of a collection that contains an asset.",
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/CollectionColor"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color"
+        ],
+        "title": "CollectionRef",
+        "type": "object"
+      },
       "CollectionWrite": {
         "additionalProperties": false,
-        "description": "The name and description of a new collection.",
+        "description": "A new collection; without a color Framevory selects the least used one.",
         "properties": {
+          "asset_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Asset Ids",
+            "type": "array"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CollectionColor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description": {
             "default": "",
             "maxLength": 2000,
@@ -1319,16 +1578,301 @@
         "title": "ConfiguredBy",
         "type": "string"
       },
+      "ConnectionChangeIn": {
+        "additionalProperties": false,
+        "description": "The name, address and key of a connection; leave api_key out to keep the stored key.",
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "ConnectionChangeIn",
+        "type": "object"
+      },
+      "ConnectionIn": {
+        "additionalProperties": false,
+        "description": "A new connection to a provider.",
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderName"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "title": "ConnectionIn",
+        "type": "object"
+      },
+      "ConnectionOut": {
+        "additionalProperties": false,
+        "description": "An account or a server of a provider; in_config tells that the file has it too.",
+        "properties": {
+          "base_url": {
+            "title": "Base Url",
+            "type": "string"
+          },
+          "has_key": {
+            "title": "Has Key",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "in_config": {
+            "title": "In Config",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderName"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/AiTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "name",
+          "base_url",
+          "has_key",
+          "origin",
+          "in_config",
+          "tasks"
+        ],
+        "title": "ConnectionOut",
+        "type": "object"
+      },
+      "ConnectorAppIn": {
+        "additionalProperties": false,
+        "description": "The OAuth app of a provider; without a secret the stored one stays.",
+        "properties": {
+          "client_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Secret"
+          },
+          "tenant": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant"
+          }
+        },
+        "required": [
+          "client_id"
+        ],
+        "title": "ConnectorAppIn",
+        "type": "object"
+      },
+      "ConnectorAppOut": {
+        "additionalProperties": false,
+        "description": "The OAuth app of a provider without its secret; origin is null without an app.",
+        "properties": {
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider": {
+            "$ref": "#/components/schemas/SourceKind"
+          },
+          "tenant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant"
+          }
+        },
+        "required": [
+          "provider",
+          "origin",
+          "client_id",
+          "tenant"
+        ],
+        "title": "ConnectorAppOut",
+        "type": "object"
+      },
+      "ConnectorAppsOut": {
+        "additionalProperties": false,
+        "description": "The apps of all providers and the redirect address to register in each one.",
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorAppOut"
+            },
+            "title": "Apps",
+            "type": "array"
+          },
+          "redirect_uri": {
+            "title": "Redirect Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "redirect_uri",
+          "apps"
+        ],
+        "title": "ConnectorAppsOut",
+        "type": "object"
+      },
       "ConnectorOut": {
         "additionalProperties": false,
-        "description": "A cloud provider that sources can connect to.",
+        "description": "A cloud provider and whether this instance has an app to connect to it.",
         "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
           "provider": {
             "$ref": "#/components/schemas/SourceKind"
           }
         },
         "required": [
-          "provider"
+          "provider",
+          "configured"
         ],
         "title": "ConnectorOut",
         "type": "object"
@@ -1838,6 +2382,27 @@
         "title": "EventWrite",
         "type": "object"
       },
+      "ExistingFilesIn": {
+        "additionalProperties": false,
+        "description": "Add the photos that the bucket already holds as a read-only source.",
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/SourceAccess",
+            "default": "organization"
+          },
+          "group_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Group Ids",
+            "type": "array"
+          }
+        },
+        "title": "ExistingFilesIn",
+        "type": "object"
+      },
       "ExportOut": {
         "additionalProperties": false,
         "description": "An organization export; a ready export can be downloaded until it expires.",
@@ -1947,6 +2512,88 @@
           "expired"
         ],
         "type": "string"
+      },
+      "ExternalStorageIn": {
+        "additionalProperties": false,
+        "description": "Send new uploads to an S3 bucket of the organization.",
+        "properties": {
+          "access_key": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Key"
+          },
+          "add_existing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExistingFilesIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bucket": {
+            "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+            "title": "Bucket",
+            "type": "string"
+          },
+          "endpoint": {
+            "format": "uri",
+            "minLength": 1,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "move_uploads": {
+            "default": false,
+            "title": "Move Uploads",
+            "type": "boolean"
+          },
+          "path_style": {
+            "default": true,
+            "title": "Path Style",
+            "type": "boolean"
+          },
+          "region": {
+            "default": "us-east-1",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Region",
+            "type": "string"
+          },
+          "secret_key": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Key"
+          },
+          "type": {
+            "const": "external",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint",
+          "bucket",
+          "type"
+        ],
+        "title": "ExternalStorageIn",
+        "type": "object"
       },
       "FailedJobOut": {
         "additionalProperties": false,
@@ -2224,7 +2871,7 @@
       },
       "HomeOut": {
         "additionalProperties": false,
-        "description": "The start page of an organization: recent work and things to review.",
+        "description": "The start page of an organization: recent work and things that need attention.",
         "properties": {
           "collections": {
             "items": {
@@ -2240,6 +2887,10 @@
             "title": "Events",
             "type": "array"
           },
+          "failed_count": {
+            "title": "Failed Count",
+            "type": "integer"
+          },
           "favorites": {
             "items": {
               "$ref": "#/components/schemas/AssetOut"
@@ -2254,6 +2905,13 @@
             "title": "Recent",
             "type": "array"
           },
+          "source_problems": {
+            "items": {
+              "$ref": "#/components/schemas/SourceProblemOut"
+            },
+            "title": "Source Problems",
+            "type": "array"
+          },
           "suggestion_count": {
             "title": "Suggestion Count",
             "type": "integer"
@@ -2264,7 +2922,9 @@
           "favorites",
           "collections",
           "events",
-          "suggestion_count"
+          "suggestion_count",
+          "failed_count",
+          "source_problems"
         ],
         "title": "HomeOut",
         "type": "object"
@@ -2298,10 +2958,21 @@
       },
       "InstanceAiOut": {
         "additionalProperties": false,
-        "description": "The instance AI configuration, read from the configuration file.",
+        "description": "The AI settings of the instance; stored settings replace the configuration file.",
         "properties": {
           "allow_org_overrides": {
             "title": "Allow Org Overrides",
+            "type": "boolean"
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionOut"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
+          "editable": {
+            "title": "Editable",
             "type": "boolean"
           },
           "mode": {
@@ -2321,6 +2992,16 @@
             "title": "Org Providers",
             "type": "array"
           },
+          "policy_origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderOut"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
           "tasks": {
             "items": {
               "$ref": "#/components/schemas/InstanceTaskOut"
@@ -2330,13 +3011,58 @@
           }
         },
         "required": [
+          "editable",
           "mode",
+          "policy_origin",
+          "providers",
+          "connections",
           "tasks",
           "allow_org_overrides",
           "org_providers",
           "org_endpoints"
         ],
         "title": "InstanceAiOut",
+        "type": "object"
+      },
+      "InstanceEndpointOut": {
+        "additionalProperties": false,
+        "description": "An endpoint of the instance with the connection that it uses.",
+        "properties": {
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "connection_id": {
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "has_key": {
+            "title": "Has Key",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderName"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "base_url",
+          "has_key",
+          "connection_id"
+        ],
+        "title": "InstanceEndpointOut",
         "type": "object"
       },
       "InstanceHealthOut": {
@@ -2396,9 +3122,53 @@
         "title": "InstanceJobsOut",
         "type": "object"
       },
+      "InstanceTaskIn": {
+        "additionalProperties": false,
+        "description": "What serves a task of the instance.",
+        "properties": {
+          "connection_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "fallback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelRefIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "pricing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PricingIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "connection_id",
+          "model"
+        ],
+        "title": "InstanceTaskIn",
+        "type": "object"
+      },
       "InstanceTaskOut": {
         "additionalProperties": false,
-        "description": "The instance default for one task.",
+        "description": "The instance default for one task and where it comes from.",
         "properties": {
           "dimensions": {
             "anyOf": [
@@ -2412,12 +3182,12 @@
             "title": "Dimensions"
           },
           "endpoint": {
-            "$ref": "#/components/schemas/EndpointOut"
+            "$ref": "#/components/schemas/InstanceEndpointOut"
           },
           "fallback": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/EndpointOut"
+                "$ref": "#/components/schemas/InstanceEndpointOut"
               },
               {
                 "type": "null"
@@ -2426,6 +3196,9 @@
           },
           "limits": {
             "$ref": "#/components/schemas/TaskLimitsOut"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
           },
           "pricing": {
             "anyOf": [
@@ -2454,6 +3227,7 @@
         },
         "required": [
           "task",
+          "origin",
           "endpoint",
           "limits",
           "fallback",
@@ -2462,6 +3236,27 @@
           "dimensions"
         ],
         "title": "InstanceTaskOut",
+        "type": "object"
+      },
+      "InternalStorageIn": {
+        "additionalProperties": false,
+        "description": "Send new uploads to the storage of the instance.",
+        "properties": {
+          "move_uploads": {
+            "default": false,
+            "title": "Move Uploads",
+            "type": "boolean"
+          },
+          "type": {
+            "const": "internal",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "InternalStorageIn",
         "type": "object"
       },
       "InvitationAccept": {
@@ -3021,6 +3816,75 @@
         ],
         "type": "string"
       },
+      "ModelOut": {
+        "additionalProperties": false,
+        "description": "A model that a provider offers now.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ModelOut",
+        "type": "object"
+      },
+      "ModelRefIn": {
+        "additionalProperties": false,
+        "description": "A model of a connection.",
+        "properties": {
+          "connection_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection_id",
+          "model"
+        ],
+        "title": "ModelRefIn",
+        "type": "object"
+      },
+      "ModelsOut": {
+        "additionalProperties": false,
+        "description": "The models of a provider for one task, the newest first when the provider gives dates.",
+        "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelOut"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "ModelsOut",
+        "type": "object"
+      },
       "NamedRef": {
         "additionalProperties": false,
         "description": "The id and name of a related item.",
@@ -3276,6 +4140,15 @@
         "title": "Orientation",
         "type": "string"
       },
+      "Origin": {
+        "description": "Where an instance setting comes from.",
+        "enum": [
+          "config",
+          "database"
+        ],
+        "title": "Origin",
+        "type": "string"
+      },
       "OverrideIn": {
         "additionalProperties": false,
         "description": "An organization provider for one task; leave api_key out to keep the stored key.",
@@ -3299,6 +4172,7 @@
             "anyOf": [
               {
                 "format": "uri",
+                "maxLength": 2048,
                 "minLength": 1,
                 "type": "string"
               },
@@ -3536,6 +4410,48 @@
         "title": "PoliciesBody",
         "type": "object"
       },
+      "PricingIn": {
+        "additionalProperties": false,
+        "description": "Prices that turn token counts into estimated costs.",
+        "properties": {
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "input_per_million_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Input Per Million Tokens"
+          },
+          "output_per_million_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Output Per Million Tokens"
+          }
+        },
+        "required": [
+          "currency",
+          "input_per_million_tokens",
+          "output_per_million_tokens"
+        ],
+        "title": "PricingIn",
+        "type": "object"
+      },
       "PricingOut": {
         "additionalProperties": false,
         "description": "Operator prices used for cost estimates.",
@@ -3568,10 +4484,60 @@
           "gemini",
           "anthropic",
           "ollama",
-          "vllm"
+          "vllm",
+          "xai",
+          "meta",
+          "mistral",
+          "deepseek",
+          "openrouter",
+          "other"
         ],
         "title": "ProviderName",
         "type": "string"
+      },
+      "ProviderOut": {
+        "additionalProperties": false,
+        "description": "What Framevory can do with a provider; hosted ones have a fixed address.",
+        "properties": {
+          "default_base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Base Url"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderName"
+          },
+          "requires_key": {
+            "title": "Requires Key",
+            "type": "boolean"
+          },
+          "self_hosted": {
+            "title": "Self Hosted",
+            "type": "boolean"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/AiTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "provider",
+          "tasks",
+          "default_base_url",
+          "requires_key",
+          "self_hosted"
+        ],
+        "title": "ProviderOut",
+        "type": "object"
       },
       "ProvisionIn": {
         "additionalProperties": false,
@@ -4212,6 +5178,10 @@
             "title": "Assistant",
             "type": "boolean"
           },
+          "matching": {
+            "title": "Matching",
+            "type": "boolean"
+          },
           "semantic": {
             "title": "Semantic",
             "type": "boolean"
@@ -4219,6 +5189,7 @@
         },
         "required": [
           "semantic",
+          "matching",
           "assistant"
         ],
         "title": "SearchFeaturesOut",
@@ -4379,6 +5350,97 @@
         "title": "SearchHitOut",
         "type": "object"
       },
+      "SearchMatchOut": {
+        "additionalProperties": false,
+        "description": "A result with the percentage and the plain-text reason that the AI model gave.",
+        "properties": {
+          "hit": {
+            "$ref": "#/components/schemas/SearchHitOut"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hit",
+          "percent",
+          "reason"
+        ],
+        "title": "SearchMatchOut",
+        "type": "object"
+      },
+      "SearchMatchesBody": {
+        "additionalProperties": false,
+        "description": "Search text and explicit filters to compare with the descriptions.",
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/SearchFiltersBody"
+          },
+          "parse_query": {
+            "default": true,
+            "title": "Parse Query",
+            "type": "boolean"
+          },
+          "query": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "SearchMatchesBody",
+        "type": "object"
+      },
+      "SearchMatchesOut": {
+        "additionalProperties": false,
+        "description": "The matches, best first; complete is true when the AI model compared every asset.",
+        "properties": {
+          "compared": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Compared",
+            "type": "array"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/SearchMatchOut"
+            },
+            "title": "Matches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "matches",
+          "compared",
+          "complete"
+        ],
+        "title": "SearchMatchesOut",
+        "type": "object"
+      },
+      "SearchMethod": {
+        "description": "What finds files by meaning; every method also uses the words of the search.",
+        "enum": [
+          "combined",
+          "embeddings",
+          "ai"
+        ],
+        "title": "SearchMethod",
+        "type": "string"
+      },
       "SearchMode": {
         "description": "How a search found its results.",
         "enum": [
@@ -4484,6 +5546,70 @@
           }
         },
         "title": "SearchRequestBody",
+        "type": "object"
+      },
+      "SearchSettingsIn": {
+        "additionalProperties": false,
+        "description": "The search method and how many files the AI model compares for one search.",
+        "properties": {
+          "compared_files": {
+            "maximum": 200.0,
+            "minimum": 5.0,
+            "title": "Compared Files",
+            "type": "integer"
+          },
+          "method": {
+            "$ref": "#/components/schemas/SearchMethod"
+          }
+        },
+        "required": [
+          "method",
+          "compared_files"
+        ],
+        "title": "SearchSettingsIn",
+        "type": "object"
+      },
+      "SearchSettingsOut": {
+        "additionalProperties": false,
+        "description": "The search settings of the instance and what decides whether they fit.",
+        "properties": {
+          "ai_ready": {
+            "title": "Ai Ready",
+            "type": "boolean"
+          },
+          "compared_files": {
+            "title": "Compared Files",
+            "type": "integer"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "embeddings_ready": {
+            "title": "Embeddings Ready",
+            "type": "boolean"
+          },
+          "largest_library": {
+            "title": "Largest Library",
+            "type": "integer"
+          },
+          "method": {
+            "$ref": "#/components/schemas/SearchMethod"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          }
+        },
+        "required": [
+          "editable",
+          "origin",
+          "method",
+          "compared_files",
+          "embeddings_ready",
+          "ai_ready",
+          "largest_library"
+        ],
+        "title": "SearchSettingsOut",
         "type": "object"
       },
       "SegmentKind": {
@@ -5167,6 +6293,43 @@
         "title": "SourcePrincipalOut",
         "type": "object"
       },
+      "SourceProblemOut": {
+        "additionalProperties": false,
+        "description": "A source that does not synchronize and the reason.",
+        "properties": {
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SourceKind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "error_code"
+        ],
+        "title": "SourceProblemOut",
+        "type": "object"
+      },
       "SourceStatus": {
         "description": "Whether a source is synchronized.",
         "enum": [
@@ -5326,6 +6489,97 @@
         "title": "TranscriptStatus",
         "type": "string"
       },
+      "UploadBucketIn": {
+        "additionalProperties": false,
+        "description": "An S3 bucket for uploads; omitted keys keep the stored keys of the same bucket.",
+        "properties": {
+          "access_key": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Key"
+          },
+          "bucket": {
+            "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+            "title": "Bucket",
+            "type": "string"
+          },
+          "endpoint": {
+            "format": "uri",
+            "minLength": 1,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "path_style": {
+            "default": true,
+            "title": "Path Style",
+            "type": "boolean"
+          },
+          "region": {
+            "default": "us-east-1",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Region",
+            "type": "string"
+          },
+          "secret_key": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Key"
+          }
+        },
+        "required": [
+          "endpoint",
+          "bucket"
+        ],
+        "title": "UploadBucketIn",
+        "type": "object"
+      },
+      "UploadBucketReport": {
+        "additionalProperties": false,
+        "description": "The result of a bucket test: files that can move and files that the bucket holds.",
+        "properties": {
+          "already_source": {
+            "title": "Already Source",
+            "type": "boolean"
+          },
+          "existing_files": {
+            "title": "Existing Files",
+            "type": "integer"
+          },
+          "existing_more": {
+            "title": "Existing More",
+            "type": "boolean"
+          },
+          "movable_files": {
+            "title": "Movable Files",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "movable_files",
+          "existing_files",
+          "existing_more",
+          "already_source"
+        ],
+        "title": "UploadBucketReport",
+        "type": "object"
+      },
       "UploadCreate": {
         "additionalProperties": false,
         "description": "A file the client is about to send.",
@@ -5449,6 +6703,37 @@
         "title": "UploadOut",
         "type": "object"
       },
+      "UploadPage": {
+        "additionalProperties": false,
+        "description": "A page of the member's uploads with the cursor for the next one.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UploadRecordOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "UploadPage",
+        "type": "object"
+      },
       "UploadPartOut": {
         "additionalProperties": false,
         "description": "A part the server stored.",
@@ -5469,6 +6754,67 @@
         "title": "UploadPartOut",
         "type": "object"
       },
+      "UploadRecordOut": {
+        "additionalProperties": false,
+        "description": "An upload in the member's history; the asset is set while the member can open it.",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UploadStatus"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "size",
+          "status",
+          "error_code",
+          "asset_id",
+          "created_at"
+        ],
+        "title": "UploadRecordOut",
+        "type": "object"
+      },
       "UploadStatus": {
         "description": "Lifecycle of a resumable upload.",
         "enum": [
@@ -5479,6 +6825,92 @@
           "aborted"
         ],
         "title": "UploadStatus",
+        "type": "string"
+      },
+      "UploadStorageOut": {
+        "additionalProperties": false,
+        "description": "The storage of new uploads; `files_elsewhere` counts the uploads in another storage.",
+        "properties": {
+          "bucket": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bucket"
+          },
+          "endpoint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint"
+          },
+          "external_files": {
+            "title": "External Files",
+            "type": "integer"
+          },
+          "files_elsewhere": {
+            "title": "Files Elsewhere",
+            "type": "integer"
+          },
+          "moving": {
+            "title": "Moving",
+            "type": "boolean"
+          },
+          "path_style": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Style"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "type": {
+            "$ref": "#/components/schemas/UploadStorageType"
+          }
+        },
+        "required": [
+          "type",
+          "endpoint",
+          "region",
+          "bucket",
+          "path_style",
+          "files_elsewhere",
+          "external_files",
+          "moving"
+        ],
+        "title": "UploadStorageOut",
+        "type": "object"
+      },
+      "UploadStorageType": {
+        "description": "Whether uploads go to the storage of the instance or to a bucket of the organization.",
+        "enum": [
+          "internal",
+          "external"
+        ],
+        "title": "UploadStorageType",
         "type": "string"
       },
       "UsageAmountOut": {
@@ -5874,7 +7306,7 @@
   },
   "info": {
     "title": "Framevory API",
-    "version": "0.1.0-beta.1"
+    "version": "0.1.0-beta.2"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5960,6 +7392,123 @@
         "summary": "List Instance Audit",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/connectors": {
+      "get": {
+        "description": "Show the OAuth app of every cloud provider without its secret.",
+        "operationId": "list_connector_apps_api_v1_admin_connectors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorAppsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Connector Apps",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/admin/connectors/{provider}": {
+      "delete": {
+        "description": "Remove an entered app; an app in the configuration file serves again.",
+        "operationId": "delete_connector_app_api_v1_admin_connectors__provider__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "google_drive",
+                "microsoft"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Connector App",
+        "tags": [
+          "sources"
+        ]
+      },
+      "put": {
+        "description": "Enter or change the OAuth app of a provider; it replaces the configuration file.",
+        "operationId": "set_connector_app_api_v1_admin_connectors__provider__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "google_drive",
+                "microsoft"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectorAppIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorAppOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Connector App",
+        "tags": [
+          "sources"
         ]
       }
     },
@@ -6131,7 +7680,7 @@
     },
     "/api/v1/admin/providers": {
       "get": {
-        "description": "Show the instance AI defaults and the organization policy.",
+        "description": "Show the AI connections, tasks and policy of the instance.",
         "operationId": "instance_providers_api_v1_admin_providers_get",
         "responses": {
           "200": {
@@ -6146,6 +7695,332 @@
           }
         },
         "summary": "Instance Providers",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/admin/providers/connections": {
+      "post": {
+        "description": "Connect a provider or a server after its model list was read.",
+        "operationId": "add_ai_connection_api_v1_admin_providers_connections_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceAiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Ai Connection",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/admin/providers/connections/{connection_id}": {
+      "delete": {
+        "description": "Remove a stored connection that no task needs.",
+        "operationId": "delete_ai_connection_api_v1_admin_providers_connections__connection_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Ai Connection",
+        "tags": [
+          "ai"
+        ]
+      },
+      "put": {
+        "description": "Change the key, name or address of a connection for every task that uses it.",
+        "operationId": "change_ai_connection_api_v1_admin_providers_connections__connection_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceAiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Ai Connection",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/admin/providers/connections/{connection_id}/models": {
+      "get": {
+        "description": "Ask the provider which models it offers now for a task.",
+        "operationId": "list_ai_models_api_v1_admin_providers_connections__connection_id__models_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Ai Models",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/admin/providers/policy": {
+      "delete": {
+        "description": "Return to the policy of the configuration file.",
+        "operationId": "delete_ai_policy_api_v1_admin_providers_policy_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Ai Policy",
+        "tags": [
+          "ai"
+        ]
+      },
+      "put": {
+        "description": "Set where inference may run and what organizations may choose.",
+        "operationId": "set_ai_policy_api_v1_admin_providers_policy_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiPolicyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceAiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Ai Policy",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/admin/providers/tasks/{task}": {
+      "delete": {
+        "description": "Return a task to the configuration file.",
+        "operationId": "delete_instance_task_api_v1_admin_providers_tasks__task__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Instance Task",
+        "tags": [
+          "ai"
+        ]
+      },
+      "put": {
+        "description": "Select what serves a task after each model answered a small request.",
+        "operationId": "set_instance_task_api_v1_admin_providers_tasks__task__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstanceTaskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceAiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Instance Task",
         "tags": [
           "ai"
         ]
@@ -6194,6 +8069,81 @@
         "summary": "Test Instance Provider",
         "tags": [
           "ai"
+        ]
+      }
+    },
+    "/api/v1/admin/search": {
+      "delete": {
+        "description": "Return to the search settings of the configuration file.",
+        "operationId": "delete_search_settings_api_v1_admin_search_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Search Settings",
+        "tags": [
+          "search"
+        ]
+      },
+      "get": {
+        "description": "Show the search method, the models that it can use and the size of the largest library.",
+        "operationId": "search_settings_api_v1_admin_search_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Search Settings",
+        "tags": [
+          "search"
+        ]
+      },
+      "put": {
+        "description": "Select the search method and how many files the AI model compares.",
+        "operationId": "set_search_settings_api_v1_admin_search_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Search Settings",
+        "tags": [
+          "search"
         ]
       }
     },
@@ -7506,6 +9456,68 @@
         ]
       }
     },
+    "/api/v1/orgs/{org_id}/ai/{task}/models": {
+      "post": {
+        "description": "Ask a provider which models the organization account can use; admins only.",
+        "operationId": "list_org_models_api_v1_orgs__org_id__ai__task__models_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Org Models",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/ai/{task}/test": {
       "post": {
         "description": "Send a small request to the endpoints that serve the organization; admins only.",
@@ -7564,7 +9576,7 @@
     },
     "/api/v1/orgs/{org_id}/assets": {
       "get": {
-        "description": "List the assets the member may see, newest first.",
+        "description": "List the assets the member may see; without a selection all of them, newest first.",
         "operationId": "list_assets_api_v1_orgs__org_id__assets_get",
         "parameters": [
           {
@@ -7575,6 +9587,175 @@
               "format": "uuid",
               "title": "Org Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "captured_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Captured From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "captured_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Captured To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "media",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MediaKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Media"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orientation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Orientation"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Orientation"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "collection_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Collection Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Person Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "favorites",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Favorites",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssetStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetSort",
+              "default": "newest"
             }
           },
           {
@@ -7605,39 +9786,6 @@
               ],
               "title": "Cursor"
             }
-          },
-          {
-            "in": "query",
-            "name": "source_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Source Id"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/AssetStatus"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
           }
         ],
         "responses": {
@@ -7663,6 +9811,276 @@
           }
         },
         "summary": "List Assets",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/assets/archive": {
+      "get": {
+        "description": "Stream the originals of many assets as one ZIP file after checking access again.",
+        "operationId": "download_assets_api_v1_orgs__org_id__assets_archive_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Asset ids, separated by commas",
+            "in": "query",
+            "name": "ids",
+            "required": true,
+            "schema": {
+              "description": "Asset ids, separated by commas",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "title": "Ids",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Assets",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/assets/count": {
+      "get": {
+        "description": "Count the assets of a selection that the member may see.",
+        "operationId": "count_assets_api_v1_orgs__org_id__assets_count_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "captured_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Captured From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "captured_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Captured To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "media",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MediaKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Media"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orientation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Orientation"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Orientation"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "collection_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Collection Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Person Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "favorites",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Favorites",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssetStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetSort",
+              "default": "newest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetCountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Count Assets",
         "tags": [
           "assets"
         ]
@@ -7893,6 +10311,229 @@
           }
         },
         "summary": "Download Asset",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/assets/{asset_id}/neighbors": {
+      "get": {
+        "description": "Return the assets before and after an asset in a selection.",
+        "operationId": "asset_neighbors_api_v1_orgs__org_id__assets__asset_id__neighbors_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "captured_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Captured From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "captured_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Captured To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "media",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MediaKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Media"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orientation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Orientation"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Orientation"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "collection_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Collection Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Person Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "favorites",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Favorites",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssetStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetSort",
+              "default": "newest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetNeighborsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Asset Neighbors",
         "tags": [
           "assets"
         ]
@@ -8735,7 +11376,7 @@
         ]
       },
       "post": {
-        "description": "Create a collection; editors and admins only.",
+        "description": "Create a collection, with assets if some are given; editors and admins only.",
         "operationId": "create_collection_api_v1_orgs__org_id__collections_post",
         "parameters": [
           {
@@ -8886,7 +11527,7 @@
         ]
       },
       "patch": {
-        "description": "Rename or describe a collection; its creator and admins only.",
+        "description": "Change the name, text or color of a collection; its creator and admins only.",
         "operationId": "update_collection_api_v1_orgs__org_id__collections__collection_id__patch",
         "parameters": [
           {
@@ -9145,6 +11786,118 @@
         "tags": [
           "collections"
         ]
+      },
+      "post": {
+        "description": "Put many assets in a collection; editors and admins only.",
+        "operationId": "add_collection_assets_api_v1_orgs__org_id__collections__collection_id__assets_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Collection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIdsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Collection Assets",
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/collections/{collection_id}/assets/remove": {
+      "post": {
+        "description": "Take many assets out of a collection; editors and admins only.",
+        "operationId": "remove_collection_assets_api_v1_orgs__org_id__collections__collection_id__assets_remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Collection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIdsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Collection Assets",
+        "tags": [
+          "collections"
+        ]
       }
     },
     "/api/v1/orgs/{org_id}/collections/{collection_id}/assets/{asset_id}": {
@@ -9261,7 +12014,7 @@
     },
     "/api/v1/orgs/{org_id}/connectors": {
       "get": {
-        "description": "List the cloud providers this instance can connect to; admins only.",
+        "description": "List the cloud providers and whether each one has an app; admins only.",
         "operationId": "list_connectors_api_v1_orgs__org_id__connectors_get",
         "parameters": [
           {
@@ -9822,6 +12575,63 @@
         ]
       }
     },
+    "/api/v1/orgs/{org_id}/events/{event_id}/assets/remove": {
+      "post": {
+        "description": "Take many assets out of a confirmed event; editors and admins only.",
+        "operationId": "remove_event_assets_api_v1_orgs__org_id__events__event_id__assets_remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIdsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Event Assets",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/events/{event_id}/assets/{asset_id}": {
       "delete": {
         "description": "Take an asset out of a confirmed event; editors and admins only.",
@@ -10278,6 +13088,98 @@
           }
         },
         "summary": "List Favorites",
+        "tags": [
+          "favorites"
+        ]
+      },
+      "post": {
+        "description": "Mark many assets as favorites.",
+        "operationId": "add_favorites_api_v1_orgs__org_id__favorites_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIdsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Favorites",
+        "tags": [
+          "favorites"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/favorites/remove": {
+      "post": {
+        "description": "Remove many favorite marks.",
+        "operationId": "remove_favorites_api_v1_orgs__org_id__favorites_remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIdsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Favorites",
         "tags": [
           "favorites"
         ]
@@ -10872,7 +13774,7 @@
     },
     "/api/v1/orgs/{org_id}/home": {
       "get": {
-        "description": "Return recent assets, favorites, collections, events and open suggestions.",
+        "description": "Return recent work, and what editors and admins can review or repair.",
         "operationId": "get_home_api_v1_orgs__org_id__home_get",
         "parameters": [
           {
@@ -11891,7 +14793,7 @@
     },
     "/api/v1/orgs/{org_id}/search/features": {
       "get": {
-        "description": "Report whether semantic search and the assistant are available.",
+        "description": "Report whether semantic search, AI matching and the assistant are available.",
         "operationId": "search_features_api_v1_orgs__org_id__search_features_get",
         "parameters": [
           {
@@ -11928,6 +14830,60 @@
           }
         },
         "summary": "Search Features",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/search/matches": {
+      "post": {
+        "description": "Let the AI model say how well the descriptions fit a search, in percent.",
+        "operationId": "search_matches_api_v1_orgs__org_id__search_matches_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchMatchesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchMatchesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Matches",
         "tags": [
           "search"
         ]
@@ -12621,7 +15577,243 @@
         ]
       }
     },
+    "/api/v1/orgs/{org_id}/upload-storage": {
+      "get": {
+        "description": "Return where new uploads go; admins only.",
+        "operationId": "get_upload_storage_api_v1_orgs__org_id__upload_storage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStorageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Upload Storage",
+        "tags": [
+          "uploads"
+        ]
+      },
+      "put": {
+        "description": "Select where new uploads go and optionally move the older ones; admins only.",
+        "operationId": "set_upload_storage_api_v1_orgs__org_id__upload_storage_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "external": "#/components/schemas/ExternalStorageIn",
+                    "internal": "#/components/schemas/InternalStorageIn"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/InternalStorageIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExternalStorageIn"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStorageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Upload Storage",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/upload-storage/check": {
+      "post": {
+        "description": "Test a bucket with a small object that Framevory deletes again; admins only.",
+        "operationId": "check_upload_bucket_api_v1_orgs__org_id__upload_storage_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadBucketIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadBucketReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Upload Bucket",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/uploads": {
+      "get": {
+        "description": "List the member's own uploads, newest first.",
+        "operationId": "list_uploads_api_v1_orgs__org_id__uploads_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Uploads",
+        "tags": [
+          "uploads"
+        ]
+      },
       "post": {
         "description": "Start a resumable upload; the same idempotency key returns the same upload.",
         "operationId": "create_upload_api_v1_orgs__org_id__uploads_post",

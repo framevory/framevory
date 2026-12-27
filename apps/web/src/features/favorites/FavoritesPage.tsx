@@ -19,7 +19,18 @@ export function FavoritesPage() {
           <AssetFeed
             organization={organization}
             queryKey={["assets", organization.id, "favorites"]}
+            listing={{ in: "favorites" }}
             label={t("nav.favorites")}
+            removal={{
+              list: "favorites",
+              remove: (assetIds) =>
+                unwrap(
+                  api.POST("/api/v1/orgs/{org_id}/favorites/remove", {
+                    params: { path: { org_id: organization.id } },
+                    body: { asset_ids: assetIds },
+                  }),
+                ),
+            }}
             load={(cursor, signal) =>
               unwrap(
                 api.GET("/api/v1/orgs/{org_id}/favorites", {
@@ -33,7 +44,7 @@ export function FavoritesPage() {
             }
             empty={
               <EmptyState
-                icon={<Star aria-hidden className="size-10 text-neutral-400" />}
+                icon={<Star aria-hidden className="size-6" />}
                 title={t("favorites.emptyTitle")}
               >
                 {t("favorites.empty")}

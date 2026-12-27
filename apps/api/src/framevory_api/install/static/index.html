@@ -5,152 +5,504 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
     <title>Framevory setup</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/app.css" />
-    <script src="/app.js" defer></script>
+    <script src="/app.js" type="module"></script>
   </head>
   <body>
-    <main>
-      <h1>Framevory setup</h1>
-      <p id="status" role="status" aria-live="polite">Loading…</p>
+    <svg class="symbols" aria-hidden="true">
+      <symbol id="i-mark" viewBox="0 0 24 24">
+        <rect class="mark-box" x="2" y="2" width="20" height="20" rx="6" />
+        <path class="mark-letter" d="M7.5 17V7.5H17M7.5 12.3H14" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+      <symbol id="i-warn" viewBox="0 0 24 24">
+        <path d="M12 4 2.5 20h19L12 4ZM12 10v4M12 17v.01" />
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5M12 8v.01" />
+      </symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6" /></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+    </svg>
 
-      <form id="setup" hidden novalidate>
-        <section aria-labelledby="instance-title">
-          <h2 id="instance-title">Instance</h2>
-          <label>Name <input name="instance_name" required maxlength="100" /></label>
-          <label
-            >Public address
-            <input name="public_url" type="url" required placeholder="https://photos.example.com" />
-          </label>
-          <p class="hint">
-            With https, Caddy gets a certificate automatically. Ports 80 and 443 must be reachable.
-          </p>
-          <details>
-            <summary>Network</summary>
-            <label
-              >Site address for Caddy (empty: from the public address)
-              <input name="site_address" maxlength="255" />
-            </label>
-            <label>HTTP port or address:port <input name="http_bind" /></label>
-            <label>HTTPS port or address:port <input name="https_bind" /></label>
-          </details>
-        </section>
-
-        <section aria-labelledby="storage-title">
-          <h2 id="storage-title">Storage</h2>
-          <fieldset>
-            <legend>Where do uploads and previews go?</legend>
-            <label class="inline"
-              ><input type="radio" name="storage_type" value="bundled" /> Bundled storage on this
-              server (RustFS)</label
-            >
-            <label class="inline"
-              ><input type="radio" name="storage_type" value="s3" /> An S3 bucket</label
-            >
-          </fieldset>
-          <div id="s3-fields">
-            <label>Endpoint URL <input name="s3_endpoint" type="url" /></label>
-            <label>Region <input name="s3_region" /></label>
-            <label>Bucket <input name="s3_bucket" /></label>
-            <label class="inline"><input type="checkbox" name="s3_path_style" /> Path-style addresses</label>
-            <label>Access key <input name="s3_access_key" type="password" autocomplete="off" /></label>
-            <label>Secret key <input name="s3_secret_key" type="password" autocomplete="off" /></label>
-          </div>
-        </section>
-
-        <section aria-labelledby="folders-title">
-          <h2 id="folders-title">Server folders</h2>
-          <p class="hint">
-            Framevory indexes these folders read-only. Their files are not part of Framevory
-            backups.
-          </p>
-          <div id="folders"></div>
-          <button type="button" id="add-folder">Add a folder</button>
-        </section>
-
-        <section aria-labelledby="ai-title">
-          <h2 id="ai-title">AI</h2>
-          <p class="hint">
-            Images and text go to the provider that you choose. You can add AI later.
-          </p>
-          <label>Provider <select name="ai_provider"></select></label>
-          <div id="ai-fields">
-            <label>Base URL <input name="ai_base_url" type="url" /></label>
-            <label id="ai-key-label"
-              >API key <input name="ai_api_key" type="password" autocomplete="off"
-            /></label>
-            <p class="hint">Enter the exact model name for each task. Leave a task empty to skip it.</p>
-            <div id="ai-models"></div>
-            <label id="ai-dimensions-label"
-              >Vector size of the embedding model
-              <input name="ai_embedding_dimensions" type="number" min="8" max="8192" />
-            </label>
-          </div>
-        </section>
-
-        <section aria-labelledby="work-title">
-          <h2 id="work-title">Processing</h2>
-          <label
-            >Files that one worker processes at the same time
-            <input name="worker_concurrency" type="number" min="1" max="32" />
-          </label>
-        </section>
-
-        <section aria-labelledby="backup-title">
-          <h2 id="backup-title">Backups</h2>
-          <p class="hint">
-            Backups hold the database, configuration, keys and uploaded media, encrypted. Use a
-            folder on another disk or an S3 bucket.
-          </p>
-          <label class="inline"><input type="checkbox" name="backup_enabled" /> Scheduled backups</label>
-          <div id="backup-fields">
-            <label
-              >Backup folder on this server, or an s3: address
-              <input name="backup_repository" />
-            </label>
-            <label
-              >Schedule (cron: minute hour day month weekday)
-              <input name="backup_schedule" />
-            </label>
-            <label>Keep backups for days <input name="backup_retention_days" type="number" min="1" /></label>
-            <div id="backup-s3-fields">
-              <label
-                >S3 access key for backups
-                <input name="backup_s3_access_key" type="password" autocomplete="off" />
-              </label>
-              <label
-                >S3 secret key for backups
-                <input name="backup_s3_secret_key" type="password" autocomplete="off" />
-              </label>
-            </div>
-          </div>
-        </section>
-
-        <section aria-labelledby="result-title">
-          <h2 id="result-title">Check and apply</h2>
-          <p class="hint">
-            The check validates the answers and sends one small request to each AI task. Apply
-            writes the configuration once; the installer then continues in the terminal.
-          </p>
-          <div class="actions">
-            <button type="button" id="check">Check</button>
-            <button type="button" id="apply" disabled>Apply</button>
-          </div>
-          <div id="result"></div>
-        </section>
-      </form>
+    <main id="message" class="message">
+      <p class="brand">
+        <svg class="mark"><use href="#i-mark" /></svg>Framevory setup
+      </p>
+      <h1 id="message-title" tabindex="-1">Framevory setup</h1>
+      <p id="message-text" role="status">Loading…</p>
+      <noscript><p>This page needs JavaScript.</p></noscript>
     </main>
 
+    <div id="wizard" class="wizard" hidden>
+      <aside>
+        <p class="brand">
+          <svg class="mark"><use href="#i-mark" /></svg>Framevory setup
+        </p>
+        <nav aria-label="Setup steps"><ol id="steps"></ol></nav>
+        <p class="aside-note">
+          This page sends your answers only to this server. It works until
+          <span id="deadline"></span>.
+        </p>
+      </aside>
+
+      <main class="panel">
+        <form id="setup" novalidate>
+          <div class="panel-body">
+            <section data-step="address" aria-labelledby="address-title" hidden>
+              <header>
+                <h1 id="address-title" tabindex="-1">Name and address</h1>
+                <p>People open this address in their browser to use Framevory.</p>
+              </header>
+              <div class="field">
+                <label for="instance_name">Name of this server</label>
+                <input id="instance_name" name="instance_name" maxlength="100" autocomplete="off" />
+              </div>
+              <div class="field">
+                <label for="public_url">Public address</label>
+                <input
+                  id="public_url"
+                  name="public_url"
+                  type="url"
+                  autocomplete="off"
+                  placeholder="https://photos.example.com"
+                />
+                <p class="hint" id="public_url-hint"></p>
+              </div>
+              <details>
+                <summary>
+                  <span>
+                    <strong>Ports and proxy</strong>
+                    <span id="network-summary"></span>
+                  </span>
+                  <svg class="icon"><use href="#i-down" /></svg>
+                </summary>
+                <div class="details-body">
+                  <div class="columns">
+                    <div class="field">
+                      <label for="http_bind">HTTP port</label>
+                      <input id="http_bind" name="http_bind" autocomplete="off" />
+                    </div>
+                    <div class="field">
+                      <label for="https_bind">HTTPS port</label>
+                      <input id="https_bind" name="https_bind" autocomplete="off" />
+                    </div>
+                  </div>
+                  <p class="hint">
+                    Add an address to listen only there, for example 127.0.0.1:8080.
+                  </p>
+                  <div class="field">
+                    <label for="site_address">Address that the web server accepts</label>
+                    <input
+                      id="site_address"
+                      name="site_address"
+                      maxlength="255"
+                      autocomplete="off"
+                    />
+                    <p class="hint" id="site_address-hint">
+                      Leave it empty to use the public address. Behind your own proxy, enter :80.
+                    </p>
+                  </div>
+                </div>
+              </details>
+              <details>
+                <summary>
+                  <span>
+                    <strong>Processing speed</strong>
+                    <span id="worker-summary"></span>
+                  </span>
+                  <svg class="icon"><use href="#i-down" /></svg>
+                </summary>
+                <div class="details-body">
+                  <div class="field short">
+                    <label for="worker_concurrency">Files at the same time</label>
+                    <input
+                      id="worker_concurrency"
+                      name="worker_concurrency"
+                      type="number"
+                      min="1"
+                      max="32"
+                    />
+                    <p class="hint" id="worker_concurrency-hint">
+                      A higher number is faster, but it needs more processor cores and memory.
+                    </p>
+                  </div>
+                </div>
+              </details>
+            </section>
+
+            <section data-step="storage" aria-labelledby="storage-title" hidden>
+              <header>
+                <h1 id="storage-title" tabindex="-1">Storage</h1>
+                <p>Uploaded photos and videos and all previews go to this storage.</p>
+              </header>
+              <fieldset>
+                <legend>Where do uploads go?</legend>
+                <div class="cards wide">
+                  <label class="card">
+                    <input type="radio" name="storage_type" value="bundled" />
+                    <span>
+                      <strong>This server</strong>
+                      <span>Framevory starts its own S3 storage (RustFS) on this disk.</span>
+                    </span>
+                  </label>
+                  <label class="card">
+                    <input type="radio" name="storage_type" value="s3" />
+                    <span>
+                      <strong>An S3 bucket</strong>
+                      <span>AWS, Cloudflare R2, MinIO and other S3 services.</span>
+                    </span>
+                  </label>
+                </div>
+              </fieldset>
+              <div id="s3-fields" class="group">
+                <div class="field">
+                  <label for="s3_endpoint">Endpoint address</label>
+                  <input
+                    id="s3_endpoint"
+                    name="s3_endpoint"
+                    type="url"
+                    autocomplete="off"
+                    placeholder="https://s3.eu-west-1.amazonaws.com"
+                  />
+                </div>
+                <div class="columns">
+                  <div class="field">
+                    <label for="s3_bucket">Bucket</label>
+                    <input id="s3_bucket" name="s3_bucket" autocomplete="off" />
+                  </div>
+                  <div class="field">
+                    <label for="s3_region">Region</label>
+                    <input id="s3_region" name="s3_region" autocomplete="off" />
+                  </div>
+                </div>
+                <div class="columns">
+                  <div class="field">
+                    <label for="s3_access_key">Access key</label>
+                    <input
+                      id="s3_access_key"
+                      name="s3_access_key"
+                      type="password"
+                      autocomplete="off"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="s3_secret_key">Secret key</label>
+                    <input
+                      id="s3_secret_key"
+                      name="s3_secret_key"
+                      type="password"
+                      autocomplete="off"
+                    />
+                  </div>
+                </div>
+                <label class="check">
+                  <input type="checkbox" name="s3_path_style" />
+                  <span>
+                    The bucket name is in the path of the address
+                    <span class="hint">Most services other than AWS need this.</span>
+                  </span>
+                </label>
+              </div>
+            </section>
+
+            <section data-step="ai" aria-labelledby="ai-title" hidden>
+              <header>
+                <h1 id="ai-title" tabindex="-1">AI provider</h1>
+                <p>
+                  AI writes a description of each photo, so that people can find it with their own
+                  words. Framevory sends the photos to the provider that you select.
+                </p>
+              </header>
+              <fieldset>
+                <legend>Provider</legend>
+                <div class="cards" id="ai-cards"></div>
+              </fieldset>
+              <div class="field" id="ai-other-field">
+                <label for="ai_other">Name of the provider</label>
+                <span class="select">
+                  <select id="ai_other" name="ai_other"></select>
+                  <svg class="icon"><use href="#i-down" /></svg>
+                </span>
+              </div>
+              <div id="ai-connection" class="group"></div>
+              <section class="box" id="ai-models" aria-labelledby="ai-models-title">
+                <h2 id="ai-models-title">Models</h2>
+                <ul class="rows" id="ai-model-rows"></ul>
+              </section>
+              <p class="note" id="ai-note" role="status"></p>
+            </section>
+
+            <section data-step="folders" aria-labelledby="folders-title" hidden>
+              <header>
+                <h1 id="folders-title" tabindex="-1">Folders and drives</h1>
+                <p>
+                  Framevory can also show photos that stay where they are. This step is optional:
+                  you can continue without a folder or a drive.
+                </p>
+              </header>
+              <section class="stack" aria-labelledby="server-folders-title">
+                <div>
+                  <h2 id="server-folders-title">Folders on this server</h2>
+                  <p class="hint">
+                    Framevory only reads these folders. Its backups do not contain their files.
+                  </p>
+                </div>
+                <div id="folders" class="stack"></div>
+                <div>
+                  <button type="button" class="button" id="add-folder">
+                    <svg class="icon"><use href="#i-plus" /></svg>Add a folder
+                  </button>
+                </div>
+              </section>
+              <section class="stack" aria-labelledby="drives-title">
+                <div>
+                  <h2 id="drives-title">Cloud drives</h2>
+                  <p class="hint">
+                    Each service needs an app that you register there. You can also add the apps
+                    later on the Sources page.
+                  </p>
+                </div>
+                <div class="box">
+                  <label class="check padded">
+                    <input type="checkbox" name="google_drive_enabled" />
+                    <span>Google Drive</span>
+                  </label>
+                  <div id="google_drive-fields" class="group padded">
+                    <div class="field">
+                      <label for="google_drive_client_id">Google client ID</label>
+                      <input
+                        id="google_drive_client_id"
+                        name="google_drive_client_id"
+                        maxlength="255"
+                        autocomplete="off"
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="google_drive_client_secret">Google client secret</label>
+                      <input
+                        id="google_drive_client_secret"
+                        name="google_drive_client_secret"
+                        type="password"
+                        autocomplete="off"
+                      />
+                    </div>
+                  </div>
+                  <label class="check padded line">
+                    <input type="checkbox" name="microsoft_enabled" />
+                    <span>OneDrive and SharePoint</span>
+                  </label>
+                  <div id="microsoft-fields" class="group padded">
+                    <div class="field">
+                      <label for="microsoft_client_id">Microsoft client ID</label>
+                      <input
+                        id="microsoft_client_id"
+                        name="microsoft_client_id"
+                        maxlength="255"
+                        autocomplete="off"
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="microsoft_client_secret">Microsoft client secret</label>
+                      <input
+                        id="microsoft_client_secret"
+                        name="microsoft_client_secret"
+                        type="password"
+                        autocomplete="off"
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="microsoft_tenant">Microsoft tenant</label>
+                      <input
+                        id="microsoft_tenant"
+                        name="microsoft_tenant"
+                        maxlength="100"
+                        autocomplete="off"
+                      />
+                      <p class="hint" id="microsoft_tenant-hint">
+                        The value organizations accepts each work account. A tenant ID or a domain
+                        accepts only that organization.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <p class="hint" id="drives-redirect">
+                  Register this redirect address in the app: <code id="redirect-uri"></code>
+                </p>
+              </section>
+            </section>
+
+            <section data-step="backups" aria-labelledby="backups-title" hidden>
+              <header>
+                <h1 id="backups-title" tabindex="-1">Backups</h1>
+                <p>
+                  A backup holds the database, the settings, the keys and the uploaded files. All of
+                  it is encrypted.
+                </p>
+              </header>
+              <fieldset>
+                <legend>Where do backups go?</legend>
+                <div class="cards">
+                  <label class="card">
+                    <input type="radio" name="backup_target" value="folder" />
+                    <span>
+                      <strong>A folder on this server</strong>
+                      <span>Use another disk, so that one bad disk does not destroy both.</span>
+                    </span>
+                  </label>
+                  <label class="card">
+                    <input type="radio" name="backup_target" value="remote" />
+                    <span>
+                      <strong>Another place</strong>
+                      <span>An S3 bucket or a restic server keeps them away from this server.</span>
+                    </span>
+                  </label>
+                  <label class="card">
+                    <input type="radio" name="backup_target" value="off" />
+                    <span>
+                      <strong>No backups now</strong>
+                      <span>Run the installer again to turn them on later.</span>
+                    </span>
+                  </label>
+                </div>
+              </fieldset>
+              <div id="backup-fields" class="group">
+                <div class="field" id="backup-folder-field">
+                  <label for="backup_folder">Backup folder</label>
+                  <input
+                    id="backup_folder"
+                    name="backup_folder"
+                    autocomplete="off"
+                    placeholder="/mnt/backup/framevory"
+                  />
+                  <p class="hint" id="backup_folder-hint">
+                    The installer makes the folder if it does not exist.
+                  </p>
+                </div>
+                <div class="field" id="backup-remote-field">
+                  <label for="backup_remote">Backup address</label>
+                  <input
+                    id="backup_remote"
+                    name="backup_remote"
+                    autocomplete="off"
+                    placeholder="s3:https://s3.example.com/bucket/framevory"
+                  />
+                  <p class="hint" id="backup_remote-hint">
+                    The address starts with s3: for a bucket or with rest: for a restic server.
+                  </p>
+                </div>
+                <div class="columns" id="backup-s3-fields">
+                  <div class="field">
+                    <label for="backup_s3_access_key">Access key</label>
+                    <input
+                      id="backup_s3_access_key"
+                      name="backup_s3_access_key"
+                      type="password"
+                      autocomplete="off"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="backup_s3_secret_key">Secret key</label>
+                    <input
+                      id="backup_s3_secret_key"
+                      name="backup_s3_secret_key"
+                      type="password"
+                      autocomplete="off"
+                    />
+                  </div>
+                </div>
+                <div class="columns">
+                  <div class="field">
+                    <label for="backup_frequency">How often</label>
+                    <span class="select">
+                      <select id="backup_frequency" name="backup_frequency">
+                        <option value="daily">Each day</option>
+                        <option value="weekly">Each Sunday</option>
+                        <option value="custom">Other schedule</option>
+                      </select>
+                      <svg class="icon"><use href="#i-down" /></svg>
+                    </span>
+                  </div>
+                  <div class="field" id="backup-time-field">
+                    <label for="backup_time">Time</label>
+                    <input id="backup_time" name="backup_time" type="time" />
+                  </div>
+                  <div class="field" id="backup-cron-field">
+                    <label for="backup_cron">Schedule in cron format</label>
+                    <input id="backup_cron" name="backup_cron" autocomplete="off" />
+                  </div>
+                  <div class="field">
+                    <label for="backup_retention_days">Keep them for (days)</label>
+                    <input
+                      id="backup_retention_days"
+                      name="backup_retention_days"
+                      type="number"
+                      min="1"
+                      max="3650"
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section data-step="review" aria-labelledby="review-title" hidden>
+              <header>
+                <h1 id="review-title" tabindex="-1">Review</h1>
+                <p id="review-text" role="status"></p>
+              </header>
+              <section class="box" aria-labelledby="review-answers-title">
+                <h2 id="review-answers-title">Your answers</h2>
+                <ul class="rows" id="review-rows"></ul>
+              </section>
+              <div id="review-notes" class="stack"></div>
+            </section>
+          </div>
+
+          <div class="panel-foot">
+            <div>
+              <button type="button" class="button quiet" id="back">
+                <svg class="icon"><use href="#i-left" /></svg>Back
+              </button>
+              <span class="foot-end">
+                <span id="why" class="why"></span>
+                <button type="submit" class="button primary" id="next">Continue</button>
+              </span>
+            </div>
+          </div>
+        </form>
+      </main>
+    </div>
+
     <template id="folder-row">
-      <fieldset class="folder">
-        <legend>Server folder</legend>
-        <label>Folder path on this server <input data-field="host_path" /></label>
-        <label>Name shown in Framevory <input data-field="name" /></label>
-        <label>Short id (letters, digits, dashes) <input data-field="id" /></label>
-        <label
-          >Organizations that may use it (slugs, comma separated)
-          <input data-field="organizations" />
-        </label>
-        <button type="button" data-remove>Remove this folder</button>
+      <fieldset class="box folder">
+        <legend class="sr-only">Server folder</legend>
+        <div class="group padded">
+          <div class="columns">
+            <div class="field">
+              <label data-for="host_path">Folder path</label>
+              <input data-field="host_path" autocomplete="off" placeholder="/srv/photos" />
+            </div>
+            <div class="field">
+              <label data-for="name">Name in Framevory</label>
+              <input data-field="name" maxlength="100" autocomplete="off" />
+            </div>
+          </div>
+          <div class="field">
+            <label data-for="organizations">Organizations that can use it</label>
+            <input data-field="organizations" autocomplete="off" placeholder="alder-interiors" />
+            <p class="hint" data-hint="organizations">
+              Enter the last part of the organization address: alder-interiors for
+              /app/alder-interiors. Use commas between organizations. Without one, nobody can use
+              the folder.
+            </p>
+          </div>
+          <div>
+            <button type="button" class="button small" data-remove>Remove this folder</button>
+          </div>
+        </div>
       </fieldset>
     </template>
   </body>

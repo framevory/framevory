@@ -256,7 +256,7 @@ async def test_corrupt_media_fails_safely(
     media_app: FastAPI, clients: ClientFactory, make_user: MakeUser, provider: Provider
 ) -> None:
     """Damaged and oversized files fail with a code, keep no derivatives and reach no provider."""
-    root, editor, _, alpha = await _alpha(clients, make_user)
+    root, editor, viewer, alpha = await _alpha(clients, make_user)
     await _upload(editor, alpha, "broken.jpg", jpeg()[:700], "corrupt-key-01")
     await _upload(editor, alpha, "bomb.png", png_bomb(), "corrupt-key-02")
     await run_jobs(media_app)
@@ -265,6 +265,8 @@ async def test_corrupt_media_fails_safely(
         "broken.jpg": ("failed", "media_corrupt"),
         "bomb.png": ("failed", "media_too_large"),
     }
+    assert (await editor.get(f"orgs/{alpha}/home")).json()["failed_count"] == 2
+    assert (await viewer.get(f"orgs/{alpha}/home")).json()["failed_count"] == 0
     broken = assets["broken.jpg"]
     assert broken["thumbnail_url"] is None
     missing = await editor.get(f"orgs/{alpha}/assets/{broken['id']}/thumbnail")

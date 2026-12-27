@@ -60,8 +60,8 @@ function Toggle({
     <label className="flex items-start gap-3 text-sm">
       <input type="checkbox" className="mt-0.5" {...input} />
       <span>
-        <span className="block font-medium">{label}</span>
-        <span className="text-neutral-600 dark:text-neutral-300">{hint}</span>
+        <span className="block font-medium text-ink">{label}</span>
+        <span className="text-muted">{hint}</span>
       </span>
     </label>
   );
@@ -97,7 +97,7 @@ function PoliciesForm({
   return (
     <form
       noValidate
-      className="space-y-6"
+      className="max-w-2xl space-y-8"
       onSubmit={(event) =>
         void form.handleSubmit((values) => {
           save.mutate(values);
@@ -105,7 +105,7 @@ function PoliciesForm({
       }
     >
       <Card title={t("policies.sharing")}>
-        <div className="space-y-4">
+        <div className="space-y-5">
           <Toggle
             label={t("policies.sharingEnabled")}
             hint={t("policies.sharingEnabledHint")}
@@ -137,7 +137,7 @@ function PoliciesForm({
         </div>
       </Card>
       <Card title={t("policies.access")}>
-        <div className="space-y-4">
+        <div className="space-y-5">
           <Toggle
             label={t("policies.viewerDownloads")}
             hint={t("policies.viewerDownloadsHint")}

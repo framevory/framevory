@@ -13,19 +13,33 @@ from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any
 
+import httpx
 import uvicorn
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
-from framevory.ai.registry import PROVIDERS
-from framevory.install.answers import MODEL_TASKS, InstallAnswers
-from framevory.install.checks import check_connections
+from framevory.ai.registry import DISPLAY_ORDER, PROVIDERS
+from framevory.install.answers import MODEL_TASKS, InstallAnswers, ProviderAnswers
+from framevory.install.checks import (
+    check_connections,
+    error_code,
+    provider_endpoint,
+    provider_models,
+    vector_size,
+)
 from framevory.install.defaults import current_defaults, stored_secrets
 from framevory.install.files import InstallDir
-from framevory.install.prompts import PROVIDER_LABELS, TASK_LABELS, Console, errors_of
-from framevory.install.render import InstallError, Rendered, apply, render
+from framevory.install.prompts import PROVIDER_LABELS, Console, errors_of
+from framevory.install.render import (
+    AI_SEARCH_SECRET,
+    AI_SECRET,
+    InstallError,
+    Rendered,
+    apply,
+    render,
+)
 from framevory_api.install.cli import EXIT_CANCELLED, write_admin_state
 
 LOCK_FILE = "web-setup.lock"
@@ -34,15 +48,32 @@ EXIT_EXPIRED = 5
 EXIT_TOO_MANY_TOKENS = 6
 EXIT_BUSY = 7
 STOP_DELAY_SECONDS = 0.5
+CHECKS_SKIPPED = "checks_skipped"
+SCRIPT_TYPE = "text/javascript; charset=utf-8"
+SCRIPTS = (
+    "ai-fields.js",
+    "ai.js",
+    "app.js",
+    "backup.js",
+    "basics.js",
+    "folders.js",
+    "form.js",
+    "review.js",
+    "server.js",
+)
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
-    "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/app.css": ("app.css", "text/css; charset=utf-8"),
+    "/icon.svg": ("icon.svg", "image/svg+xml"),
+    "/geist.woff2": ("geist.woff2", "font/woff2"),
+    "/geist-license.txt": ("geist-license.txt", "text/plain; charset=utf-8"),
+    **{f"/{name}": (name, SCRIPT_TYPE) for name in SCRIPTS},
 }
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
-        "img-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+        "img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'; "
+        "frame-ancestors 'none'"
     ),
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
@@ -114,6 +145,24 @@ class CheckRequest(BaseModel):
     test: bool = False
 
 
+class ProviderRequest(BaseModel):
+    """A provider to ask; search is true for the second provider, which has its own key."""
+
+    provider: ProviderAnswers
+    search: bool = False
+
+    @property
+    def secret(self) -> str:
+        """Return the name of the stored key of this provider."""
+        return AI_SEARCH_SECRET if self.search else AI_SECRET
+
+
+class VectorSizeRequest(ProviderRequest):
+    """An embedding model to measure."""
+
+    model: str = Field(min_length=1, max_length=200)
+
+
 class ApplyRequest(BaseModel):
     """Answers to write."""
 
@@ -138,12 +187,14 @@ def _providers() -> list[dict[str, Any]]:
     return [
         {
             "name": str(name),
-            "label": label,
+            "label": PROVIDER_LABELS[name],
             "tasks": [task.value for task in MODEL_TASKS if task in PROVIDERS[name].tasks],
             "requires_key": PROVIDERS[name].requires_key,
+            "self_hosted": PROVIDERS[name].self_hosted,
             "default_base_url": PROVIDERS[name].default_base_url,
         }
-        for name, label in PROVIDER_LABELS.items()
+        for name in DISPLAY_ORDER
+        if name in PROVIDER_LABELS
     ]
 
 
@@ -185,7 +236,6 @@ def create_app(setup: WebSetup, console: Console) -> FastAPI:
             "defaults": current_defaults(setup.folder),
             "stored": stored_secrets(setup.folder),
             "providers": _providers(),
-            "tasks": {task.value: TASK_LABELS[task] for task in MODEL_TASKS},
             "skip_checks": setup.skip_checks,
             "expires_in": max(0, round(setup.expires_at - time.monotonic())),
         }
@@ -200,6 +250,39 @@ def create_app(setup: WebSetup, console: Console) -> FastAPI:
         if body.test and not setup.skip_checks:
             results = [asdict(result) for result in await check_connections(answers, setup.folder)]
         return {"valid": True, "errors": [], "results": results, "notes": list(rendered.notes)}
+
+    @api.post("/models")
+    async def models(body: ProviderRequest) -> dict[str, Any]:
+        if setup.skip_checks:
+            return {"error_code": CHECKS_SKIPPED, "models": []}
+        endpoint = provider_endpoint(body.provider, setup.folder, body.secret)
+        try:
+            async with httpx.AsyncClient(follow_redirects=False) as http:
+                offered = await provider_models(endpoint, http)
+        except Exception as exc:
+            return {"error_code": error_code(exc), "models": []}
+        return {
+            "error_code": None,
+            "models": [
+                {
+                    "id": model.id,
+                    "name": model.name,
+                    "tasks": [task.value for task in MODEL_TASKS if model.fits(task)],
+                }
+                for model in offered
+            ],
+        }
+
+    @api.post("/vector-size")
+    async def size(body: VectorSizeRequest) -> dict[str, Any]:
+        if setup.skip_checks:
+            return {"error_code": CHECKS_SKIPPED, "dimensions": None}
+        endpoint = provider_endpoint(body.provider, setup.folder, body.secret, body.model)
+        try:
+            async with httpx.AsyncClient(follow_redirects=False) as http:
+                return {"error_code": None, "dimensions": await vector_size(endpoint, http)}
+        except Exception as exc:
+            return {"error_code": error_code(exc), "dimensions": None}
 
     @api.post("/apply")
     async def apply_answers(body: ApplyRequest) -> dict[str, Any]:

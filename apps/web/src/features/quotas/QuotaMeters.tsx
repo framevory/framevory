@@ -6,11 +6,11 @@ import { formatBytes } from "../../lib/format";
 type QuotaStatus = Schemas["QuotaStatusOut"];
 type Meter = Schemas["MeterOut"];
 
-const BARS = { ok: "bg-indigo-600", warning: "bg-amber-500", exceeded: "bg-red-600" };
+const BARS = { ok: "bg-muted", warning: "bg-warning-mark", exceeded: "bg-danger-mark" };
 const NOTES = {
   ok: "",
-  warning: "text-amber-700 dark:text-amber-300",
-  exceeded: "text-red-700 dark:text-red-300",
+  warning: "text-warning-ink",
+  exceeded: "text-danger-ink",
 };
 const FULL_PERCENT = 100;
 
@@ -26,7 +26,7 @@ export function QuotaMeters({ status }: { status: QuotaStatus }) {
     return new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(value);
   };
   if (status.meters.length === 0) {
-    return <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("quotas.none")}</p>;
+    return <p className="text-sm text-muted">{t("quotas.none")}</p>;
   }
   return (
     <ul className="space-y-4">
@@ -40,7 +40,7 @@ export function QuotaMeters({ status }: { status: QuotaStatus }) {
         return (
           <li key={meter.name}>
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-              <span className="font-medium">{label}</span>
+              <span className="font-medium text-ink">{label}</span>
               <span className="tabular-nums">{text}</span>
             </div>
             <div
@@ -50,10 +50,10 @@ export function QuotaMeters({ status }: { status: QuotaStatus }) {
               aria-valuemax={FULL_PERCENT}
               aria-valuenow={percent}
               aria-valuetext={text}
-              className="mt-1 h-2 overflow-hidden rounded bg-neutral-200 dark:bg-neutral-800"
+              className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-hover"
             >
               <div
-                className={`h-full ${BARS[meter.state]}`}
+                className={`h-full rounded-full ${BARS[meter.state]}`}
                 style={{ width: `${String(percent)}%` }}
               />
             </div>

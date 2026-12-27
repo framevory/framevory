@@ -22,6 +22,8 @@ def test_fresh_install_answers() -> None:
             "",
             "n",
             "",  # no AI
+            "",  # no Google Drive
+            "",  # no Microsoft
             "",  # worker concurrency
             "",  # backups on
             "/srv/backups",
@@ -72,6 +74,13 @@ def test_ai_provider_and_invalid_answers_are_asked_again() -> None:
             "",
             "",
             "1536",
+            "y",  # Google Drive
+            "google-client",
+            "google-secret",
+            "y",  # Microsoft
+            "entra-client",
+            "entra-secret",
+            "contoso.com",
             "4",
             "n",  # backups off
         ]
@@ -86,6 +95,19 @@ def test_ai_provider_and_invalid_answers_are_asked_again() -> None:
     assert answers.ai.api_key is not None
     assert answers.ai.api_key.get_secret_value() == "sk-test-key"
     assert answers.ai.models.embedding_dimensions == 1536
+    assert answers.connectors is not None
+    google, entra = answers.connectors.google_drive, answers.connectors.microsoft
+    assert google is not None
+    assert google.client_id == "google-client"
+    assert google.client_secret is not None
+    assert google.client_secret.get_secret_value() == "google-secret"
+    assert entra is not None
+    assert (entra.client_id, entra.tenant) == ("entra-client", "contoso.com")
+    assert any(
+        "https://photos.example.com/api/v1/connectors/oauth/callback" in line
+        for line in console.output
+    )
+    assert not any("google-secret" in line for line in console.output + console.prompts)
     assert answers.worker_concurrency == 4
     assert not answers.backup.enabled
     assert any("Please answer these questions again" in line for line in console.output)
@@ -106,11 +128,17 @@ def test_stored_secrets_and_earlier_answers_are_defaults() -> None:
         },
         "local_folders": [{"id": "a", "name": "A", "host_path": "/srv/a", "organizations": []}],
         "ai": {"keep": True},
+        "connectors": {"google_drive": {"client_id": "google-client"}},
         "worker_concurrency": 3,
         "backup": {"enabled": True, "repository": "/srv/backups", "schedule": "0 4 * * *"},
     }
-    stored = {"storage_access_key": True, "storage_secret_key": True, "backup_target": True}
-    console = ScriptedConsole([""] * 2 + [""] * 7 + ["", "n"] + [""] * 6)
+    stored = {
+        "storage_access_key": True,
+        "storage_secret_key": True,
+        "backup_target": True,
+        "google_drive_client_secret": True,
+    }
+    console = ScriptedConsole([""] * 2 + [""] * 7 + ["", "n"] + [""] * 5 + [""] * 5)
 
     answers = Questions(console, defaults, stored).all(with_admin=False)
 
@@ -119,5 +147,49 @@ def test_stored_secrets_and_earlier_answers_are_defaults() -> None:
     assert answers.storage.access_key is None
     assert [folder.id for folder in answers.local_folders] == ["a"]
     assert answers.ai.keep
+    assert answers.connectors is not None
+    assert answers.connectors.google_drive is not None
+    assert answers.connectors.google_drive.client_id == "google-client"
+    assert answers.connectors.google_drive.client_secret is None
+    assert answers.connectors.microsoft is None
     assert answers.worker_concurrency == 3
     assert answers.backup.schedule == "0 4 * * *"
+
+
+def test_provider_without_embeddings_offers_a_second_one() -> None:
+    """Search can use a second provider when the first one has no embedding models."""
+    console = ScriptedConsole(
+        [
+            "",
+            "https://photos.example.com",
+            "",  # bundled storage
+            "n",
+            "4",  # Anthropic
+            "",
+            "sk-main-key",
+            "chat-model",
+            "chat-model",
+            "2",  # OpenAI for search
+            "",
+            "sk-search-key",
+            "embed-model",
+            "1536",
+            "n",
+            "n",
+            "",
+            "n",  # backups off
+        ]
+    )
+
+    answers = Questions(console, {}, FRESH).all(with_admin=False)
+
+    assert console.replies == []
+    assert answers.ai.provider == "anthropic"
+    search = answers.ai.search
+    assert search is not None
+    assert search.provider == "openai"
+    assert (search.model, search.dimensions) == ("embed-model", 1536)
+    assert search.api_key is not None
+    assert search.api_key.get_secret_value() == "sk-search-key"
+    assert any("compares only a limited number" in line for line in console.output)
+    assert not any("sk-search-key" in line for line in console.output + console.prompts)

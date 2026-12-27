@@ -3,10 +3,16 @@ import { useTranslation } from "react-i18next";
 
 import { api, unwrap } from "../lib/api/client";
 
-const LINK = "underline hover:text-neutral-700 dark:hover:text-neutral-200";
+const LINK = "underline underline-offset-2 hover:text-ink";
 
-/** Show the version, the license, the third-party licenses and, when set, the source code. */
-export function AboutLine({ className = "" }: { className?: string }) {
+/** Show the version, the source code when set and, unless compact, the licenses. */
+export function AboutLine({
+  className = "",
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
   const { t } = useTranslation();
   const about = useQuery({
     queryKey: ["about"],
@@ -17,8 +23,8 @@ export function AboutLine({ className = "" }: { className?: string }) {
   if (!about.data) return null;
   const { version, license, source_url: source } = about.data;
   return (
-    <p className={`text-xs text-neutral-500 dark:text-neutral-400 ${className}`}>
-      {t("about.line", { version, license })}
+    <p className={`text-xs text-muted ${className}`}>
+      {compact ? t("about.version", { version }) : t("about.line", { version, license })}
       {source && (
         <>
           {" · "}
@@ -27,10 +33,14 @@ export function AboutLine({ className = "" }: { className?: string }) {
           </a>
         </>
       )}
-      {" · "}
-      <a href="/third-party-licenses.txt" target="_blank" rel="noreferrer" className={LINK}>
-        {t("about.thirdParty")}
-      </a>
+      {!compact && (
+        <>
+          {" · "}
+          <a href="/third-party-licenses.txt" target="_blank" rel="noreferrer" className={LINK}>
+            {t("about.thirdParty")}
+          </a>
+        </>
+      )}
     </p>
   );
 }

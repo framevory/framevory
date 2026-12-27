@@ -57,11 +57,26 @@ class ProviderClient:
     def __init__(self, http: httpx.AsyncClient) -> None:
         self._http = http
 
+    async def get_json(
+        self,
+        url: str,
+        *,
+        headers: dict[str, str],
+        params: dict[str, str] | None = None,
+        timeout_seconds: float,
+    ) -> Any:
+        """GET a JSON value, which can be an object or a list."""
+        return await self._send(
+            self._http.build_request(
+                "GET", url, params=params, headers=headers, timeout=timeout_seconds
+            )
+        )
+
     async def post_json(
         self, url: str, body: dict[str, Any], *, headers: dict[str, str], timeout_seconds: float
     ) -> dict[str, Any]:
         """POST a JSON body and return the JSON object that the provider sends back."""
-        return await self._send(
+        return await self._send_for_object(
             self._http.build_request(
                 "POST", url, json=body, headers=headers, timeout=timeout_seconds
             )
@@ -77,14 +92,23 @@ class ProviderClient:
         timeout_seconds: float,
     ) -> dict[str, Any]:
         """POST a multipart form and return the JSON object that the provider sends back."""
-        return await self._send(
+        return await self._send_for_object(
             self._http.build_request(
                 "POST", url, data=data, files=files, headers=headers, timeout=timeout_seconds
             )
         )
 
-    async def _send(self, request: httpx.Request) -> dict[str, Any]:
-        """Send one request without following redirects."""
+    async def _send_for_object(self, request: httpx.Request) -> dict[str, Any]:
+        """Send one request and require a JSON object."""
+        body = await self._send(request)
+        if not isinstance(body, dict):
+            raise AiProviderError(
+                "The provider returned an unexpected body", code="ai_invalid_output"
+            )
+        return body
+
+    async def _send(self, request: httpx.Request) -> Any:
+        """Send one request without following redirects and return the JSON value."""
         try:
             response = await self._http.send(request, follow_redirects=False)
         except httpx.TimeoutException as exc:
@@ -95,13 +119,8 @@ class ProviderClient:
             raise AiUnavailableError("The provider cannot be reached") from exc
         raise_for_status(response)
         try:
-            body = response.json()
+            return response.json()
         except ValueError as exc:
             raise AiProviderError(
                 "The provider did not return JSON", code="ai_invalid_output"
             ) from exc
-        if not isinstance(body, dict):
-            raise AiProviderError(
-                "The provider returned an unexpected body", code="ai_invalid_output"
-            )
-        return body

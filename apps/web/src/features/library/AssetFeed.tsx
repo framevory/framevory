@@ -7,9 +7,12 @@ import type { Schemas } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { useCanDownload } from "../../lib/policies";
 import type { Organization } from "../../lib/session";
-import { type Asset, POLL_MS } from "./assets";
+import { POLL_MS } from "./assets";
 import { AssetGrid } from "./AssetGrid";
 import { AssetTile } from "./AssetTile";
+import type { FileParams } from "./listing";
+import { SelectableFiles } from "./SelectableFiles";
+import type { Removal } from "./SelectionBar";
 
 export const PAGE_SIZE = 60;
 
@@ -19,13 +22,22 @@ interface AssetFeedProps {
   organization: Organization;
   queryKey: QueryKey;
   load: (cursor: string | undefined, signal: AbortSignal) => Promise<AssetPage>;
+  listing: FileParams;
   label: string;
   empty: ReactNode;
-  action?: (asset: Asset, focusable: boolean) => ReactNode;
+  removal?: Removal;
 }
 
-/** Pages of assets in a virtualized grid, refreshed while some are still processed. */
-export function AssetFeed({ organization, queryKey, load, label, empty, action }: AssetFeedProps) {
+/** Pages of selectable assets in a virtualized grid, refreshed while some are processed. */
+export function AssetFeed({
+  organization,
+  queryKey,
+  load,
+  listing,
+  label,
+  empty,
+  removal,
+}: AssetFeedProps) {
   const { t } = useTranslation();
   const canDownload = useCanDownload(organization);
   const assets = useInfiniteQuery({
@@ -41,24 +53,28 @@ export function AssetFeed({ organization, queryKey, load, label, empty, action }
   if (assets.isPending) return <Spinner label={t("common.loading")} />;
   if (assets.isError) return <Alert>{errorMessage(assets.error, t)}</Alert>;
   const items = assets.data.pages.flatMap((page) => page.items);
-  if (items.length === 0) return <>{empty}</>;
   return (
-    <AssetGrid
-      items={items}
-      label={label}
-      hasMore={assets.hasNextPage}
-      loadingMore={assets.isFetchingNextPage}
-      onLoadMore={() => void assets.fetchNextPage({ cancelRefetch: false })}
-      renderItem={(asset, focusable) => (
-        <AssetTile
-          asset={asset}
-          organization={organization}
-          focusable={focusable}
-          download={canDownload}
-        >
-          {action?.(asset, focusable)}
-        </AssetTile>
+    <SelectableFiles organization={organization} assets={items} removal={removal}>
+      {items.length === 0 ? (
+        empty
+      ) : (
+        <AssetGrid
+          items={items}
+          label={label}
+          hasMore={assets.hasNextPage}
+          loadingMore={assets.isFetchingNextPage}
+          onLoadMore={() => void assets.fetchNextPage({ cancelRefetch: false })}
+          renderItem={(asset, focusable) => (
+            <AssetTile
+              asset={asset}
+              organization={organization}
+              listing={listing}
+              focusable={focusable}
+              download={canDownload}
+            />
+          )}
+        />
       )}
-    />
+    </SelectableFiles>
   );
 }

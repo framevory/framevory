@@ -5,13 +5,15 @@ from dataclasses import dataclass
 import httpx
 
 from framevory.ai.adapters import build_adapters
-from framevory.ai.gateway import probe
-from framevory.ai.ports import Endpoint, ProviderAdapter
+from framevory.ai.adapters.catalog import CATALOG_TIMEOUT_SECONDS, ModelCatalog
+from framevory.ai.gateway import HEALTH_TEXT, check_vectors, probe
+from framevory.ai.http import ProviderClient
+from framevory.ai.ports import Endpoint, ModelInfo, ProviderAdapter
 from framevory.ai.registry import PROVIDERS, AiTask, ProviderName
 from framevory.common.errors import DomainError
-from framevory.install.answers import MODEL_TASKS, InstallAnswers
+from framevory.install.answers import InstallAnswers, ProviderAnswers
 from framevory.install.files import InstallDir
-from framevory.install.render import AI_SECRET
+from framevory.install.render import chosen_models
 from framevory.storage.s3 import S3Location, open_bucket
 
 CHECK_TIMEOUT_SECONDS = 30.0
@@ -27,7 +29,7 @@ class CheckResult:
     error_code: str | None = None
 
 
-def _code(exc: Exception) -> str:
+def error_code(exc: Exception) -> str:
     """Return an error code that is safe to show."""
     return exc.code if isinstance(exc, DomainError) else "unavailable"
 
@@ -57,7 +59,7 @@ async def check_storage(answers: InstallAnswers, folder: InstallDir) -> CheckRes
         async with open_bucket(location) as bucket:
             await bucket.check()
     except Exception as exc:
-        return CheckResult("storage", False, _elapsed(started), _code(exc))
+        return CheckResult("storage", False, _elapsed(started), error_code(exc))
     return CheckResult("storage", True, _elapsed(started))
 
 
@@ -68,27 +70,46 @@ def _elapsed(started: float) -> int:
 
 def endpoints(answers: InstallAnswers, folder: InstallDir) -> dict[AiTask, Endpoint]:
     """Resolve the endpoint of each chosen AI task, with the new or the stored key."""
-    ai = answers.ai
-    if ai.provider is None:
-        return {}
-    info = PROVIDERS[ai.provider]
-    key = ai.api_key.get_secret_value() if ai.api_key else None
-    api_key = _stored(key, folder, AI_SECRET) if info.requires_key else None
-    base_url = str(ai.base_url).rstrip("/") if ai.base_url else str(info.default_base_url)
     resolved: dict[AiTask, Endpoint] = {}
-    for task in MODEL_TASKS:
-        model = ai.models.of(task)
-        if model:
-            dimensions = ai.models.embedding_dimensions if task is AiTask.EMBEDDING else None
-            resolved[task] = Endpoint(
-                provider=ai.provider,
-                model=model,
-                base_url=base_url,
-                api_key=api_key,
-                timeout_seconds=CHECK_TIMEOUT_SECONDS,
-                dimensions=dimensions,
-            )
+    for task, choice in chosen_models(answers.ai).items():
+        info = PROVIDERS[choice.provider]
+        key = _stored(choice.api_key, folder, choice.secret) if info.requires_key else None
+        resolved[task] = Endpoint(
+            provider=choice.provider,
+            model=choice.model,
+            base_url=choice.base_url or str(info.default_base_url),
+            api_key=key,
+            timeout_seconds=CHECK_TIMEOUT_SECONDS,
+            dimensions=choice.dimensions,
+        )
     return resolved
+
+
+def provider_endpoint(
+    answers: ProviderAnswers, folder: InstallDir, secret: str, model: str = ""
+) -> Endpoint:
+    """Resolve the endpoint of a provider before its models are chosen."""
+    info = PROVIDERS[answers.provider]
+    key = answers.api_key.get_secret_value() if answers.api_key else None
+    return Endpoint(
+        provider=answers.provider,
+        model=model,
+        base_url=str(answers.base_url or info.default_base_url).rstrip("/"),
+        api_key=_stored(key, folder, secret) if info.requires_key else None,
+        timeout_seconds=CATALOG_TIMEOUT_SECONDS,
+    )
+
+
+async def provider_models(endpoint: Endpoint, http: httpx.AsyncClient) -> list[ModelInfo]:
+    """Return the models that a provider offers now, which also tests the key."""
+    return await ModelCatalog(ProviderClient(http)).models(endpoint)
+
+
+async def vector_size(endpoint: Endpoint, http: httpx.AsyncClient) -> int:
+    """Return the size of the vectors that an embedding model makes."""
+    result = await build_adapters(http)[endpoint.provider].embed(endpoint, [HEALTH_TEXT])
+    check_vectors(result.vectors, 1, None)
+    return len(result.vectors[0])
 
 
 async def check_ai(
@@ -107,7 +128,7 @@ async def check_ai(
             try:
                 await probe(task, available[endpoint.provider], endpoint)
             except Exception as exc:
-                results.append(CheckResult(f"ai.{task}", False, _elapsed(started), _code(exc)))
+                results.append(CheckResult(f"ai.{task}", False, _elapsed(started), error_code(exc)))
             else:
                 results.append(CheckResult(f"ai.{task}", True, _elapsed(started)))
     return results

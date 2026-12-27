@@ -3,8 +3,9 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
-import { assetOut, mockApi, ORGANIZATION, USER } from "../../test/mockApi";
+import { assetOut, mockApi, ORGANIZATION, problem, USER } from "../../test/mockApi";
 import { expectAccessible } from "../../test/axe";
+import { recallOrder } from "./resultOrder";
 import { type AppliedFilters, answerParts, searchParams, withoutFilter } from "./search";
 
 const ORG = `/api/v1/orgs/${ORGANIZATION.id}`;
@@ -41,13 +42,22 @@ function searchOut(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/** Render a page with a search handler and the assistant switched on or off. */
-function renderAt(path: string, answer: () => Response, assistant = false) {
+/** Render a page with a search handler; the assistant and the matching are off by default. */
+function renderAt(
+  path: string,
+  answer: () => Response,
+  assistant = false,
+  matches?: () => Response,
+  semantic = true,
+  admin = false,
+) {
   const calls = mockApi({
-    "GET /api/v1/me": () => Response.json(USER),
+    "GET /api/v1/me": () => Response.json({ ...USER, is_instance_admin: admin }),
     "GET /api/v1/orgs": () => Response.json([ORGANIZATION]),
-    [`GET ${ORG}/search/features`]: () => Response.json({ semantic: true, assistant }),
+    [`GET ${ORG}/search/features`]: () =>
+      Response.json({ semantic, matching: matches !== undefined, assistant }),
     [`POST ${ORG}/search`]: answer,
+    [`POST ${ORG}/search/matches`]: matches ?? (() => problem(409, "ai_not_configured")),
     [`POST ${ORG}/assistant`]: () =>
       Response.json({
         conversation_id: "0190a000-0000-7000-8000-0000000000f1",
@@ -117,9 +127,11 @@ describe("search page", () => {
     expect(within(chips).getAllByText("from your words")).toHaveLength(3);
     expect(screen.getByRole("link", { name: "walk.jpg" })).toHaveAttribute(
       "href",
-      `/app/studio/assets/${WALK.id}`,
+      `/app/studio/assets/${WALK.id}?q=vertical+photos+from+2024&in=search`,
     );
-    expect(screen.getByRole("link", { name: "Search" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("searchbox", { name: "Search the library" })).toHaveValue(
+      "vertical photos from 2024",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Remove the filter Vertical" }));
     await waitFor(async () => {
       const bodies = await searchBodies(calls);
@@ -157,6 +169,97 @@ describe("search page", () => {
       screen.getByText("Applied filters: Videos. Remove a filter or use other words."),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Type")).toHaveValue("video");
+  });
+
+  it("shows percentages and reasons, and other results on request", async () => {
+    const [walk] = searchOut().hits;
+    const beach = { ...walk, asset_id: BEACH.id, asset: BEACH };
+    const calls = renderAt(
+      "/app/studio/search?q=platja",
+      () => Response.json(searchOut({ hits: [walk], mode: "keyword", query: "platja" })),
+      false,
+      () =>
+        Response.json({
+          matches: [{ hit: beach, percent: 95, reason: "Mostra una platja amb onades." }],
+          compared: [BEACH.id],
+          complete: false,
+        }),
+    );
+    expect(await screen.findByText("95% match")).toBeInTheDocument();
+    expect(screen.getByText("Mostra una platja amb onades.")).toBeInTheDocument();
+    expect(screen.queryByText(/Only word matches are shown/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Search can miss files/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "walk.jpg" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show results without a percentage" }));
+    expect(screen.getByRole("link", { name: "walk.jpg" })).toBeInTheDocument();
+    const request = calls.find((call) => call.url.endsWith("/search/matches"));
+    expect(await request?.json()).toMatchObject({ query: "platja", parse_query: true });
+    expect(recallOrder(ORGANIZATION.id, { q: "platja" })).toEqual([BEACH.id, WALK.id]);
+    expect(recallOrder(ORGANIZATION.id, { q: "walk" })).toEqual([]);
+    await expectAccessible();
+  });
+
+  it("puts the matches in groups by their percentage", async () => {
+    const [walk] = searchOut().hits;
+    const match = (index: number, percent: number) => {
+      const asset = assetOut(
+        `0190a000-0000-7000-8000-00000000020${String(index)}`,
+        `${String(percent)}.jpg`,
+        "ready",
+      );
+      return { hit: { ...walk, asset_id: asset.id, asset }, percent, reason: "It fits." };
+    };
+    renderAt(
+      "/app/studio/search?q=platja",
+      () => Response.json(searchOut({ mode: "keyword", query: "platja" })),
+      false,
+      () =>
+        Response.json({
+          matches: [match(1, 80), match(2, 79), match(3, 50)],
+          compared: [WALK.id],
+          complete: true,
+        }),
+    );
+    const names = (group: string) =>
+      within(screen.getByRole("grid", { name: group }))
+        .getAllByRole("link", { name: /^\d+\.jpg$/ })
+        .map((link) => link.textContent);
+    await screen.findByText("80% match");
+    expect(names("Strong match")).toEqual(["80.jpg"]);
+    expect(names("Possible match")).toEqual(["79.jpg", "50.jpg"]);
+    expect(screen.queryByRole("grid", { name: "Weak match" })).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])(
+    "warns when the AI model alone misses files (admin: %s)",
+    async (admin) => {
+      renderAt(
+        "/app/studio/search?q=platja",
+        () => Response.json(searchOut({ mode: "keyword", query: "platja" })),
+        false,
+        () => Response.json({ matches: [], compared: [WALK.id], complete: false }),
+        false,
+        admin,
+      );
+      const warning = await screen.findByText(/Search can miss files/);
+      const name = "Add an embedding model or increase the number of files.";
+      if (admin) {
+        expect(screen.getByRole("link", { name })).toHaveAttribute("href", "/admin/providers");
+      } else {
+        expect(warning).toHaveTextContent("Ask an instance admin");
+      }
+    },
+  );
+
+  it("keeps the results when the comparison fails", async () => {
+    renderAt(
+      "/app/studio/search?q=walk",
+      () => Response.json(searchOut({ mode: "keyword", query: "walk" })),
+      false,
+      () => problem(503, "ai_unavailable"),
+    );
+    expect(await screen.findByText(/did not compare your search/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "walk.jpg" })).toBeInTheDocument();
   });
 
   it("links the matching moments of a video to its times", async () => {
@@ -197,7 +300,10 @@ describe("search page", () => {
       ),
     );
     const moment = await screen.findByRole("link", { name: "Open talk.mp4 at 1:23, speech" });
-    expect(moment).toHaveAttribute("href", `/app/studio/assets/${talk.id}?t=83`);
+    expect(moment).toHaveAttribute(
+      "href",
+      `/app/studio/assets/${talk.id}?q=lighthouse&in=search&t=83`,
+    );
     expect(moment).toHaveAttribute("title", "Hello from the lighthouse.");
     expect(screen.getByText("Matches: speech, meaning")).toBeInTheDocument();
     expect(screen.getByText("2:05")).toBeInTheDocument();

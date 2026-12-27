@@ -1,12 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { KeyRound, LogOut, Power, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { AuditTable } from "../../components/AuditTable";
+import { Menu, type MenuItem } from "../../components/Menu";
+import { Row, Rows } from "../../components/Rows";
+import { State } from "../../components/State";
 import {
   Alert,
   Button,
@@ -94,11 +97,57 @@ export function AdminUsersPage() {
   });
   const error = create.error ?? update.error ?? reset.error ?? signOut.error;
 
+  /** Actions on an account; the signed-in user cannot change the own access. */
+  function userActions(user: AdminUser): MenuItem[] {
+    const actions: MenuItem[] = [
+      {
+        key: "password",
+        label: t("admin.passwordLink"),
+        icon: <KeyRound aria-hidden className="size-4" />,
+        onSelect: () => {
+          reset.mutate(user);
+        },
+      },
+    ];
+    if (user.id === me?.id) return actions;
+    return [
+      ...actions,
+      {
+        key: "sign-out",
+        label: t("admin.signOutEverywhere"),
+        icon: <LogOut aria-hidden className="size-4" />,
+        onSelect: () => {
+          signOut.mutate(user);
+        },
+      },
+      {
+        key: "admin",
+        label: user.is_instance_admin ? t("admin.removeAdmin") : t("admin.makeAdmin"),
+        icon: <ShieldCheck aria-hidden className="size-4" />,
+        onSelect: () => {
+          update.mutate({ user, body: { is_instance_admin: !user.is_instance_admin } });
+        },
+      },
+      {
+        key: "status",
+        label: user.status === "active" ? t("admin.disable") : t("admin.enable"),
+        icon: <Power aria-hidden className="size-4" />,
+        danger: user.status === "active",
+        onSelect: () => {
+          update.mutate({
+            user,
+            body: { status: user.status === "active" ? "disabled" : "active" },
+          });
+        },
+      },
+    ];
+  }
+
   return (
     <>
       <PageHeader title={t("admin.usersTitle")} />
-      <div className="space-y-6">
-        <Card title={t("admin.createUser")}>
+      <div className="space-y-8">
+        <Card title={t("admin.createUser")} hint={t("admin.createUserHint")}>
           <form
             noValidate
             className="flex flex-wrap items-end gap-3"
@@ -141,7 +190,6 @@ export function AdminUsersPage() {
               {t("admin.create")}
             </Button>
           </form>
-          <p className="mt-3 text-sm text-neutral-500">{t("admin.createUserHint")}</p>
         </Card>
         {error && <Alert>{errorMessage(error, t)}</Alert>}
         {signOut.isSuccess && <Alert tone="success">{t("admin.signedOut")}</Alert>}
@@ -155,75 +203,27 @@ export function AdminUsersPage() {
             />
           </Card>
         )}
-        <Card title={t("admin.accounts")}>
+        <Card title={t("admin.accounts")} flush>
           {users.isPending && <Spinner label={t("common.loading")} />}
-          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          <Rows label={t("admin.accounts")}>
             {users.data?.pages
               .flatMap((page) => page.items)
               .map((user) => (
-                <li key={user.id} className="flex flex-wrap items-center gap-2 py-3 text-sm">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">
-                      {user.display_name}
-                      {user.is_instance_admin && (
-                        <span className="ml-2 rounded bg-indigo-100 px-1.5 py-0.5 text-xs text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
-                          {t("admin.instanceAdmin")}
-                        </span>
-                      )}
-                      {user.status === "disabled" && (
-                        <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-800 dark:bg-red-950 dark:text-red-200">
-                          {t("admin.disabled")}
-                        </span>
-                      )}
-                    </p>
-                    <p className="truncate text-neutral-500">{user.email}</p>
-                  </div>
-                  {user.id !== me?.id && (
-                    <>
-                      <Button
-                        variant="ghost"
-                        onClick={() => {
-                          update.mutate({
-                            user,
-                            body: { status: user.status === "active" ? "disabled" : "active" },
-                          });
-                        }}
-                      >
-                        {user.status === "active" ? t("admin.disable") : t("admin.enable")}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        onClick={() => {
-                          update.mutate({
-                            user,
-                            body: { is_instance_admin: !user.is_instance_admin },
-                          });
-                        }}
-                      >
-                        {user.is_instance_admin ? t("admin.removeAdmin") : t("admin.makeAdmin")}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        onClick={() => {
-                          signOut.mutate(user);
-                        }}
-                      >
-                        {t("admin.signOutEverywhere")}
-                      </Button>
-                    </>
+                <Row key={user.id} title={user.display_name} detail={user.email}>
+                  {user.is_instance_admin && <Badge>{t("admin.instanceAdmin")}</Badge>}
+                  {user.status === "disabled" && (
+                    <State tone="warning">{t("admin.disabled")}</State>
                   )}
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      reset.mutate(user);
-                    }}
-                  >
-                    {t("admin.passwordLink")}
-                  </Button>
-                </li>
+                  <Menu
+                    label={t("admin.actionsFor", { name: user.display_name })}
+                    items={userActions(user)}
+                  />
+                </Row>
               ))}
-          </ul>
-          {users.hasNextPage && (
+          </Rows>
+        </Card>
+        {users.hasNextPage && (
+          <div className="flex justify-center">
             <Button
               variant="secondary"
               busy={users.isFetchingNextPage}
@@ -231,8 +231,8 @@ export function AdminUsersPage() {
             >
               {t("common.loadMore")}
             </Button>
-          )}
-        </Card>
+          </div>
+        )}
       </div>
     </>
   );
@@ -259,7 +259,7 @@ export function AdminOrganizationsPage() {
   return (
     <>
       <PageHeader title={t("admin.organizationsTitle")} />
-      <div className="space-y-6">
+      <div className="space-y-8">
         <Card title={t("admin.createOrganization")}>
           <form
             noValidate
@@ -309,18 +309,15 @@ export function AdminOrganizationsPage() {
             </div>
           )}
         </Card>
-        <Card title={t("admin.organizations")}>
-          <p className="mb-3 text-sm text-neutral-500">{t("admin.organizationsHint")}</p>
-          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+        <Card title={t("admin.organizations")} hint={t("admin.organizationsHint")} flush>
+          <Rows label={t("admin.organizations")}>
             {organizations.data?.map((item) => (
-              <li key={item.id} className="flex items-center gap-3 py-2 text-sm">
-                <span className="flex-1 font-medium">{item.name}</span>
+              <Row key={item.id} title={item.name} detail={item.slug}>
                 {item.deleted_at ? (
-                  <Badge>{t("admin.deleting")}</Badge>
+                  <State tone="warning">{t("admin.deleting")}</State>
                 ) : (
-                  item.suspended_at && <Badge>{t("admin.suspended")}</Badge>
+                  item.suspended_at && <State tone="warning">{t("admin.suspended")}</State>
                 )}
-                <span className="font-mono text-xs text-neutral-500">{item.slug}</span>
                 <Button
                   variant="ghost"
                   aria-label={t("quotas.editFor", { organization: item.name })}
@@ -330,9 +327,9 @@ export function AdminOrganizationsPage() {
                 >
                   {t("quotas.edit")}
                 </Button>
-              </li>
+              </Row>
             ))}
-          </ul>
+          </Rows>
         </Card>
       </div>
       {limited && (
@@ -343,24 +340,6 @@ export function AdminOrganizationsPage() {
           }}
         />
       )}
-    </>
-  );
-}
-
-/** Instance-level audit events. */
-export function AdminAuditPage() {
-  const { t } = useTranslation();
-  return (
-    <>
-      <PageHeader title={t("audit.instanceTitle")} />
-      <Card>
-        <AuditTable
-          queryKey={["instance-audit"]}
-          load={(cursor) =>
-            unwrap(api.GET("/api/v1/admin/audit", { params: { query: { cursor } } }))
-          }
-        />
-      </Card>
     </>
   );
 }

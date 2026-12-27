@@ -96,7 +96,7 @@ storage:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `managed.endpoint` | `http://rustfs:9000` | S3-compatible storage for uploads. The Compose stack includes RustFS. |
+| `managed.endpoint` | `http://rustfs:9000` | S3-compatible storage for uploads, previews and exports. The Compose stack includes RustFS. Organization admins can select [another bucket for uploads](administration.md#storage-of-uploads). |
 | `managed.region` | `us-east-1` | Region of the managed bucket. |
 | `managed.bucket` | `framevory-media` | Bucket for uploads. Framevory creates it if it does not exist. |
 | `managed.path_style` | `true` | Use `<endpoint>/<bucket>` addresses. Set `false` for virtual-host addresses. |
@@ -106,11 +106,11 @@ storage:
 | `local_roots[].display_name` | required | Name that organization admins see. |
 | `local_roots[].path` | required | Absolute path inside the containers. |
 | `local_roots[].organizations` | none | Organization addresses that can use this folder. An organization that is not in the list cannot see the folder. |
-| `allow_private_endpoints` | `false` | Allow S3 sources on private and loopback addresses. Metadata and link-local addresses are always refused. |
+| `allow_private_endpoints` | `false` | Allow external S3 buckets on private and loopback addresses, for uploads and for sources. Metadata and link-local addresses are always refused. |
 | `max_upload_bytes` | 50 GiB | Largest file that a person can upload. |
 | `upload_ttl_hours` | `24` | An unfinished upload expires after this time and its parts are deleted. |
 | `deleted_retention_days` | `30` | Files of deleted uploads stay in storage for this time. Then Framevory removes them. |
-| `sync_interval_minutes` | `60` | Framevory reads server folders, buckets and cloud folders again after this time. `0` turns scheduled sync off; **Sync** still works. |
+| `sync_interval_minutes` | `60` | Framevory reads server folders, buckets and cloud folders again after this time. `0` turns scheduled sync off; **Sync now** still works. |
 | `full_rescan_days` | `7` | A cloud folder is read completely after this time. Between full reads, Framevory reads only the changes. A full read also applies permission changes that the service does not report. |
 
 ### Server folders
@@ -128,16 +128,26 @@ does not follow symbolic links and refuses paths outside the folder.
 
 ## `connectors`
 
-Organization admins can add Google Drive and Microsoft 365 (OneDrive and SharePoint)
-folders as sources. Each provider is available only when you register an OAuth app with
-the provider and configure it here. Framevory asks only for read access and never writes
-to or deletes from cloud folders.
+Organization admins can add folders of Google Drive, OneDrive and SharePoint as sources.
+Each provider is available only when you register an OAuth app with the provider and
+enter it. Framevory asks only for read access and never writes to or deletes from cloud
+folders.
+
+There are two ways to enter an app:
+
+- On the **Sources** page, an instance admin enters the app when they connect the first
+  folder, and changes it later with **App settings**. Framevory stores the client secret
+  encrypted. A restart is not necessary.
+- The installer asks for the apps and writes them here. You can also write them yourself.
+
+An app from the **Sources** page replaces the app in this file. If an instance admin removes
+it, the app in this file is used again.
 
 ```yaml
 connectors:
   google_drive:
     client_id: 1234567890-abc.apps.googleusercontent.com
-    client_secret_ref: google_client_secret
+    client_secret_ref: google_drive_client_secret
   microsoft:
     client_id: 00000000-0000-0000-0000-000000000000
     client_secret_ref: microsoft_client_secret
@@ -277,8 +287,20 @@ The AI gateway sends work to providers for four tasks: image descriptions (`visi
 embeddings (`embedding`), the assistant (`assistant`) and transcription (`transcription`).
 A task without configuration is not available; other features continue to work.
 
+There are two ways to set up the providers:
+
+- Instance admins enter them on **Settings > AI providers**. Framevory stores the keys
+  encrypted. A restart is not necessary. See [Administration](administration.md#ai-providers).
+- The installer asks for the first provider and writes it here. You can also write the
+  providers yourself. Then restart Framevory.
+
+A provider, a task or a policy from the page replaces the one in this file. If an instance
+admin removes it, the one in this file is used again. The `embedding` task and the limits come
+only from this file. With `editable: false`, Framevory uses only this file and locks the page.
+
 ```yaml
 ai:
+  editable: true
   mode: external
   tasks:
     vision:
@@ -301,7 +323,7 @@ ai:
 
 | Mode | Providers | Use |
 |---|---|---|
-| `external` | OpenAI, Gemini, Anthropic | No GPU on the server. Media and text go to the hosted providers. |
+| `external` | All except Ollama and vLLM | No GPU on the server. Media and text go to the hosted providers. |
 | `local` | Ollama, vLLM | Inference stays on servers that you run. |
 | `hybrid` | All | Hosted and self-hosted providers. |
 
@@ -315,16 +337,23 @@ mode. The gateway checks the mode again before each request.
 | `openai` | vision, embedding, assistant, transcription | `https://api.openai.com/v1`, or `base_url` |
 | `gemini` | vision, embedding, assistant | `https://generativelanguage.googleapis.com/v1beta`, or `base_url` |
 | `anthropic` | vision, assistant | `https://api.anthropic.com/v1`, or `base_url` |
+| `xai` | vision, assistant | `https://api.grok.com/v1`, or `base_url` |
+| `meta` | vision, assistant | `https://api.meta.ai/v1`, or `base_url` |
+| `mistral` | vision, assistant | `https://api.mistral.ai/v1`, or `base_url` |
+| `deepseek` | vision, assistant | `https://api.deepseek.com`, or `base_url` |
+| `openrouter` | vision, embedding, assistant | `https://openrouter.ai/api/v1`, or `base_url` |
 | `ollama` | vision, embedding, assistant | `base_url` is required, for example `http://ollama:11434` |
 | `vllm` | vision, embedding, assistant, transcription | `base_url` is required, for example `http://vllm:8000/v1` |
+| `other` | vision, embedding, assistant, transcription | `base_url` is required, for example `https://ai.example.com/v1` |
 
 The table shows what the Framevory adapter can send. The model that you select must also
-support the task. `vllm` uses the OpenAI-compatible API, so you can also use it for other
-servers with that API. Transcription needs segment timestamps: the server must return
-`verbose_json` with `segments`. Ollama accepts JPEG and PNG images only.
+support the task. `other` is for every service with the OpenAI API. Framevory sends it only
+the parameters that most of these services accept. Use `vllm` when you run such a server
+yourself: `local` mode permits it. Transcription needs segment timestamps: the server must
+return `verbose_json` with `segments`. Ollama accepts JPEG and PNG images only.
 
-Hosted providers need `secret_ref`. Self-hosted providers need `base_url`; `secret_ref` is
-optional for them.
+Hosted providers need `secret_ref`. For `ollama`, `vllm` and `other`, `secret_ref` is
+optional.
 
 Ollama unloads a model when it needs the memory for another model. Then the next search waits
 until the embedding model loads again, and a search that waits longer than
@@ -342,7 +371,7 @@ and the embedding model, and do not set `OLLAMA_MAX_LOADED_MODELS` lower than `2
 | `max_retries` | `2` | Retries after a timeout, an overload or a rate limit, with growing waits. |
 | `requests_per_minute` | none | Limit for all Framevory processes together, kept in Redis. |
 | `max_input_bytes` | 20 MiB | Larger inputs are refused before a request. |
-| `max_output_tokens` | `1024` | Limit for the answer. |
+| `max_output_tokens` | `4096` | Limit for the answer. Models that think before they answer use a part of it. |
 | `pricing` | none | Your prices per million tokens. Framevory uses them only for cost estimates. |
 | `fallback` | none | A second endpoint for timeouts and outages. It is not used when a provider refuses a request. |
 | `profile`, `dimensions` | required for `embedding` | Name and size of the vector space. Framevory refuses vectors of another size. |
@@ -377,7 +406,7 @@ commands that fill, measure and activate the new profile.
 |---|---|---|
 | `allow_org_overrides` | `false` | Let organization admins choose their own provider for vision, assistant and transcription. |
 | `org_providers` | none | Providers that organizations can choose. They must be allowed by the mode. |
-| `org_endpoints` | none | Addresses that organizations can use. Self-hosted providers need one of them. |
+| `org_endpoints` | none | Addresses that organizations can use. `ollama`, `vllm` and `other` need one of them. |
 
 Embeddings always use the instance model, so that all search vectors stay compatible.
 Framevory encrypts organization API keys and never shows them again. An organization
@@ -389,8 +418,8 @@ instance default without the organization's choice.
 ### Development without keys
 
 `scripts/fake-ai-provider.py` is a fake OpenAI-compatible server that runs no model. It
-gives each image one of a few fixed descriptions, makes vectors from the words of a text, and
-answers assistant questions with one search. Use it to develop and test without accounts:
+gives each image one of a few fixed descriptions, makes vectors from the words of a text,
+rates searches by their words, and answers assistant questions with one search. Use it to develop and test without accounts:
 
 ```bash
 FRAMEVORY_CONFIG_FILE=./framevory.fake-ai.yaml \
@@ -400,7 +429,7 @@ FRAMEVORY_CONFIG_FILE=./framevory.fake-ai.yaml \
 The same stack starts `scripts/fake-cloud-provider.py`, a fake Google Drive with OAuth.
 Connect a Google Drive folder with the folder link `fake-shoot`. The consent page
 (`http://localhost:8089/auth`) accepts at once. To test a sync, change a file and select
-**Sync**:
+**Sync now**:
 
 ```bash
 curl -X POST http://localhost:8089/fake/files/beach -d '{"name": "sea.png"}'
@@ -411,23 +440,33 @@ curl -X POST http://localhost:8089/fake/files/studio -d '{"trashed": true}'
 ## `search`
 
 Search combines word matches with embedding similarity. Without an `embedding` task, or when
-the provider does not answer, search uses only word matches. Each method gives an asset one
-rank: a video ranks by its best match in its description or in one of its scenes, so a video
-gets no more weight than an image.
+the provider does not answer, search uses only word matches. When nothing matches all the
+words or the meaning, search returns assets that match some of the words. Each method gives
+an asset one rank: a video ranks by its best match in its description or in one of its
+scenes, so a video gets no more weight than an image.
 
 | Key | Default | Meaning |
 |---|---|---|
+| `method` | `combined` | What finds files by meaning: `combined` (embeddings and the comparison of the AI model), `embeddings` or `ai`. See [Search method](administration.md#search-method). |
 | `min_similarity` | `0.3` | Lowest cosine similarity for a match by meaning. The correct value depends on the embedding model: with `nomic-embed-text`, unrelated assets also pass `0.3`. If unrelated assets show in the results, increase the value and test it with `framevory-admin search evaluate`. |
 | `rrf_k` | `60` | Constant of reciprocal rank fusion. Larger values give lower ranks more weight. |
 | `max_candidates` | `200` | Results that each method keeps before fusion. |
 | `query_timeout_seconds` | `5` | Time that a search waits for the vector of its text. After it, the search uses only word matches. The provider call continues, so that a model that loads slowly becomes ready and the vector goes into the cache. |
-| `query_cache_seconds` | `600` | Time that Redis keeps the vector of a search text. `0` turns the cache off. |
+| `query_cache_seconds` | `600` | Time that Redis keeps the vector of a search text and the comparison of the model. `0` turns the cache off. |
+| `matching.max_candidates` | `30` | Files that the model of the `assistant` task compares for one search, from 5 to 200. If more files pass the filters, a first request asks the model for related words, and the nearest files are compared. A larger value finds more, but costs more and takes longer. |
+| `matching.min_percent` | `40` | Lowest percentage that shows in the results. |
+| `matching.timeout_seconds` | `60` | Time that a comparison can take. After it, the page keeps the usual results. |
 | `assistant.max_tool_rounds` | `3` | Searches that the assistant can make for one question. |
 | `assistant.max_results` | `12` | Results of each assistant search. |
 | `assistant.history_messages` | `20` | Earlier messages that the assistant gets with a question. |
 | `assistant.retention_days` | `30` | Days after the last question before Framevory deletes a conversation. |
 
-Word matches use English word forms. The assistant needs the `assistant` AI task.
+What an instance admin selects on **Settings > AI providers** replaces `method` and
+`matching.max_candidates`. `ai.editable: false` locks them.
+
+Word matches use English word forms. The assistant and the comparison need the `assistant` AI
+task. A comparison needs about 350 input tokens for each file, so a small and fast model keeps
+the cost of a search low.
 
 ## `events`
 

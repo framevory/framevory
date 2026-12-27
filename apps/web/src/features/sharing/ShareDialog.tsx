@@ -108,7 +108,7 @@ function ShareForm({
           copyLabel={t("common.copy")}
           copiedLabel={t("common.copied")}
         />
-        <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("sharing.onlyOnce")}</p>
+        <p className="text-sm text-muted">{t("sharing.onlyOnce")}</p>
       </div>
     );
   }
@@ -123,7 +123,7 @@ function ShareForm({
         })(event)
       }
     >
-      <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("sharing.intro")}</p>
+      <p className="text-sm text-muted">{t("sharing.intro")}</p>
       <Field
         label={t("sharing.days")}
         hint={t("sharing.daysHint", { max: policies.share_max_days })}

@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { Alert, AuthLayout, Button, Field, Input } from "../../components/ui";
+import { Alert, AuthLayout, Button, buttonClass, Field, Input } from "../../components/ui";
 import { api, unwrap } from "../../lib/api/client";
 import { errorMessage } from "../../lib/errors";
 import { useRefreshSession } from "../../lib/session";
@@ -89,12 +89,12 @@ export function LoginPage() {
         </Button>
       </form>
       {providers.data && providers.data.length > 0 && (
-        <div className="mt-6 space-y-2 border-t border-neutral-200 pt-6 dark:border-neutral-800">
+        <div className="mt-6 space-y-2 border-t border-line pt-6">
           {providers.data.map((provider) => (
             <a
               key={provider.id}
               href={`/api/v1/auth/oidc/${encodeURIComponent(provider.id)}/start`}
-              className="flex w-full justify-center rounded-md px-3 py-2 text-sm font-semibold ring-1 ring-inset ring-neutral-300 hover:bg-neutral-50 dark:ring-neutral-600 dark:hover:bg-neutral-800"
+              className={`${buttonClass("secondary")} w-full`}
             >
               {t("login.withProvider", { provider: provider.display_name })}
             </a>

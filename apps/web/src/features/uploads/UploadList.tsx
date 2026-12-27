@@ -26,42 +26,40 @@ function statusText(item: UploadItem, t: ReturnType<typeof useTranslation>["t"])
   }
 }
 
-/** Uploads of the organization with progress, cancel and retry. */
+/** Files of this session that wait, upload or stopped, with cancel and retry. */
 export function UploadList({ orgId }: { orgId: string }) {
   const { t } = useTranslation();
   const uploads = useUploads(orgId);
   if (uploads.items.length === 0) return null;
-  const finished = uploads.items.some(
-    (item) => item.status !== "waiting" && item.status !== "running",
+  const stopped = uploads.items.some(
+    (item) => item.status === "failed" || item.status === "cancelled",
   );
   return (
     <Card
-      title={t("library.uploads")}
+      flush
+      title={t("uploads.current")}
       actions={
-        finished && (
-          <Button variant="ghost" onClick={uploads.clearFinished}>
-            {t("uploads.clearFinished")}
+        stopped && (
+          <Button variant="ghost" onClick={uploads.clearStopped}>
+            {t("uploads.clearStopped")}
           </Button>
         )
       }
     >
-      <ul
-        aria-live="polite"
-        className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800"
-      >
+      <ul aria-live="polite" className="divide-y divide-line text-sm">
         {uploads.items.map((item) => (
-          <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
-            <span className="min-w-0 flex-1 truncate" title={item.path}>
+          <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
+            <span className="min-w-0 flex-1 truncate text-ink" title={item.path}>
               {item.path}
             </span>
             <span
-              className={`shrink-0 ${item.status === "failed" ? "text-red-600 dark:text-red-400" : "text-neutral-500"}`}
+              className={`shrink-0 ${item.status === "failed" ? "text-danger-ink" : "text-muted"}`}
             >
               {statusText(item, t)}
             </span>
             {item.status === "running" && item.progress && (
               <progress
-                className="h-1.5 w-24 shrink-0 accent-indigo-600"
+                className="h-1.5 w-24 shrink-0"
                 max={1}
                 value={item.progress.fraction}
                 aria-label={t("uploads.progressOf", { name: item.path })}

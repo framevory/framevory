@@ -197,6 +197,8 @@ license = "LGPL-2.0-or-later"
 package = "av"
 url = "https://github.com/basswood-io/bwlame/archive/refs/tags/v4.1.0.tar.gz"
 filename = "bwlame-4.1.0.tar.gz"
+# The upstream repository is gone; the sources file of this release holds the archive.
+mirror = "https://github.com/framevory/framevory/releases/download/v0.1.0-beta.1/framevory-0.1.0-beta.1-third-party-sources.tar"
 sha256 = "f07647a8db7cf511cb6a82e69483bc3c1ad87355995a74193801029c368cb45c"
 source = true
 

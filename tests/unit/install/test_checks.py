@@ -4,6 +4,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import respx
 
 from framevory.ai.errors import AiProviderError
 from framevory.ai.ports import (
@@ -19,9 +20,18 @@ from framevory.ai.ports import (
     VisionRequest,
 )
 from framevory.ai.registry import AiTask, ProviderName
-from framevory.install.checks import check_ai, check_connections, check_storage, endpoints
+from framevory.install.answers import ProviderAnswers
+from framevory.install.checks import (
+    check_ai,
+    check_connections,
+    check_storage,
+    endpoints,
+    provider_endpoint,
+    provider_models,
+    vector_size,
+)
 from framevory.install.files import InstallDir
-from install_support import OPENAI_AI, answers
+from install_support import OPENAI_AI, TWO_PROVIDERS, answers
 
 
 @dataclass
@@ -134,3 +144,43 @@ def test_endpoints_prefer_a_new_key(folder: InstallDir) -> None:
     folder.write_secret("ai_default", "stored-key")
 
     assert endpoints(answers(ai=OPENAI_AI), folder)[AiTask.VISION].api_key == "sk-test-key"
+
+
+def test_search_has_its_own_endpoint(folder: InstallDir) -> None:
+    """The second provider serves only search, with its own key."""
+    resolved = endpoints(answers(ai=TWO_PROVIDERS), folder)
+
+    assert resolved[AiTask.VISION].provider == "anthropic"
+    assert resolved[AiTask.VISION].api_key == "sk-main-key"
+    assert resolved[AiTask.EMBEDDING].provider == "openai"
+    assert resolved[AiTask.EMBEDDING].api_key == "sk-search-key"
+    assert resolved[AiTask.EMBEDDING].dimensions == 8
+
+
+def test_provider_endpoint_uses_the_named_secret(folder: InstallDir) -> None:
+    """Each provider reads only its own stored key."""
+    folder.write_secret("ai_search", "stored-search-key")
+    provider = ProviderAnswers.model_validate({"provider": "openai"})
+
+    assert provider_endpoint(provider, folder, "ai_search").api_key == "stored-search-key"
+    assert provider_endpoint(provider, folder, "ai_default").api_key is None
+
+
+@respx.mock
+async def test_models_and_vector_size_come_from_the_provider(folder: InstallDir) -> None:
+    """The provider lists its models, and one short text shows the vector size."""
+    respx.get("https://api.openai.com/v1/models").respond(json={"data": [{"id": "embedding-a"}]})
+    embed = respx.post("https://api.openai.com/v1/embeddings").respond(
+        json={"data": [{"index": 0, "embedding": [0.1] * 12}]}
+    )
+    provider = ProviderAnswers.model_validate({"provider": "openai", "api_key": "sk-test-key"})
+
+    async with httpx.AsyncClient() as http:
+        models = await provider_models(provider_endpoint(provider, folder, "ai_default"), http)
+        endpoint = provider_endpoint(provider, folder, "ai_default", "embedding-a")
+        size = await vector_size(endpoint, http)
+
+    assert [model.id for model in models] == ["embedding-a"]
+    assert size == 12
+    assert embed.calls.last.request.headers["authorization"] == "Bearer sk-test-key"
+    assert b"dimensions" not in embed.calls.last.request.content

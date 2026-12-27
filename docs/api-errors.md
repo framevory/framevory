@@ -64,7 +64,7 @@ response does not show whether a resource exists in another organization.
 | 409 | `managed_source` | You cannot change or delete the uploads source. |
 | 409 | `not_syncable` | The uploads source does not need a sync. |
 | 409 | `source_paused` | Resume the source first. |
-| 409 | `not_cloud_source` | Only Google Drive and Microsoft 365 sources can be reconnected. |
+| 409 | `not_cloud_source` | Only Google Drive, OneDrive and SharePoint sources can be connected again. |
 | 409 | `read_only_source` | Framevory does not delete files in server folders or external buckets. |
 | 409 | `idempotency_conflict` | The idempotency key belongs to an upload with other values. |
 | 409 | `upload_closed` | The upload does not accept parts any more. |
@@ -73,6 +73,12 @@ response does not show whether a resource exists in another organization.
 | 409 | `job_not_failed` | Only failed jobs can be retried. |
 | 409 | `job_not_active` | Only waiting or running jobs can be cancelled. |
 | 409 | `ai_not_configured` | No AI provider is configured for the task, or its secret is missing. |
+| 409 | `ai_settings_locked` | `ai.editable: false` in the configuration file locks the AI settings. |
+| 409 | `ai_connection_exists` | The hosted provider is already connected. Change that connection. |
+| 409 | `ai_connection_in_file` | The connection is in the configuration file. Remove it there. |
+| 409 | `ai_connection_in_use` | A task uses the connection. Change the task first. |
+| 409 | `search_model_missing` | The search method needs an embedding model or an assistant model that is not configured. |
+| 409 | `ai_mode_in_use` | A task uses a provider that the mode does not allow. Change the task first. |
 | 409 | `edit_conflict` | Someone changed the item after you read it. Read it again and use the new `revision`. |
 | 409 | `collection_name_taken` | A collection with this name exists. |
 | 409 | `directory_ref_taken` | Another person has this directory reference. |
@@ -94,11 +100,16 @@ response does not show whether a resource exists in another organization.
 | 422 | `path_escape` | The path is outside the server folder. |
 | 422 | `folder_not_found` | The folder does not exist, the link is not a folder link, or the connected account cannot read the folder. |
 | 422 | `connector_not_configured` | The instance has no OAuth app for this provider. See `connectors`. |
+| 422 | `client_secret_required` | Give the client secret of a new app or of a changed client ID. |
+| 422 | `connector_app_refused` | The provider refused the client ID or the client secret of the app. |
+| 422 | `connector_app_unreadable` | The stored client secret cannot be decrypted. Enter it again. |
 | 422 | `connect_failed` | The provider did not grant access, or the authorization expired or belongs to another user. Start again. |
-| 422 | `credentials_revoked` | The provider no longer accepts the access of the source. Select **Reconnect**. |
+| 422 | `credentials_revoked` | The provider no longer accepts the access of the source. Select **Connect again**. |
 | 422 | `provider_refused` | The cloud provider refused a request. |
 | 422 | `endpoint_not_allowed` | Framevory does not connect to this address. See `storage.allow_private_endpoints`. |
 | 422 | `missing_credentials` | Give an access key and a secret key. |
+| 422 | `bucket_keys_required` | Give the keys of the bucket. Framevory has no stored keys for it. |
+| 422 | `upload_storage_refused` | Framevory cannot list, write, read and delete files in the bucket. |
 | 409 | `asset_missing` | The file is missing from its source. |
 | 422 | `credentials_unreadable` | The stored credentials cannot be decrypted. Enter them again. |
 | 422 | `not_supported` | The source does not support this action. |
@@ -111,11 +122,15 @@ response does not show whether a resource exists in another organization.
 | 422 | `digest_required` | Send the SHA-256 of the part in a `Content-Digest` header. |
 | 422 | `checksum_mismatch` | The data does not match its SHA-256. |
 | 422 | `endpoint_required` | The AI provider needs an address. |
+| 422 | `endpoint_fixed` | The address of a hosted AI provider cannot change. Use the provider `other`. |
 | 422 | `api_key_required` | The AI provider needs an API key. |
+| 422 | `api_key_invalid` | The API key has spaces or other characters that a key cannot have. |
+| 422 | `ai_model_refused` | A model did not pass the test, so the task did not change. The detail has the reason. |
+| 422 | `ai_task_fixed` | Only the configuration file sets the embedding model. |
 | 422 | `ai_capability_unsupported` | The AI provider cannot do this task. |
 | 422 | `ai_input_unsupported` | The AI provider does not accept this input, for example an image format. |
 | 422 | `ai_input_too_large` | The input is larger than `max_input_bytes` of the task. |
-| 422 | `invalid_cursor` | The cursor belongs to another search. Start the search again. |
+| 422 | `invalid_cursor` | The cursor belongs to another search, or the member cannot see its file any more. Start again with the first page. |
 | 422 | `unknown_group` | A group does not exist in the organization. |
 | 422 | `groups_need_restriction` | Only a restricted collection has groups. |
 | 422 | `share_too_long` | The link lasts longer than the organization policy allows. |

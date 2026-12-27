@@ -16,6 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -50,6 +51,13 @@ class Asset(Base):
         CheckConstraint("orientation BETWEEN 1 AND 8", name="orientation"),
         Index("ix_assets_tenant_id_status", "tenant_id", "status"),
         Index("ix_assets_tenant_id_sha256", "tenant_id", "sha256"),
+        Index("ix_assets_tenant_id_name", "tenant_id", text("lower(name)"), "id"),
+        Index(
+            "ix_assets_tenant_id_date",
+            "tenant_id",
+            text("coalesce(captured_at, modified_at, created_at)"),
+            "id",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)

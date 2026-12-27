@@ -46,7 +46,7 @@ export function ResetPasswordPage() {
           <Alert tone="success">{t("reset.done")}</Alert>
           <Link
             to="/login"
-            className="block text-center text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+            className="block text-center text-sm font-medium text-ink hover:underline"
           >
             {t("login.title")}
           </Link>

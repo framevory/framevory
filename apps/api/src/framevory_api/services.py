@@ -20,6 +20,7 @@ from framevory.common.ratelimit import FailureLimiter
 from framevory.config.schema import FramevoryConfig
 from framevory.config.secrets import SecretResolver
 from framevory.config.urls import redis_url
+from framevory.connectors.apps import ConnectorApps
 from framevory.connectors.service import Connectors
 from framevory.db.engine import create_engine, database_url, session_factory
 from framevory.events.service import EventService
@@ -36,7 +37,9 @@ from framevory.provisioning.service import ProvisioningService
 from framevory.provisioning.tokens import ServiceTokenService
 from framevory.quotas.service import QuotaService
 from framevory.search.assistant import AssistantService
+from framevory.search.matching import SearchMatcher
 from framevory.search.service import QueryEmbedder, SearchService
+from framevory.search.settings import SearchSettingsEditor, SearchSettingsLoader
 from framevory.shares.service import ShareService
 from framevory.shares.session import ShareSessionCodec
 from framevory.sources.connect import CloudConnectService
@@ -44,6 +47,8 @@ from framevory.sources.service import SourceService
 from framevory.storage.managed import ManagedStore, open_managed_store
 from framevory.system.setup import SetupService
 from framevory.uploads.service import UploadService
+from framevory.uploads.storage import UploadStorageService
+from framevory.uploads.stores import UploadStores
 
 
 @dataclass(frozen=True)
@@ -66,16 +71,21 @@ class Services:
     oidc: OidcService
     http: httpx.AsyncClient
     managed: ManagedStore
+    upload_stores: UploadStores
     jobs: JobQueue
     sources: SourceService
     connectors: Connectors
+    connector_apps: ConnectorApps
     cloud_connect: CloudConnectService
     uploads: UploadService
+    upload_storage: UploadStorageService
     assets: AssetService
     media: MediaService
     duplicates: DuplicateService
     ai: AiServices
     search: SearchService
+    search_settings: SearchSettingsEditor
+    matcher: SearchMatcher
     assistant: AssistantService
     policies: PolicyService
     favorites: FavoriteService
@@ -126,14 +136,17 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
     master_key = secrets.resolve(security.secret_key_ref).get_secret_value().encode()
     box = SecretBox(master_key)
     jobs = JobQueue()
-    connectors = Connectors(config.connectors, secrets, box, http, factory)
-    sources = SourceService(config.storage, box, managed, jobs, audit, connectors)
+    connector_apps = ConnectorApps(config.connectors, secrets, box, factory, audit)
+    connectors = Connectors(config.connectors, connector_apps, box, http, factory)
+    upload_stores = UploadStores(config.storage, managed, box, factory)
+    sources = SourceService(config.storage, box, upload_stores, jobs, audit, connectors)
     assets = AssetService(audit)
     quotas = QuotaService(audit)
     ai = build_ai_services(config.ai, secrets, box, factory, audit, redis, http, quotas)
     profiles = [settings.profile for settings in config.ai.embedding_profiles()]
     embedder = QueryEmbedder(ai.gateway, redis, config.search, profiles) if profiles else None
-    search = SearchService(config.search, embedder)
+    search_settings = SearchSettingsLoader(config.search, editable=config.ai.editable)
+    search = SearchService(config.search, embedder, search_settings)
     policies = PolicyService(audit)
     collections = CollectionService(assets, audit)
     events = EventService(assets, jobs, audit)
@@ -155,16 +168,31 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         oidc=OidcService(config.auth.oidc, secrets, redis, audit, http),
         http=http,
         managed=managed,
+        upload_stores=upload_stores,
         jobs=jobs,
         sources=sources,
         connectors=connectors,
+        connector_apps=connector_apps,
         cloud_connect=CloudConnectService(connectors, sources, redis),
-        uploads=UploadService(config.storage, managed, sources, jobs, quotas, audit),
+        uploads=UploadService(config.storage, upload_stores, sources, jobs, quotas, audit),
+        upload_storage=UploadStorageService(upload_stores, sources, jobs, audit),
         assets=assets,
         media=MediaService(assets, jobs, audit, profiles),
         duplicates=DuplicateService(audit),
         ai=ai,
         search=search,
+        search_settings=SearchSettingsEditor(
+            search_settings, ai.gateway, audit, embeddings=bool(profiles)
+        ),
+        matcher=SearchMatcher(
+            config.search,
+            config.media.description_language,
+            factory,
+            ai.gateway,
+            redis,
+            search,
+            search_settings,
+        ),
         assistant=AssistantService(config.search.assistant, ai.gateway, search),
         policies=policies,
         favorites=FavoriteService(assets),

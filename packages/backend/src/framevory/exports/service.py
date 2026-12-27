@@ -15,9 +15,10 @@ from framevory.audit.service import AuditEntry, AuditLog
 from framevory.collections.models import Collection, CollectionAsset
 from framevory.common.clock import utcnow
 from framevory.common.errors import ConflictError, DomainError, NotFoundError
+from framevory.common.zip import safe_name
 from framevory.db.context import set_worker_context
 from framevory.events.models import Event, EventAsset
-from framevory.exports.archive import ZipUpload, part_size, safe_name
+from framevory.exports.archive import ZipUpload, part_size
 from framevory.exports.models import ACTIVE_EXPORT_STATES, ExportStatus, OrganizationExport
 from framevory.jobs.models import Job
 from framevory.jobs.runner import PermanentJobError
@@ -27,7 +28,8 @@ from framevory.orgs.models import Organization
 from framevory.people.models import AssetPerson, Person
 from framevory.sources.models import Source, SourceKind
 from framevory.storage.managed import ManagedStore
-from framevory.storage.ports import ObjectNotFoundError
+from framevory.storage.ports import ObjectNotFoundError, started
+from framevory.uploads.stores import UploadStores
 
 EXPORT_KIND = "organization.export"
 EXPIRE_KIND = "exports.expire"
@@ -160,10 +162,14 @@ class OrganizationExporter:
     """Write the ZIP archive of an organization to the managed bucket."""
 
     def __init__(
-        self, session_factory: async_sessionmaker[AsyncSession], managed: ManagedStore
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        managed: ManagedStore,
+        stores: UploadStores,
     ) -> None:
         self._session_factory = session_factory
         self._managed = managed
+        self._stores = stores
 
     async def __call__(self, job: Job) -> None:
         """Build one export; the last failed attempt marks it failed."""
@@ -236,16 +242,16 @@ class OrganizationExporter:
     async def _write(self, tenant_id: UUID, key: str, part_bytes: int) -> tuple[int, int, int]:
         """Copy the uploads, then the metadata document; return size, files and assets."""
         copied: set[UUID] = set()
-        async with ZipUpload(self._managed.bucket, key, part_bytes) as archive:
+        async with (
+            self._stores.reader(tenant_id) as reader,
+            ZipUpload(self._managed.bucket, key, part_bytes) as archive,
+        ):
             async for asset_id, name, external_id, modified in self._uploads(tenant_id):
-                stream = aiter(
-                    self._managed.bucket.stream(self._managed.object_key(tenant_id, external_id))
-                )
                 try:
-                    first = await anext(stream, b"")
+                    chunks = await started(reader.open_stream(external_id))
                 except ObjectNotFoundError:
                     continue
-                await archive.add(original_path(asset_id, name), _chain(first, stream), modified)
+                await archive.add(original_path(asset_id, name), chunks, modified)
                 copied.add(asset_id)
             document = ExportDocument(self._session_factory, tenant_id, copied)
             await archive.add(DOCUMENT_NAME, document.chunks(), utcnow(), compress=True)
@@ -410,6 +416,7 @@ class ExportDocument:
                 "id": collection.id,
                 "name": collection.name,
                 "description": collection.description,
+                "color": collection.color,
                 "restricted": collection.restricted,
                 "asset_ids": await self._members(
                     CollectionAsset.asset_id, CollectionAsset.collection_id == collection.id
@@ -492,14 +499,6 @@ class ExportExpiry:
                 if export.key is not None:
                     await self._managed.bucket.delete(export.key)
                 export.status, export.key = ExportStatus.EXPIRED, None
-
-
-async def _chain(first: bytes, rest: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
-    """Yield a chunk that was read ahead, then the rest of the stream."""
-    if first:
-        yield first
-    async for chunk in rest:
-        yield chunk
 
 
 async def _enumerate[T](items: AsyncIterator[T]) -> AsyncIterator[tuple[int, T]]:

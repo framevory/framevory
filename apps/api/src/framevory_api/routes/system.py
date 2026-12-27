@@ -73,7 +73,7 @@ async def instance_health(admin: InstanceAdmin, services: ServicesDep, db: Db) -
         await _check("redis", services.redis.ping),
         await _check("storage", services.managed.bucket.check),
     ]
-    views = {view.task: view for view in services.ai.settings.instance_tasks()}
+    views = {view.task: view for view in await services.ai.settings.instance_tasks(db)}
     ai = [await _ai_route(services, task, views.get(task)) for task in AiTask]
     return InstanceHealthOut(version=__version__, checks=checks, ai=ai)
 

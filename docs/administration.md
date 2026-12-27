@@ -25,16 +25,22 @@ docker compose exec api framevory-admin setup admin --email admin@example.com   
 The command asks for the password twice. With `--password-stdin` it reads the password from
 standard input.
 
+## Where to find the settings
+
+Select **Settings** at the bottom of the sidebar. The settings menu has three groups: your
+organization, **This server** (instance admins only), and **You**, with your account and the
+color theme. In this guide, **Settings > Users** means the page **Users** in this menu.
+
 ## People and organizations
 
 | Task | Where |
 |---|---|
-| Invite a person to an organization | **Members and groups** of the organization. Copy the invitation link and send it. |
-| Create an account without an organization | **Instance > Users**. Copy the password link and send it. |
-| Reset a password | **Instance > Users > Password link**, or the command below. |
-| Disable an account or end all its sessions | **Instance > Users**. |
-| Create an organization | **Instance > Organizations**. |
-| Set the limits of an organization | **Instance > Organizations > Limits**. |
+| Invite a person to an organization | **Settings > Members and groups**. Copy the invitation link and send it. |
+| Create an account without an organization | **Settings > Users**. Copy the password link and send it. |
+| Reset a password | **Settings > Users**, then **Password link** in the menu of the person, or the command below. |
+| Disable an account or end all its sessions | **Settings > Users**. |
+| Create an organization | **Settings > Organizations**. |
+| Set the limits of an organization | **Settings > Organizations > Limits**. |
 | Let another system create, limit or suspend organizations | A service token. See [Provisioning API](provisioning.md). |
 
 Instance admins manage accounts and organizations. They do not see the content of an
@@ -49,7 +55,7 @@ docker compose exec api framevory-admin user reset-password --email admin@exampl
 ## Limits
 
 Organizations have no limits by default. An instance admin can set these limits on
-**Instance > Organizations > Limits**. An empty field means no limit.
+**Settings > Organizations > Limits**. An empty field means no limit.
 
 | Limit | What counts |
 |---|---|
@@ -80,9 +86,9 @@ them with the [Provisioning API](provisioning.md#use-for-billing).
 A system with a service token can suspend an organization, for example after a failed
 payment. Members of a suspended organization can still view, search and download, but they
 cannot add, sync, share or index media. [Suspension](provisioning.md#suspension) lists the
-details. **Instance > Organizations** marks these organizations as **Suspended**.
+details. **Settings > Organizations** marks these organizations as **Suspended**.
 
-The same system can then delete a suspended organization with all its data. **Instance >
+The same system can then delete a suspended organization with all its data. **Settings >
 Organizations** marks it as **Being deleted** until the purge ends.
 [Deletion](provisioning.md#deletion) lists what is deleted and what stays.
 
@@ -119,43 +125,98 @@ collections. Only organization admins can start and download an export. Each sta
 download is recorded in the audit log of the organization. Limits and suspension do not
 stop an export.
 
-## Audit log
+## Activity
 
-Each organization has an audit log for organization admins. Instance admins also see an
-instance audit log for sign-in, setup and account events. The audit log never stores
-passwords, tokens or media.
+Organization admins see on **Settings > Activity** what happens in their organization. The page
+has two lists:
+
+- **Background jobs** shows the jobs, newest first. Select **Retry** on a failed job to run it
+  again, or **Cancel** to stop a waiting or running job. A cancelled index job stops its decoder
+  at once and deletes its work files; the file shows **Failed** with the reason `cancelled`.
+- **Audit log** shows who did what and when, with the identifier of the item. The log never stores
+  passwords, tokens or media. It stores a person as an identifier, and the page adds the current
+  name of each member. A person who left the organization shows as an identifier.
+
+Instance admins also have the page **Activity** under **This server**. It shows the number of
+jobs by kind and state, the latest failures, and an audit log for sign-in, setup and account
+events.
 
 ## Sources and uploads
 
 Each organization has an **Uploads** source. Editors and admins upload files on the
-**Library** page. The browser sends a file in parts with a SHA-256 checksum for each part.
-If the connection stops, select the same file again and the upload continues. A file appears
-in the library only after the server checks its full checksum and its file type.
+**Uploads** page or with the **Upload** button at the top of each page. The browser sends a
+file in parts with a SHA-256 checksum for each part. If the connection stops, select the
+same file again and the upload continues. A file appears in the library only after the
+server checks its full checksum and its file type.
 
-Organization admins manage other sources on the **Sources** page:
+Organization admins open **Settings > Sources**. **Uploads** shows where uploads go. Uploads
+never go to a connected folder. **Connected folders** shows each kind of source with its
+folders. Select **Connect**, or **Add a folder** for one more folder:
 
 | Source | What Framevory does |
 |---|---|
 | Server folder | Reads a folder that the operator configured in `storage.local_roots`. |
-| S3 bucket | Reads objects from an S3-compatible bucket with an access key that you give. |
+| S3 bucket | Reads the photos and videos that were in a bucket before you used it for uploads. See [storage of uploads](#storage-of-uploads). |
 | Google Drive | Reads a folder in My Drive or in a shared drive, with read-only access. |
-| Microsoft 365 | Reads a OneDrive or SharePoint folder, with read-only access. |
+| OneDrive and SharePoint | Reads a folder of a Microsoft 365 account, with read-only access. |
 
-Framevory never writes to or deletes from server folders, external buckets and cloud drives.
-**Sync** reads the source again: new files are added, and files that no longer exist are
-marked missing. **Test** checks that Framevory can read the source. A paused source is not
-read. Framevory also syncs each source on a schedule (`storage.sync_interval_minutes`).
+Framevory never writes to or deletes from an external source. The menu of a folder has its
+actions. **Sync now** reads the source again: new files are added, and files that no longer
+exist are marked missing. **Test the connection** checks that Framevory can read the source.
+A paused source is not read. Framevory also syncs each source on a schedule
+(`storage.sync_interval_minutes`).
 
 A source is available to all members, or only to the groups that you select. Admins always
 see all sources. Framevory encrypts the keys of S3 buckets and never shows them again.
 
+### Storage of uploads
+
+Select **Change storage** to choose where the uploads of the organization go:
+
+- **Internal S3**: the storage of the Framevory server. This is the default.
+- **External S3**: your own bucket on S3 or on a self-hosted S3-compatible server.
+
+To use an external bucket:
+
+1. Type the endpoint, the bucket, the region and the keys, and select **Test and continue**.
+   Framevory lists the bucket, and writes, reads and deletes a small file.
+2. Select if Framevory moves the current uploads to the bucket.
+3. Select if Framevory adds the photos and videos that are already in the bucket, and who
+   sees them. They become an external source of the kind **S3 bucket**. Framevory reads them
+   and does not copy or change them.
+4. Select **Save**.
+
+Framevory keeps uploads below `framevory-uploads/<organization id>/` in the bucket. It does
+not write or delete other files of the bucket. The keys need permission to list the bucket,
+and to read, write and delete objects below `framevory-uploads/`.
+
+A move runs in the background, and files stay available. Framevory copies each file, compares
+its checksum, and then deletes the old copy after one hour. If you do not move the uploads,
+they stay in their storage and Framevory continues to read them there. You can move them
+later with **Change storage**. Keep the old bucket and its keys until no uploads are in it.
+
+To change the keys of the bucket, select **Change storage** and type both new keys. Leave them
+empty to keep the stored keys.
+
+- Previews, preview videos and exports always stay in the internal storage.
+- The storage limit of the organization also counts uploads in an external bucket.
+- Backups of Framevory do not contain an external bucket. See
+  [backups](operations.md#backups).
+- For a bucket on a private address, the instance admin sets
+  [`storage.allow_private_endpoints`](configuration.md).
+
 ### Cloud folders
 
-The operator must first configure the Google or Microsoft app (see
-[configuration](configuration.md#connectors)). Then **Connect a cloud folder** shows on the
-**Sources** page:
+Each service needs an app that you register with Google or Microsoft. If the instance has no
+app yet, **Connect** first asks an instance admin for the client ID and the client secret,
+and shows the redirect address to register (see
+[configuration](configuration.md#connectors)). Instance admins change or remove the app
+later with **App settings** in the menu of the service. After you change the client ID,
+reconnect each folder of the service.
 
-1. Select the service, type a name and paste the folder link.
+On **Settings > Sources**:
+
+1. Select **Connect** next to the service, type a name and paste the folder link.
 2. Select who sees the files, and select **Connect**.
 3. Sign in to the service and accept read-only access. The service then returns you to
    the **Sources** page, and the first sync starts.
@@ -183,13 +244,11 @@ does not document it. Such a change shows after the next full scan, at the lates
 give the members of that group the files of the upstream group. Framevory does not read the
 members of upstream groups.
 
-If the service no longer accepts the access, the source shows an error and scheduled syncs
-stop. Select **Reconnect** and sign in again with an account that can read the folder. When
-you delete a Google Drive source, Framevory also revokes its token. For a Microsoft 365
-source, remove the app consent in the Microsoft account if you no longer use it.
-
-The **Sources** page also lists recent background jobs. Select **Retry** on a failed job to
-run it again.
+If the service no longer accepts the access, the source shows **Needs a new sign-in** and
+scheduled syncs stop. Select **Connect again** and sign in again with an account that can
+read the folder. When you delete a Google Drive source, Framevory also revokes its token.
+For a Microsoft 365 source, remove the app consent in the Microsoft account if you no longer
+use it.
 
 ## Media indexing
 
@@ -246,12 +305,53 @@ docker compose exec api framevory-admin media reindex
 
 ## Home and library
 
-**Home** shows a search field, the newest files, your favorites, collections and events.
-**Library** shows all files that you may see, newest first. In the grid, the arrow keys move
-between files, **Home** and **End** go to the start and end of a row, and **Ctrl+Home** and
-**Ctrl+End** go to the first and last file. Enter opens a file. Select **Skip to content**
-with the Tab key to go past the navigation. **Settings** sets the color theme of the device:
-system, light or dark.
+The search field is at the top of each page. Press **Ctrl+K** (**Cmd+K** on a Mac) to go to it.
+The sidebar has the pages of the library and the first five collections. On a small screen, the
+most used pages are at the bottom, and **More** opens the full menu.
+
+**Home** shows the newest files, your favorites, collections and events. The list **Needs your
+attention** is above them when there is something to do:
+
+| Item | Who sees it | Action |
+| --- | --- | --- |
+| A cloud folder needs a new sign-in | Admins | **Connect again** opens the sign-in of the service. |
+| Another source does not sync | Admins | **Open sources** shows the state and the reason. |
+| Framevory found possible events | Editors, admins | **Review** opens the suggestions. |
+| Files are not in the search | Editors, admins | **Show files** opens the library with the failed files. |
+
+**Library** shows
+all files that you may see, newest first, and their number. The filters above the grid leave
+only the files of one type, orientation, collection or range of days. The list at the right
+changes the order: the newest or oldest files, the date taken or the name. For a file without
+a date taken, Framevory uses the date of the file or the day when it came into the library.
+The address of the page contains the filters and the order, so you can save it as a bookmark
+or send it to a member.
+
+In the grid, the arrow keys move between files, **Home** and **End** go to the start and end
+of a row, and **Ctrl+Home** and **Ctrl+End** go to the first and last file. Enter opens a
+file. Select **Skip to content** with the Tab key to go past the navigation.
+**Settings > Appearance** sets the color theme of the device: system, light or dark.
+
+To work with many files, select them with the box in the corner of each file. **Shift** and a
+click select all files from the last one. While files are selected, a click on a file also
+selects it. With the keyboard, the space bar selects a file and **Esc** clears the selection.
+You can select up to 200 files. The bar at the bottom of the page then has these actions:
+
+| Action | Result |
+| --- | --- |
+| **Add to collection** | Editors add the files to a collection, or to a new one. |
+| **Favorite** | Marks the files for you only. |
+| **Share** | Editors make a link. For more than one file, Framevory first makes a collection with the files. |
+| **Download** | Downloads one original, or a ZIP file with all originals. |
+| **Remove from …** | Takes the files out of the favorites, the collection or the event that you look at. The files stay in the library. |
+
+When a source does not answer or a file is not there any more, the ZIP file contains
+`not-included.txt` with the names of these files.
+
+On a file page, the arrows beside the preview open the previous and the next file. The left
+and right arrow keys do the same. They follow the list that you opened the file from, with
+its filters and its order, and the arrow at the top goes back to this list. For search
+results, they follow the results that the page showed.
 
 On a file page, editors change the **Caption**. Search uses the caption before the AI
 description, and Framevory makes new search vectors for the file. When two people change a
@@ -265,10 +365,22 @@ while you use other pages. **Cancel** stops an upload; **Retry** continues it fr
 part that the server received. Framevory skips files in a folder that are not photos or
 videos. The managed library keeps file names only, not the folder structure.
 
+While files upload, a number next to **Uploads** in the sidebar shows how many are left. If
+uploads fail, the number is red and counts them. **Current uploads** shows the progress and
+the reason of a failure. **History** lists your own uploads with their state, also after you
+close the browser. The name of an upload opens its file while the file is in the library. If
+an upload is **Not finished**, choose the same file again in the same browser to continue it.
+
 ## Collections
 
-Editors make collections and add files from the file page. The creator of a collection and
-admins rename or delete it. Deleting a collection does not delete its files.
+Editors make collections and add files from the library, a search or the file page. The creator of a collection and
+admins change its name, its text and its color, or delete it. Deleting a collection does not
+delete its files.
+
+Each collection has one of six colors, and it is the same on every page. A small square in
+the color stands next to the collection in the sidebar and next to each of its files in the
+grid. Hold the pointer over the squares to see the names. A new collection gets the color
+that the fewest collections use, and you can select another one.
 
 Admins can restrict a collection with **Access**. Only admins and the members of the chosen
 groups then see the collection and its files. A restricted collection hides its files from
@@ -317,23 +429,33 @@ Admins set the rules of the organization on **Policies**:
 | Let viewers download original files | on | Off hides downloads from viewers. Previews stay visible. |
 | Turn on manual people tags | off | Shows **People** and the people tags on file pages. |
 
-## Status and jobs
+## Health
 
-Organization admins see the background jobs of the organization on **Jobs**, retry
-failed jobs and cancel waiting or running jobs. A cancelled index job stops its decoder at
-once and deletes its work files; the file shows **Failed** with the reason `cancelled`. Instance admins see **Instance > Health**, with the state and response time of
-the database, Redis and managed storage, and **Instance > Jobs**, with the number of jobs by
-kind and state and the latest failures. These pages show error codes, not file content or
-secrets.
+Instance admins see on **Settings > Health** the state and response time of the database, Redis
+and managed storage, and the AI provider of each task. The pages **Health** and **Activity** show
+error codes, not file content or secrets.
 
 ## Search
 
-Members search on the **Search** page or with the field above the library. Results contain
-only files of sources that the member can see. Framevory finds dates, orientation and file
-types in the words, for example "vertical photos from 2024", and shows them as filters.
-Remove a filter to search again without it. The filters below the field replace filters
-that Framevory finds in the words. When search by meaning is not available, the page shows
-that it shows only word matches.
+Members search with the field at the top of each page. Results contain only files of sources
+that the member can see. Framevory finds dates, orientation and file types in the words, for
+example "vertical photos from 2024", and shows them as filters. An aspect ratio such as 9:16
+or 16:9 becomes the vertical, horizontal or square filter. Remove a filter to search again
+without it. The filters above the results replace filters that Framevory finds in the words.
+When search by meaning is not available, the page shows that it shows only word matches.
+When no file contains all the words, the page shows files that contain some of them. Files
+that match more words, or rarer words, come first.
+
+When the `assistant` AI task is configured, the AI model also compares each search with the
+descriptions of the files. The page first shows the usual results. After some seconds it
+shows the files that fit, each with a percentage and a short reason, and leaves out the
+others. The results have three groups: strong, possible and weak matches. The model
+understands the search in any language and with typing errors, so this also works without an
+embedding model. In a large library the model compares only the nearest files, and a button
+shows the results without a percentage. Framevory sends the search and the names, dates,
+sizes and descriptions of the compared files to the AI provider. The model sees only files
+that the member may see. The percentage is an estimate of the model and can be wrong. The
+[search method](#search-method) can turn the comparison off.
 
 When the `assistant` AI task is configured, the **Assistant** panel answers questions about
 the library. It searches with the permissions of the member and cites only files that its
@@ -370,22 +492,74 @@ Keep the previous model in the configuration until you do not need to go back.
 
 ## AI providers
 
-Instance admins see the AI configuration on **Instance > AI providers**: the mode, the
-provider and model of each task, the limits, the prices and the organization policy.
+Instance admins set up AI on **Settings > AI providers**. Changes work at once, without a
+restart:
+
+1. Select **Add a provider**. Anthropic, OpenAI, Google Gemini, xAI, Meta,
+   Mistral, DeepSeek and OpenRouter need only a key. Ollama and vLLM need the address of your
+   server. **Other service** is for every other service with the OpenAI API: enter its address
+   and, if it needs one, its key. Framevory reads the list of models to test the connection.
+2. Select **Set up** or **Change** on a task. Select the provider and the model. The
+   list of models comes from the provider at that moment, so new models show without an update
+   of Framevory. **Type a model ID** accepts a model that the list does not have.
+3. Add a fallback and prices if you want them. The AI cost limit of an organization needs
+   prices.
+
+Framevory saves a task only when each model answers a small request. The provider can charge
+you for this request. Keys are stored encrypted and are never shown again.
+
+Some providers do not tell which models accept images. Then the list also shows models that
+fail the test.
+
+The settings of this page replace the ones in the configuration file, also after you run the
+installer again. **Remove** and **Use the configuration file** bring the settings of the file
+back. The embedding model of search, the limits and the timeouts stay in the
+[configuration file](configuration.md#ai). To lock the page, set `ai.editable: false` there.
+
+**Instance policy** sets where AI can run and which providers organizations can choose. A mode
+that stops a task is refused: change the provider of the task first.
+
 **Test** sends a small request to each endpoint of a task and shows the time or the error.
-Change the providers in the configuration file and restart Framevory.
+
+### Search method
+
+Search always uses the words of names and descriptions. **Search method** on **Settings > AI
+providers** selects what also finds files by meaning, for all organizations:
+
+| Method | Pros | Cons |
+|---|---|---|
+| **Embeddings and AI** (default) | Best for a large library: embeddings look at all files, and the AI model checks the nearest ones. Shows a percentage and a reason. Continues to work when one model does not answer. | Needs two models. Each new search costs tokens of the AI model, and the percentages show after some seconds. Sends descriptions to the AI provider. |
+| **Embeddings only** | Shows the results at once. Each search costs very little. Looks at all files. | Needs an embedding model. Can show files that are only a little similar. Shows no percentages and no reasons. |
+| **AI only** | Needs no embedding model. Understands sentences, typing errors and other languages. Shows a percentage and a reason. | Compares only a limited number of files, so it can miss files in a large library. Has the costs, the time and the data transfer of the AI model. |
+
+The default method uses each model that is configured. With only an `assistant` model, it
+works like **AI only**.
+
+The AI model compares 30 files for one search. You can select from 5 to 200 files. More files
+find more, but each search costs more and takes longer: the page shows an estimate of the
+tokens, and of the price when the assistant task has prices. Framevory compares more than 50
+files in more than one request, so check `requests_per_minute` of the task.
+
+A warning shows when the AI model alone searches a library that has more files than it
+compares. Then add an embedding model in the [configuration file](configuration.md#ai), or
+increase the number of files. The **Search** page shows the same warning for a search with too
+many files.
+
+A change of the method keeps the vectors. New files also continue to get vectors while an
+embedding model is configured, so you can change the method back at any time.
 
 From a shell on the server, `framevory-admin ai check` tests all configured tasks. Add
 `--task vision` to test one task. The command exits with code 1 when a test fails.
 
-Organization admins see **AI providers** for their organization. When the instance policy
-allows it, they can choose their own provider, model, approved address and API key for image
-descriptions, the assistant and transcription. **Use the instance default** removes the
+Organization admins see the tasks of their organization on **Settings > AI**. When the
+instance policy allows it, **Use own provider** selects their own provider, model, approved
+address and API key for image descriptions, the assistant and transcription. **Load the
+models** shows the models that the key can use. **Use the instance default** removes the
 organization provider.
 
 **Usage and limits** shows the limits of the organization and the AI requests, failures, tokens, audio minutes and estimated costs of the
 organization for the last 7, 30 or 90 days. Requests that the rate limit refuses count as
 failures. Estimated costs use the prices of the instance configuration; organization keys
-have no price. The audit log records each provider test and each change of an organization
-provider, without keys.
+have no price. The audit log records each provider test and each change of a provider, a task
+or the policy, without keys.
 

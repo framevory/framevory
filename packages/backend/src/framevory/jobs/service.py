@@ -30,6 +30,7 @@ class JobRequest:
     tenant_id: UUID | None
     payload: dict[str, Any] = field(default_factory=dict)
     max_attempts: int = 5
+    delay: timedelta = timedelta(0)
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,7 @@ class JobQueue:
                 idempotency_key=request.idempotency_key,
                 state=JobState.PENDING,
                 max_attempts=request.max_attempts,
-                run_after=func.now(),
+                run_after=func.now() + request.delay,
             )
             .on_conflict_do_update(
                 index_elements=[Job.idempotency_key],
@@ -70,7 +71,7 @@ class JobQueue:
                     "state": JobState.PENDING,
                     "attempt": 0,
                     "payload": request.payload,
-                    "run_after": func.now(),
+                    "run_after": func.now() + request.delay,
                     "lease_until": None,
                     "error_code": None,
                     "finished_at": None,

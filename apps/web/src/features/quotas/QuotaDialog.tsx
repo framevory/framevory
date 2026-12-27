@@ -152,7 +152,7 @@ function QuotaEditor({ organizationId, status, queryKey, onClose }: QuotaEditorP
           })(event)
         }
       >
-        <p className="text-sm text-neutral-500">{t("quotas.emptyMeansUnlimited")}</p>
+        <p className="text-sm text-muted">{t("quotas.emptyMeansUnlimited")}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {fields.map(([name, label, inputMode]) => (
             <Field
@@ -172,7 +172,7 @@ function QuotaEditor({ organizationId, status, queryKey, onClose }: QuotaEditorP
             </Field>
           ))}
         </div>
-        <p className="text-sm text-neutral-500">{t("quotas.periodHint")}</p>
+        <p className="text-sm text-muted">{t("quotas.periodHint")}</p>
         {save.isError && <Alert>{errorMessage(save.error, t)}</Alert>}
         {save.isSuccess && <Alert tone="success">{t("quotas.saved")}</Alert>}
         <div className="flex justify-end gap-2">

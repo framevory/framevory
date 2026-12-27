@@ -13,6 +13,7 @@ from framevory.config.loader import config_path_from_env, load_config
 from framevory.config.schema import FramevoryConfig
 from framevory.config.secrets import SecretResolver
 from framevory.config.urls import redis_url
+from framevory.connectors.apps import ConnectorApps
 from framevory.connectors.service import Connectors
 from framevory.db.engine import create_engine, database_url, session_factory
 from framevory.jobs.handlers import HandlerContext, build_handlers
@@ -21,6 +22,7 @@ from framevory.jobs.service import JobQueue
 from framevory.quotas.service import QuotaService
 from framevory.sources.service import SourceService
 from framevory.storage.managed import open_managed_store
+from framevory.uploads.stores import UploadStores
 
 
 class WorkerRuntime:
@@ -47,12 +49,14 @@ class WorkerRuntime:
         http = await self._stack.enter_async_context(
             httpx.AsyncClient(timeout=10.0, follow_redirects=False)
         )
-        connectors = Connectors(config.connectors, secrets, box, http, factory)
-        sources = SourceService(config.storage, box, managed, jobs, audit, connectors)
+        apps = ConnectorApps(config.connectors, secrets, box, factory, audit)
+        connectors = Connectors(config.connectors, apps, box, http, factory)
+        stores = UploadStores(config.storage, managed, box, factory)
+        sources = SourceService(config.storage, box, stores, jobs, audit, connectors)
         quotas = QuotaService(audit)
         ai = build_ai_services(config.ai, secrets, box, factory, audit, redis, http, quotas)
         context = HandlerContext(
-            factory, config, managed, sources, jobs, audit, ai, connectors, quotas
+            factory, config, managed, stores, sources, jobs, audit, ai, connectors, quotas
         )
         return JobRunner(factory, jobs, build_handlers(context))
 
