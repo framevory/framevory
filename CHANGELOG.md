@@ -16,6 +16,8 @@ This file lists the notable changes of each Framevory release. The format follow
   AI comparison, only embeddings, or only the AI comparison. The page shows the pros and cons
   of each method. The AI model compares 30 files for one search by default, and an admin can
   select from 5 to 200. A warning shows when the AI model alone cannot compare a full library.
+- Each collection has a color. The sidebar, the grid and the file page show it, so you see at
+  once which collections a file is in.
 - The **Uploads** page has a history of your own uploads, which stays after a page reload.
 - The sidebar shows how many uploads are in progress or failed.
 - **Ctrl+K** goes to the search field from every page.
