@@ -16,9 +16,9 @@ export const TASKS = ["vision", "embedding", "assistant", "transcription"] as co
 /** One term and its description. */
 export function Detail({ term, children }: { term: string; children: ReactNode }) {
   return (
-    <div className="flex flex-wrap gap-x-2">
-      <dt className="text-neutral-500">{term}</dt>
-      <dd className="font-medium">{children}</dd>
+    <div className="flex flex-wrap gap-x-4 sm:grid sm:grid-cols-[11rem_minmax(0,1fr)]">
+      <dt className="text-muted">{term}</dt>
+      <dd className="wrap-anywhere text-ink">{children}</dd>
     </div>
   );
 }
@@ -30,6 +30,19 @@ export function Source({ origin }: { origin: Schemas["Origin"] }) {
     <Detail term={t("ai.source")}>
       {t(origin === "config" ? "ai.fromConfig" : "ai.fromPage")}
     </Detail>
+  );
+}
+
+/** Provider with its model below it. */
+export function EndpointName({ endpoint }: { endpoint: Endpoint }) {
+  const { t } = useTranslation();
+  return (
+    <p className="w-44 text-ink">
+      {t(`ai.providers.${endpoint.provider}`)}
+      <span className="block truncate text-xs text-muted" title={endpoint.model}>
+        {endpoint.model}
+      </span>
+    </p>
   );
 }
 

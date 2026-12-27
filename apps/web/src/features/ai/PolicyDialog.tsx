@@ -96,7 +96,7 @@ function PolicyForm({ settings, onDone }: { settings: Settings; onDone: () => vo
         />
         <span>
           {t("ai.allowOverrides")}
-          <span className="block text-neutral-500">{t("ai.allowOverridesHint")}</span>
+          <span className="block text-muted">{t("ai.allowOverridesHint")}</span>
         </span>
       </label>
       {overrides && (

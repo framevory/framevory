@@ -120,11 +120,20 @@ const ORG_AI = {
   ],
 };
 
-/** Return the card whose heading has a name. */
+/** Return the row or the card whose heading has a name. */
 async function findCard(name: string) {
-  const section = (await screen.findByRole("heading", { name })).closest("section");
-  if (!section) throw new Error(`No card named ${name}`);
-  return within(section);
+  const heading = await screen.findByRole("heading", { name });
+  const box = heading.closest<HTMLElement>("li") ?? heading.closest("section");
+  if (!box) throw new Error(`No card named ${name}`);
+  return within(box);
+}
+
+/** Open the form for an organization provider of image descriptions. */
+async function openOverride() {
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Use own provider for Image descriptions" }),
+  );
+  return within(screen.getByRole("form", { name: "Organization provider for Image descriptions" }));
 }
 
 /** Render a page as a signed-in organization admin who is also an instance admin. */
@@ -176,7 +185,7 @@ describe("AI providers", () => {
     expect(card.getByText("2.5 input, 10 output (EUR)")).toBeInTheDocument();
     expect(card.getByText("Entered on this page")).toBeInTheDocument();
     expect((await findCard("Assistant")).getByText("No provider")).toBeInTheDocument();
-    fireEvent.click(card.getByRole("button", { name: "Test" }));
+    fireEvent.click(card.getByRole("button", { name: "Test Image descriptions" }));
     expect(await card.findByText(/answered in 420 ms/)).toBeInTheDocument();
     expect(card.getByText(/The AI provider is not available/)).toBeInTheDocument();
     expect(card.getByText("Provider message: connection refused")).toBeInTheDocument();
@@ -190,7 +199,9 @@ describe("AI providers", () => {
     const card = await findCard("Providers");
     expect(card.getByText("Ollama · Studio server")).toBeInTheDocument();
     expect(card.getAllByText("Connected")).toHaveLength(2);
-    fireEvent.click(card.getByRole("button", { name: "Connect Anthropic" }));
+    fireEvent.click(card.getByRole("button", { name: "Add a provider" }));
+    expect(card.queryByRole("menuitem", { name: "OpenAI" })).not.toBeInTheDocument();
+    fireEvent.click(card.getByRole("menuitem", { name: "Anthropic" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Connect Anthropic" }));
     expect(dialog.getByText("https://api.anthropic.com/v1")).toBeInTheDocument();
     expect(dialog.queryByRole("textbox", { name: "Address" })).not.toBeInTheDocument();
@@ -216,8 +227,8 @@ describe("AI providers", () => {
       "PUT /api/v1/admin/providers/tasks/assistant": () => problem(422, "ai_model_refused"),
     });
     const card = await findCard("Assistant");
-    fireEvent.click(card.getByRole("button", { name: "Edit Assistant" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Edit Assistant" }));
+    fireEvent.click(card.getByRole("button", { name: "Set up Assistant" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Set up Assistant" }));
     expect(await dialog.findByRole("option", { name: "GPT New (gpt-new)" })).toBeInTheDocument();
     fireEvent.click(dialog.getByRole("button", { name: "Test and save" }));
     expect(await dialog.findByText("This field is required.")).toBeInTheDocument();
@@ -243,7 +254,7 @@ describe("AI providers", () => {
       "PUT /api/v1/admin/providers/tasks/vision": () => Response.json(INSTANCE),
     });
     const card = await findCard("Image descriptions");
-    fireEvent.click(card.getByRole("button", { name: "Edit Image descriptions" }));
+    fireEvent.click(card.getByRole("button", { name: "Change Image descriptions" }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(await dialog.findByText(/You can type the model ID/)).toBeInTheDocument();
     expect(dialog.getByLabelText("Fallback model")).toHaveValue("qwen3-vl");
@@ -293,26 +304,28 @@ describe("AI providers", () => {
         Response.json({ ...SEARCH, origin: "database", method: "ai", compared_files: 200 }),
     });
     const card = await findCard("Search method");
-    expect(await card.findByText("Embeddings and AI comparison")).toBeInTheDocument();
+    expect(await card.findByRole("radio", { name: "Embeddings and AI" })).toBeChecked();
     expect(card.getByText(/No embedding model is configured/)).toBeInTheDocument();
     expect(card.getByText(/1,240 files, but the AI model compares only 30/)).toHaveTextContent(
       "Add an embedding model in the configuration file, or increase the number of files.",
     );
-    fireEvent.click(card.getByRole("button", { name: "Edit the search method" }));
-    const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getAllByText("Pros")).toHaveLength(3);
-    expect(dialog.getByRole("radio", { name: "Embeddings only" })).toBeDisabled();
-    expect(dialog.getByText(/up to about 10,500 tokens/)).toBeInTheDocument();
+    expect(card.getAllByText("Pros")).toHaveLength(3);
+    expect(card.getByRole("radio", { name: "Embeddings only" })).toBeDisabled();
+    expect(card.getByText(/up to about 10,500 tokens/)).toBeInTheDocument();
     await expectAccessible();
-    fireEvent.click(dialog.getByRole("radio", { name: "AI comparison only" }));
-    const files = dialog.getByLabelText("Files that the AI model compares for one search");
+    expect(card.queryByRole("button", { name: "Save the search method" })).not.toBeInTheDocument();
+    fireEvent.click(card.getByRole("radio", { name: "AI only" }));
+    const files = card.getByLabelText("Files that the AI model compares for one search");
     fireEvent.change(files, { target: { value: "500" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
-    expect(dialog.getByText("Enter a whole number from 5 to 200.")).toBeInTheDocument();
+    fireEvent.click(card.getByRole("button", { name: "Save the search method" }));
+    expect(card.getByText("Enter a whole number from 5 to 200.")).toBeInTheDocument();
     expect(calls.some((request) => request.method === "PUT")).toBe(false);
     fireEvent.change(files, { target: { value: "200" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
-    expect(await card.findByText("200 files for each search")).toBeInTheDocument();
+    fireEvent.click(card.getByRole("button", { name: "Save the search method" }));
+    expect(
+      await card.findByRole("button", { name: "Use the configuration file" }),
+    ).toBeInTheDocument();
+    expect(files).toHaveValue(200);
     const saved = calls.find((request) => request.method === "PUT");
     expect(await saved?.json()).toEqual({ method: "ai", compared_files: 200 });
   });
@@ -325,15 +338,17 @@ describe("AI providers", () => {
         Response.json({ ...ready, origin: "database", method: "embeddings" }),
     });
     const card = await findCard("Search method");
-    fireEvent.click(await card.findByRole("button", { name: "Edit the search method" }));
-    const dialog = within(await screen.findByRole("dialog"));
+    const comparison = await card.findByRole("radio", { name: "AI only" });
     expect(screen.queryByText(/Search can miss files/)).not.toBeInTheDocument();
-    fireEvent.click(dialog.getByRole("radio", { name: "AI comparison only" }));
-    expect(dialog.getByText(/Select Embeddings and AI comparison, or increase/)).toBeVisible();
-    fireEvent.click(dialog.getByRole("radio", { name: "Embeddings only" }));
-    expect(dialog.queryByLabelText(/Files that the AI model compares/)).not.toBeInTheDocument();
-    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
-    expect(await card.findByText("Embeddings only")).toBeInTheDocument();
+    fireEvent.click(comparison);
+    expect(card.getByText(/Select Embeddings and AI, or increase/)).toBeVisible();
+    fireEvent.click(card.getByRole("radio", { name: "Embeddings only" }));
+    expect(card.queryByLabelText(/Files that the AI model compares/)).not.toBeInTheDocument();
+    fireEvent.click(card.getByRole("button", { name: "Save the search method" }));
+    expect(
+      await card.findByRole("button", { name: "Use the configuration file" }),
+    ).toBeInTheDocument();
+    expect(card.getByRole("radio", { name: "Embeddings only" })).toBeChecked();
     const saved = calls.find((request) => request.method === "PUT");
     expect(await saved?.json()).toEqual({ method: "embeddings", compared_files: 30 });
   });
@@ -345,7 +360,9 @@ describe("AI providers", () => {
     });
     expect(await screen.findByText(/The configuration file locks these settings/)).toBeVisible();
     expect(await screen.findByText("30 files for each search")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^(Edit|Connect)/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^(Edit|Connect|Change|Set up|Add|Save)/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("loads the models of an organization account", async () => {
@@ -353,9 +370,7 @@ describe("AI providers", () => {
       [`POST ${ORG}/ai/vision/models`]: () =>
         Response.json({ models: [{ id: "gpt-new", name: null }] }),
     });
-    const form = within(
-      await screen.findByRole("form", { name: "Organization provider for Image descriptions" }),
-    );
+    const form = await openOverride();
     fireEvent.input(form.getByLabelText("API key"), { target: { value: "org-key" } });
     fireEvent.click(form.getByRole("button", { name: "Load the models" }));
     expect(await form.findByRole("option", { name: "gpt-new" })).toBeInTheDocument();
@@ -371,9 +386,7 @@ describe("AI providers", () => {
     const calls = renderPage("/org-admin/studio/ai", {
       [`PUT ${ORG}/ai/vision`]: () => Response.json(ORG_AI),
     });
-    const form = within(
-      await screen.findByRole("form", { name: "Organization provider for Image descriptions" }),
-    );
+    const form = await openOverride();
     fireEvent.change(form.getByLabelText("Provider"), { target: { value: "ollama" } });
     fireEvent.input(form.getByLabelText("Model"), { target: { value: "qwen3-vl" } });
     fireEvent.change(form.getByLabelText("Address"), { target: { value: LOCAL } });
@@ -403,9 +416,7 @@ describe("AI providers", () => {
     await waitFor(() => {
       expect(calls.some((request) => request.method === "DELETE")).toBe(true);
     });
-    const form = within(
-      screen.getByRole("form", { name: "Organization provider for Image descriptions" }),
-    );
+    const form = await openOverride();
     fireEvent.input(form.getByLabelText("Model"), { target: { value: "x" } });
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(
