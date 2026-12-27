@@ -18,6 +18,12 @@ class ProviderName(StrEnum):
     ANTHROPIC = "anthropic"
     OLLAMA = "ollama"
     VLLM = "vllm"
+    XAI = "xai"
+    META = "meta"
+    MISTRAL = "mistral"
+    DEEPSEEK = "deepseek"
+    OPENROUTER = "openrouter"
+    OTHER = "other"
 
 
 class AiTask(StrEnum):
@@ -30,6 +36,7 @@ class AiTask(StrEnum):
 
 
 ALL_TASKS = frozenset(AiTask)
+CHAT_TASKS = frozenset({AiTask.VISION, AiTask.ASSISTANT})
 COMMON_IMAGE_TYPES = frozenset({"image/jpeg", "image/png", "image/webp", "image/gif"})
 
 
@@ -56,7 +63,7 @@ PROVIDERS: dict[ProviderName, ProviderInfo] = {
         frozenset({"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}),
     ),
     ProviderName.ANTHROPIC: ProviderInfo(
-        frozenset({AiTask.VISION, AiTask.ASSISTANT}),
+        CHAT_TASKS,
         "https://api.anthropic.com/v1",
         True,
         False,
@@ -70,7 +77,46 @@ PROVIDERS: dict[ProviderName, ProviderInfo] = {
         frozenset({"image/jpeg", "image/png"}),
     ),
     ProviderName.VLLM: ProviderInfo(ALL_TASKS, None, False, True, COMMON_IMAGE_TYPES),
+    ProviderName.XAI: ProviderInfo(
+        CHAT_TASKS,
+        "https://api.grok.com/v1",
+        True,
+        False,
+        frozenset({"image/jpeg", "image/png", "image/webp"}),
+    ),
+    ProviderName.META: ProviderInfo(
+        CHAT_TASKS, "https://api.meta.ai/v1", True, False, COMMON_IMAGE_TYPES
+    ),
+    ProviderName.MISTRAL: ProviderInfo(
+        CHAT_TASKS, "https://api.mistral.ai/v1", True, False, COMMON_IMAGE_TYPES
+    ),
+    ProviderName.DEEPSEEK: ProviderInfo(
+        CHAT_TASKS, "https://api.deepseek.com", True, False, COMMON_IMAGE_TYPES
+    ),
+    ProviderName.OPENROUTER: ProviderInfo(
+        CHAT_TASKS | {AiTask.EMBEDDING},
+        "https://openrouter.ai/api/v1",
+        True,
+        False,
+        COMMON_IMAGE_TYPES,
+    ),
+    ProviderName.OTHER: ProviderInfo(ALL_TASKS, None, False, False, COMMON_IMAGE_TYPES),
 }
+
+
+DISPLAY_ORDER = (
+    ProviderName.ANTHROPIC,
+    ProviderName.OPENAI,
+    ProviderName.GEMINI,
+    ProviderName.XAI,
+    ProviderName.META,
+    ProviderName.MISTRAL,
+    ProviderName.DEEPSEEK,
+    ProviderName.OPENROUTER,
+    ProviderName.OLLAMA,
+    ProviderName.VLLM,
+    ProviderName.OTHER,
+)
 
 
 def provider_allowed(mode: AiMode, provider: ProviderName) -> bool:

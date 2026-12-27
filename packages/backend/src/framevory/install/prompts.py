@@ -32,6 +32,11 @@ PROVIDER_LABELS = {
     ProviderName.ANTHROPIC: "Anthropic",
     ProviderName.OLLAMA: "Ollama (self-hosted)",
     ProviderName.VLLM: "vLLM (self-hosted)",
+    ProviderName.XAI: "xAI",
+    ProviderName.META: "Meta",
+    ProviderName.MISTRAL: "Mistral",
+    ProviderName.DEEPSEEK: "DeepSeek",
+    ProviderName.OPENROUTER: "OpenRouter",
 }
 CLOUD_LABELS = {"google_drive": "Google Drive", "microsoft": "OneDrive and SharePoint"}
 CALLBACK_PATH = "/api/v1/connectors/oauth/callback"
