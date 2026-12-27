@@ -15,11 +15,17 @@ from framevory.auth.sessions import IssuedSession, Principal, SessionService
 from framevory.auth.tokens import hash_token, new_token
 from framevory.auth.users import find_user_by_email
 from framevory.common.clock import utcnow
-from framevory.common.errors import AuthenticationError, InvalidInputError, RateLimitedError
+from framevory.common.errors import (
+    AuthenticationError,
+    InvalidInputError,
+    PermissionDeniedError,
+    RateLimitedError,
+)
 from framevory.common.ratelimit import FailureLimiter, limiter_key
 from framevory.config.schema import SecurityConfig
 
 INVALID_CREDENTIALS = "Invalid email or password"
+RECENT_SIGN_IN = timedelta(minutes=10)
 
 
 @dataclass(frozen=True)
@@ -104,20 +110,35 @@ class AuthService:
     ) -> None:
         """Replace the password and revoke every other session of the user."""
         user = await db.get_one(User, principal.user_id)
-        key = limiter_key("password-change", str(user.id))
-        await self._limiter.ensure_allowed({key: self._security.login_failures_per_account})
-        if not await asyncio.to_thread(self._passwords.verify, user.password_hash, current):
-            await self._limiter.register_failure([key])
-            await self._audit.record_now(
-                AuditEntry("auth.password_change", AuditResult.FAILURE, actor_user_id=user.id)
-            )
-            raise AuthenticationError("Current password is wrong", code="invalid_credentials")
+        await self._check_password(user, current, "auth.password_change")
         user.password_hash = await asyncio.to_thread(self._passwords.hash, new)
-        await self._limiter.reset(key)
         await self._sessions.revoke_all(db, user.id, keep_session_id=principal.session_id)
         await self._audit.record(
             db, AuditEntry("auth.password_change", AuditResult.SUCCESS, actor_user_id=user.id)
         )
+
+    async def confirm(self, db: AsyncSession, principal: Principal, password: str) -> None:
+        """Make sure that the person at the browser is the user, before a critical action.
+
+        A user without a password must have a sign-in of the last minutes.
+        """
+        user = await db.get_one(User, principal.user_id)
+        if user.password_hash is not None:
+            await self._check_password(user, password, "auth.confirm")
+        elif user.last_login_at is None or self._clock() - user.last_login_at > RECENT_SIGN_IN:
+            raise PermissionDeniedError("Sign out and sign in again", code="sign_in_again")
+
+    async def _check_password(self, user: User, password: str, action: str) -> None:
+        """Compare the password of a signed-in user under a rate limit."""
+        key = limiter_key("password-change", str(user.id))
+        await self._limiter.ensure_allowed({key: self._security.login_failures_per_account})
+        if not await asyncio.to_thread(self._passwords.verify, user.password_hash, password):
+            await self._limiter.register_failure([key])
+            await self._audit.record_now(
+                AuditEntry(action, AuditResult.FAILURE, actor_user_id=user.id)
+            )
+            raise AuthenticationError("Current password is wrong", code="invalid_credentials")
+        await self._limiter.reset(key)
 
     async def issue_reset(
         self, db: AsyncSession, user_id: UUID, actor_user_id: UUID | None

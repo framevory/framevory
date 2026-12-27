@@ -352,6 +352,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Updates
+         * @description Show the newest version, the update settings and the last updates.
+         */
+        get: operations["read_updates_api_v1_admin_updates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/updates/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Update Settings
+         * @description Turn the check and the automatic updates on or off.
+         */
+        put: operations["set_update_settings_api_v1_admin_updates_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/updates/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Update
+         * @description Start the update to the version that the admin confirmed with a password.
+         */
+        post: operations["start_update_api_v1_admin_updates_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -4435,6 +4495,20 @@ export interface components {
             name: string;
         };
         /**
+         * NewVersionOut
+         * @description The newest version that this server can install.
+         */
+        NewVersionOut: {
+            /** Highlights */
+            highlights: string[];
+            /** Page Url */
+            page_url: string | null;
+            /** Published At */
+            published_at: string | null;
+            /** Version */
+            version: string;
+        };
+        /**
          * OidcLinkStart
          * @description Where to send the browser to link an external account.
          */
@@ -5473,6 +5547,109 @@ export interface components {
          */
         TranscriptStatus: "none" | "silent" | "unavailable" | "pending" | "done" | "failed";
         /**
+         * UpdateRunOut
+         * @description One update; the step is the one that runs, or the one that failed.
+         */
+        UpdateRunOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** From Version */
+            from_version: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Started By */
+            started_by: string | null;
+            state: components["schemas"]["UpdateState"];
+            step: components["schemas"]["UpdateStep"];
+            /** To Version */
+            to_version: string;
+            trigger: components["schemas"]["UpdateTrigger"];
+        };
+        /**
+         * UpdateSettingsIn
+         * @description Whether the server looks for new versions, and when it installs them.
+         */
+        UpdateSettingsIn: {
+            /** Automatic */
+            automatic: boolean;
+            /** Check */
+            check: boolean;
+            /** Hour */
+            hour: number;
+            /** Time Zone */
+            time_zone: string;
+        };
+        /**
+         * UpdateStartIn
+         * @description The version that the admin confirms, with the password of the admin.
+         */
+        UpdateStartIn: {
+            /**
+             * Password
+             * @default
+             */
+            password: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * UpdateState
+         * @description How far an update is.
+         * @enum {string}
+         */
+        UpdateState: "requested" | "running" | "succeeded" | "failed";
+        /**
+         * UpdateStep
+         * @description The step that runs, or the step that failed.
+         * @enum {string}
+         */
+        UpdateStep: "request" | "fetch" | "verify" | "images" | "backup" | "start" | "return" | "interrupted" | "done";
+        /**
+         * UpdateTrigger
+         * @description What started an update.
+         * @enum {string}
+         */
+        UpdateTrigger: "button" | "automatic" | "command";
+        /**
+         * UpdatesOut
+         * @description New versions, the update settings and the last updates of this server.
+         */
+        UpdatesOut: {
+            active: components["schemas"]["UpdateRunOut"] | null;
+            /** Automatic */
+            automatic: boolean;
+            available: components["schemas"]["NewVersionOut"] | null;
+            /** Button */
+            button: boolean;
+            /** Check */
+            check: boolean;
+            /** Check Failed */
+            check_failed: boolean;
+            /** Check Locked */
+            check_locked: boolean;
+            /** Checked At */
+            checked_at: string | null;
+            /** Current Version */
+            current_version: string;
+            failure: components["schemas"]["UpdateRunOut"] | null;
+            /** History */
+            history: components["schemas"]["UpdateRunOut"][];
+            /** Hour */
+            hour: number;
+            /** Needs Password */
+            needs_password: boolean;
+            /** Time Zone */
+            time_zone: string;
+        };
+        /**
          * UploadBucketIn
          * @description An S3 bucket for uploads; omitted keys keep the stored keys of the same bucket.
          */
@@ -6429,6 +6606,92 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    read_updates_api_v1_admin_updates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatesOut"];
+                };
+            };
+        };
+    };
+    set_update_settings_api_v1_admin_updates_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_update_api_v1_admin_updates_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

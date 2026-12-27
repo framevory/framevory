@@ -59,7 +59,7 @@ async def test_search_revision_rolls_back_and_applies_again(
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0019"
+    assert version == "0020"
 
 
 async def test_dashboard_revision_rolls_back_and_applies_again(
@@ -93,7 +93,7 @@ async def test_dashboard_revision_rolls_back_and_applies_again(
     async with owner_engine.connect() as connection:
         assert await connection.run_sync(_schema_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0019"
+    assert version == "0020"
 
 
 async def test_video_revision_rolls_back_and_applies_again(

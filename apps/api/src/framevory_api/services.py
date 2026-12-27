@@ -46,6 +46,9 @@ from framevory.sources.connect import CloudConnectService
 from framevory.sources.service import SourceService
 from framevory.storage.managed import ManagedStore, open_managed_store
 from framevory.system.setup import SetupService
+from framevory.updates.host import button_available
+from framevory.updates.service import UpdateService
+from framevory.updates.settings import UpdateSettingsLoader
 from framevory.uploads.service import UploadService
 from framevory.uploads.storage import UploadStorageService
 from framevory.uploads.stores import UploadStores
@@ -98,6 +101,7 @@ class Services:
     service_tokens: ServiceTokenService
     provisioning: ProvisioningService
     exports: ExportService
+    updates: UpdateService
     stack: AsyncExitStack
 
     @property
@@ -207,5 +211,8 @@ async def open_services(config: FramevoryConfig, secrets: SecretResolver) -> Ser
         service_tokens=ServiceTokenService(audit),
         provisioning=ProvisioningService(invitations, quotas, jobs, audit),
         exports=ExportService(managed, jobs, audit),
+        updates=UpdateService(
+            UpdateSettingsLoader(config.updates), audit, button=button_available()
+        ),
         stack=stack,
     )

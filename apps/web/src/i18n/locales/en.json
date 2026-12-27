@@ -655,7 +655,8 @@
       "organization.export": "Export an organization",
       "organization.purge": "Delete the data of an organization",
       "exports.expire": "Delete old exports",
-      "usage.snapshot": "Measure the used storage"
+      "usage.snapshot": "Measure the used storage",
+      "updates.check": "Look for a new version"
     },
     "states": {
       "pending": "Pending",
