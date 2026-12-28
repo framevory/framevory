@@ -15,7 +15,7 @@ dev = [
     "ruff>=0.11",
     "types-aiobotocore[s3]>=2.23",
     "types-defusedxml>=0.7",
-    "types-pyyaml>=6.0",
+    "types-pyyaml>=6.0.12.20261215",
 ]
 
 [tool.uv]
