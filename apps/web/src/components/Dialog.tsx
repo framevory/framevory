@@ -9,13 +9,22 @@ const FOCUSABLE =
 const PLACEMENTS = {
   center: "items-center justify-center p-4",
   left: "items-stretch justify-start",
+  right: "items-stretch justify-end",
 };
 
 const PANELS = {
   md: "border bg-panel max-h-[90vh] w-full max-w-lg rounded-2xl",
   xl: "border bg-panel max-h-[95vh] w-full max-w-5xl rounded-2xl",
   drawer: "h-full w-72 max-w-[85vw] bg-ground",
+  sheet: "h-full w-full bg-panel sm:max-w-sm sm:border-l",
 };
+
+const PLACEMENT_OF = {
+  md: "center",
+  xl: "center",
+  drawer: "left",
+  sheet: "right",
+} as const;
 
 interface DialogProps {
   title: string;
@@ -74,7 +83,7 @@ export function Dialog({ title, onClose, children, size = "md" }: DialogProps) {
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex bg-black/45 ${size === "drawer" ? PLACEMENTS.left : PLACEMENTS.center}`}
+      className={`fixed inset-0 z-50 flex bg-black/45 ${PLACEMENTS[PLACEMENT_OF[size]]}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) close.current();
       }}

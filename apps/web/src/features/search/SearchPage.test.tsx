@@ -42,11 +42,10 @@ function searchOut(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/** Render a page with a search handler; the assistant and the matching are off by default. */
+/** Render a page with a search handler; the matching is off by default. */
 function renderAt(
   path: string,
   answer: () => Response,
-  assistant = false,
   matches?: () => Response,
   semantic = true,
   admin = false,
@@ -55,16 +54,9 @@ function renderAt(
     "GET /api/v1/me": () => Response.json({ ...USER, is_instance_admin: admin }),
     "GET /api/v1/orgs": () => Response.json([ORGANIZATION]),
     [`GET ${ORG}/search/features`]: () =>
-      Response.json({ semantic, matching: matches !== undefined, assistant }),
+      Response.json({ semantic, matching: matches !== undefined, assistant: false }),
     [`POST ${ORG}/search`]: answer,
     [`POST ${ORG}/search/matches`]: matches ?? (() => problem(409, "ai_not_configured")),
-    [`POST ${ORG}/assistant`]: () =>
-      Response.json({
-        conversation_id: "0190a000-0000-7000-8000-0000000000f1",
-        answer: `I found [asset:${BEACH.id}].`,
-        assets: [BEACH],
-        results: [],
-      }),
     [`GET ${ORG}/assets`]: () => Response.json({ items: [BEACH], next_cursor: null }),
   });
   render(<App history={createMemoryHistory({ initialEntries: [path] })} />);
@@ -177,7 +169,6 @@ describe("search page", () => {
     const calls = renderAt(
       "/app/studio/search?q=platja",
       () => Response.json(searchOut({ hits: [walk], mode: "keyword", query: "platja" })),
-      false,
       () =>
         Response.json({
           matches: [{ hit: beach, percent: 95, reason: "Mostra una platja amb onades." }],
@@ -212,7 +203,6 @@ describe("search page", () => {
     renderAt(
       "/app/studio/search?q=platja",
       () => Response.json(searchOut({ mode: "keyword", query: "platja" })),
-      false,
       () =>
         Response.json({
           matches: [match(1, 80), match(2, 79), match(3, 50)],
@@ -236,7 +226,6 @@ describe("search page", () => {
       renderAt(
         "/app/studio/search?q=platja",
         () => Response.json(searchOut({ mode: "keyword", query: "platja" })),
-        false,
         () => Response.json({ matches: [], compared: [WALK.id], complete: false }),
         false,
         admin,
@@ -255,7 +244,6 @@ describe("search page", () => {
     renderAt(
       "/app/studio/search?q=walk",
       () => Response.json(searchOut({ mode: "keyword", query: "walk" })),
-      false,
       () => problem(503, "ai_unavailable"),
     );
     expect(await screen.findByText(/did not compare your search/)).toBeInTheDocument();
@@ -319,23 +307,5 @@ describe("search page", () => {
     await waitFor(async () => {
       expect((await searchBodies(calls)).at(-1)).toMatchObject({ query: "beach" });
     });
-  });
-
-  it("asks the assistant and links the cited assets", async () => {
-    const calls = renderAt("/app/studio/search", () => Response.json(searchOut()), true);
-    fireEvent.change(await screen.findByLabelText("Question"), {
-      target: { value: "Where is the beach?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-    const links = await screen.findAllByRole("link", { name: "beach.jpg" });
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      `/app/studio/assets/${BEACH.id}`,
-      `/app/studio/assets/${BEACH.id}`,
-    ]);
-    expect(screen.getByText("Where is the beach?")).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Cited assets" })).toBeInTheDocument();
-    const asked = calls.find((request) => request.url.endsWith("/assistant"));
-    expect(await asked?.json()).toEqual({ message: "Where is the beach?" });
-    expect(calls.some((request) => request.url.endsWith("/search"))).toBe(false);
   });
 });

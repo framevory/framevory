@@ -16,7 +16,6 @@ import { AssetTile } from "../library/AssetTile";
 import { FilterChips } from "../library/FilterChips";
 import { type FileParams, moment } from "../library/listing";
 import { SelectableFiles } from "../library/SelectableFiles";
-import { AssistantPanel } from "./AssistantPanel";
 import { rememberOrder } from "./resultOrder";
 import {
   type FilterName,
@@ -28,6 +27,7 @@ import {
   type SearchParams,
   withoutFilter,
 } from "./search";
+import { useSearchFeatures } from "./useSearchFeatures";
 
 const PAGE_SIZE = 48;
 const MATCHES_FRESH_MS = 60_000;
@@ -35,7 +35,7 @@ const ROUTE = "/app/$orgSlug/search";
 
 type Translate = ReturnType<typeof useTranslation>["t"];
 
-/** Search the library with words and filters, with the assistant beside the results. */
+/** Search the library with words and filters. */
 export function SearchPage() {
   const { t } = useTranslation();
   const { orgSlug } = useParams({ from: ROUTE });
@@ -46,7 +46,7 @@ export function SearchPage() {
   return <SearchView organization={organization} params={params} />;
 }
 
-/** The filters, the results and the assistant. */
+/** The filters and the results. */
 function SearchView({
   organization,
   params,
@@ -56,35 +56,23 @@ function SearchView({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate({ from: ROUTE });
-  const features = useQuery({
-    queryKey: ["search-features", organization.id],
-    queryFn: ({ signal }) =>
-      unwrap(
-        api.GET("/api/v1/orgs/{org_id}/search/features", {
-          params: { path: { org_id: organization.id } },
-          signal,
-        }),
-      ),
-  });
+  const features = useSearchFeatures(organization.id);
   const show = (next: SearchParams) => void navigate({ search: next });
   return (
-    <div className="flex flex-1 max-xl:flex-col">
-      <div className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-7">
-        <h1 className="mb-4 text-title text-ink">{t("search.title")}</h1>
-        <div className="space-y-6">
-          <FilterChips params={params} onChange={show} />
-          <Results
-            key={JSON.stringify(params)}
-            organization={organization}
-            params={params}
-            matching={features.data?.matching ?? false}
-            semantic={features.data?.semantic ?? false}
-            onChange={show}
-          />
-        </div>
+    <>
+      <h1 className="mb-4 text-title text-ink">{t("search.title")}</h1>
+      <div className="space-y-6">
+        <FilterChips params={params} onChange={show} />
+        <Results
+          key={JSON.stringify(params)}
+          organization={organization}
+          params={params}
+          matching={features.data?.matching ?? false}
+          semantic={features.data?.semantic ?? false}
+          onChange={show}
+        />
       </div>
-      {features.data?.assistant && <AssistantPanel organization={organization} />}
-    </div>
+    </>
   );
 }
 

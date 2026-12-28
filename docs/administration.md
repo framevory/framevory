@@ -484,8 +484,9 @@ sizes and descriptions of the compared files to the AI provider. The model sees 
 that the member may see. The percentage is an estimate of the model and can be wrong. The
 [search method](#search-method) can turn the comparison off.
 
-When the `assistant` AI task is configured, the **Assistant** panel answers questions about
-the library. It searches with the permissions of the member and cites only files that its
+When the `assistant` AI task is configured, the **Assistant** button beside the search opens
+a panel that answers questions about the library. The panel is closed at first. It keeps the
+conversation while the member uses other pages, until the page is loaded again. It searches with the permissions of the member and cites only files that its
 searches returned and that the member can still see. The assistant sends the question and
 the names, dates and descriptions of matching files to the AI provider. Each member sees
 only their own conversations. **Clear conversation** deletes one. Framevory deletes

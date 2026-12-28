@@ -3,6 +3,7 @@ import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
   ReactNode,
+  Ref,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
@@ -28,6 +29,7 @@ export function buttonClass(variant: Variant = "primary"): string {
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   busy?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 /** Button with consistent styling and a busy state. */

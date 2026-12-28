@@ -1037,6 +1037,7 @@
     }
   },
   "assistant": {
+    "open": "Assistant",
     "title": "Ask about your library",
     "privacy": "The assistant sends your question and the names and descriptions of matching assets to the AI provider of your organization. AI answers can contain errors.",
     "question": "Question",
