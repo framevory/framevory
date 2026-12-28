@@ -1,17 +1,21 @@
 import { useMatches, useNavigate, useParams, useRouter } from "@tanstack/react-router";
+import { MessagesSquare } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { AssistantPanel } from "../features/search/AssistantPanel";
+import { useSearchFeatures } from "../features/search/useSearchFeatures";
+import { useCurrentOrganization } from "../lib/currentOrganization";
 import { useOrganizations, useSession } from "../lib/session";
 import { BottomBar } from "./BottomBar";
 import { Dialog } from "./Dialog";
 import { SettingsMenu } from "./SettingsMenu";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
-import { Alert, Spinner } from "./ui";
+import { Alert, Button, Spinner } from "./ui";
 
-/** Frame of a page: settings have their own menu; a split or a file page sets its own margins. */
-export type PageLayout = "settings" | "split" | "file";
+/** Frame of a page: settings have their own menu; a file page sets its own margins. */
+export type PageLayout = "settings" | "file";
 
 const PADDING = "px-4 py-6 md:px-8 md:py-7";
 
@@ -28,14 +32,17 @@ function SuspendedNotice() {
   );
 }
 
-/** Layout for signed-in pages: skip link, sidebar, top bar, menus and the page. */
+/** Layout for signed-in pages: skip link, sidebar, top bar, menus, the page and the assistant. */
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const main = useRef<HTMLElement>(null);
+  const assistantButton = useRef<HTMLButtonElement>(null);
+  const { organization } = useCurrentOrganization();
+  const hasAssistant = useSearchFeatures(organization?.id).data?.assistant ?? false;
   const layout = useMatches({ select: (matches) => matches.at(-1)?.staticData.layout });
   const inSettings = layout === "settings";
-  const padded = layout === undefined || inSettings;
 
   return (
     <div className="flex min-h-screen bg-panel md:bg-ground">
@@ -53,7 +60,27 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Sidebar inSettings={inSettings} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col bg-panel max-md:pb-20 md:my-2.5 md:mr-2.5 md:rounded-2xl md:border md:border-line">
-        {layout !== "file" && <TopBar search={!inSettings} />}
+        {layout !== "file" && (
+          <TopBar
+            search={!inSettings}
+            assistant={
+              hasAssistant && (
+                <Button
+                  ref={assistantButton}
+                  variant="secondary"
+                  aria-expanded={assistantOpen}
+                  className="aria-expanded:bg-hover"
+                  onClick={() => {
+                    setAssistantOpen(!assistantOpen);
+                  }}
+                >
+                  <MessagesSquare aria-hidden className="size-4" />
+                  <span className="max-md:sr-only">{t("assistant.open")}</span>
+                </Button>
+              )
+            }
+          />
+        )}
         <SuspendedNotice />
         <div className="flex flex-1 max-lg:flex-col">
           {inSettings && <SettingsMenu />}
@@ -61,10 +88,22 @@ export function AppShell({ children }: { children: ReactNode }) {
             id="main-content"
             ref={main}
             tabIndex={-1}
-            className={`flex min-w-0 flex-1 flex-col focus:outline-none ${padded ? PADDING : ""}`}
+            className={`flex min-w-0 flex-1 flex-col focus:outline-none ${layout === "file" ? "" : PADDING}`}
           >
             {inSettings ? <div className="max-w-4xl">{children}</div> : children}
           </main>
+          {organization && hasAssistant && (
+            <AssistantPanel
+              key={organization.id}
+              organization={organization}
+              open={assistantOpen}
+              visible={layout === undefined}
+              onClose={() => {
+                setAssistantOpen(false);
+                assistantButton.current?.focus();
+              }}
+            />
+          )}
         </div>
       </div>
       <BottomBar

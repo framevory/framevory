@@ -24,6 +24,9 @@ This file lists the notable changes of each Framevory release. The format follow
 - An update stops Framevory before it copies the database, so a return to the old version
   loses no changes.
 - An update removes the images of the old version, and keeps the three newest database dumps.
+- The **Assistant** button beside the search opens the assistant on all library pages. The panel
+  keeps the conversation when you open a file or another page. Before, the assistant showed only
+  beside search results.
 
 ### Fixed
 

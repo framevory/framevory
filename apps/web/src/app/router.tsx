@@ -150,7 +150,7 @@ const routes = [
     path: "/app/$orgSlug/search",
     validateSearch: searchParams,
     component: SearchPage,
-    staticData: { audience: "member", layout: "split" },
+    staticData: { audience: "member" },
   }),
   page("/app/$orgSlug/collections", CollectionsPage, "member"),
   page("/app/$orgSlug/collections/$collectionId", CollectionPage, "member"),
