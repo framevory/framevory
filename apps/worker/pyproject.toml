@@ -5,7 +5,7 @@ description = "Framevory background workers."
 license = "AGPL-3.0-only"
 requires-python = ">=3.12"
 dependencies = [
-    "celery[redis]>=5.4",
+    "celery[redis]>=5.7.0",
     "framevory",
 ]
 
