@@ -32,7 +32,8 @@ from integration.support import DEFAULT_PASSWORD, MakeUser, run_jobs, sign_in
 RELEASES = "https://api.github.com/repos/framevory/framevory/releases"
 NEW, NEWER = "8.1.0", "8.2.0"
 SETTINGS = {"check": True, "automatic": False, "hour": 3, "time_zone": "Europe/Madrid"}
-AT_THREE = datetime(2026, 12, 28, 2, 30, tzinfo=UTC)  # 03:30 in Madrid
+# 03:30 in Madrid; the date must be later than the real clock, which the services use.
+AT_THREE = datetime(2100, 1, 15, 2, 30, tzinfo=UTC)
 
 
 def feed(*versions: str) -> list[dict[str, Any]]:
