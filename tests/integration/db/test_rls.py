@@ -18,6 +18,7 @@ from framevory.connectors.models import ConnectorApp
 from framevory.db.context import allow_invitation_lookup, set_request_context
 from framevory.orgs.models import Group, Invitation, Membership, Organization
 from framevory.search.models import StoredSearchSettings
+from framevory.updates.models import LatestRelease, StoredUpdateSettings, UpdateRun
 
 
 @dataclass(frozen=True)
@@ -225,6 +226,30 @@ async def test_only_instance_admins_write_search_settings(
     changed = update(StoredSearchSettings).values(method="embeddings")
     await _write_as(app_engine, changed, user_id=alpha.user_id, tenant_id=alpha.org_id)
     assert await _ids(app_engine, method) == {"ai"}
+
+
+async def test_members_cannot_touch_updates(
+    app_engine: AsyncEngine, tenants: tuple[Tenant, Tenant]
+) -> None:
+    """Only an instance admin and the worker read and write the updates of the server."""
+    alpha, _ = tenants
+    member = {"user_id": alpha.user_id, "tenant_id": alpha.org_id}
+    settings = insert(StoredUpdateSettings).values(
+        id=1, check_enabled=True, automatic=True, hour=3, time_zone="UTC"
+    )
+    release = insert(LatestRelease).values(id=1, checked_at=datetime.now(UTC), version="9.0.0")
+    run = insert(UpdateRun).values(
+        trigger="button", from_version="1.0.0", to_version="9.0.0", state="requested"
+    )
+    for statement in (settings, release, run):
+        with pytest.raises(DBAPIError, match="row-level security"):
+            await _write_as(app_engine, statement, **member)
+    with pytest.raises(DBAPIError, match="row-level security"):
+        await _write_as(app_engine, release, instance_admin=True)
+    for statement in (settings, run):
+        await _write_as(app_engine, statement, instance_admin=True)
+    assert await _ids(app_engine, UpdateRun.to_version, tenant_id=alpha.org_id) == set()
+    assert await _ids(app_engine, UpdateRun.to_version, instance_admin=True) == {"9.0.0"}
 
 
 async def test_reads_use_transaction_local_context(

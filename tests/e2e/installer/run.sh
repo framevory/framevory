@@ -9,6 +9,9 @@ readonly REGISTRY_NAME="fv-e2e-registry"
 readonly REGISTRY="127.0.0.1:5000/framevory"
 readonly WORK="$repo_root/dist/e2e"
 readonly BUNDLES="$WORK/bundles"
+readonly RELEASE_SERVER="http://127.0.0.1:8098"
+readonly SYSTEMD_SYSTEM="ubuntu:24.04"
+readonly SYSTEMD_IMAGE="fv-e2e-systemd"
 readonly BUNDLE_FILES=(framevory-1.0.0.tar.gz framevory-1.1.0.tar.gz framevory-1.2.0.tar.gz framevory-1.3.0.tar.gz)
 
 SYSTEMS=()
@@ -87,7 +90,8 @@ build_bundles() {
     [[ -f "$WORK/keys/$name.pem" ]] || openssl genpkey -algorithm ed25519 -out "$WORK/keys/$name.pem"
   done
   bash "$repo_root/scripts/release-bundle.sh" --version 1.0.0 --registry "$REGISTRY" \
-    --key "$WORK/keys/release.pem" --out "$BUNDLES" --allow-dirty --allow-other-key
+    --key "$WORK/keys/release.pem" --out "$BUNDLES" --source-url "$RELEASE_SERVER" \
+    --allow-dirty --allow-other-key
   derive_bundle 1.1.0 "$WORK/keys/release.pem"
   derive_bundle 1.2.0 "$WORK/keys/release.pem" unhealthy
   derive_bundle 1.3.0 "$WORK/keys/other.pem"
@@ -125,18 +129,31 @@ remove_server() {
   docker volume rm "$1-docker" "$1-containerd" >/dev/null 2>&1 || true
 }
 
+build_systemd_image() {
+  docker build --quiet --tag "$SYSTEMD_IMAGE" - >/dev/null <<EOF
+FROM $SYSTEMD_SYSTEM
+RUN apt-get update && apt-get install -y --no-install-recommends dbus systemd systemd-sysv
+STOPSIGNAL SIGRTMIN+3
+EOF
+}
+
 test_system() {
   local image="$1" name code=0
+  local -a server=("$image" sleep infinity)
   name="fv-e2e-${image//[^a-z0-9]/-}"
   say ""
   say "##### $image"
   remove_server "$name"
+  if [[ "$image" == "$SYSTEMD_SYSTEM" ]]; then
+    build_systemd_image
+    server=(--cgroupns private --tmpfs /run --tmpfs /run/lock "$SYSTEMD_IMAGE" /sbin/init)
+  fi
   # Each server gets a fresh network namespace that it shares with the registry.
   docker restart "$REGISTRY_NAME" >/dev/null
   docker run -d --privileged --name "$name" --network "container:$REGISTRY_NAME" \
     --ulimit nofile=1024:1048576 \
     -v "$name-docker:/var/lib/docker" -v "$name-containerd:/var/lib/containerd" \
-    "$image" sleep infinity >/dev/null
+    "${server[@]}" >/dev/null
   copy_files "$name"
   docker exec "$name" bash /root/e2e/scenario.sh || code=$?
   if [[ "$KEEP" -eq 0 ]]; then

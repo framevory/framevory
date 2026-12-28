@@ -18,7 +18,8 @@ Usage: scripts/release-bundle.sh --version VERSION --registry PREFIX --key KEY [
   --registry PREFIX   Image name prefix, for example ghcr.io/framevory
   --key KEY           Ed25519 private key (PEM) that signs SHA256SUMS
   --out DIR           Output folder (default: dist/release)
-  --source-url URL    Source repository, written to the image labels
+  --source-url URL    Source repository, written to the image labels; 'framevory update'
+                      downloads new versions from its releases
   --source-link URL   Page with the source code of this version, shown in the web app
                       (default: --source-url)
   --allow-dirty       Accept uncommitted changes (tests only)
@@ -152,6 +153,7 @@ main() {
   web="$(push_image web)"
   {
     printf 'FRAMEVORY_VERSION=%s\n' "$version"
+    [[ -z "$source_url" ]] || printf 'FRAMEVORY_RELEASE_URL=%s/releases/download\n' "$source_url"
     printf 'FRAMEVORY_BACKEND_IMAGE=%s\n' "$backend"
     printf 'FRAMEVORY_WEB_IMAGE=%s\n' "$web"
     for name in "${third_party[@]}"; do

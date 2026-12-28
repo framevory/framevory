@@ -43,6 +43,7 @@ from framevory_api.routes import (
     shares,
     sources,
     system,
+    updates,
     upload_storage,
     uploads,
 )
@@ -112,6 +113,7 @@ def create_app(
         shares,
         home,
         system,
+        updates,
     )
     for module in routers:
         app.include_router(module.router, prefix=API_PREFIX)

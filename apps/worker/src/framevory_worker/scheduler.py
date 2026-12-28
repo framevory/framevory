@@ -8,6 +8,7 @@ from collections.abc import Callable
 from celery import Celery
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from framevory.audit.service import AuditLog
 from framevory.config.loader import config_path_from_env, load_config
 from framevory.config.secrets import SecretResolver
 from framevory.config.urls import redis_url
@@ -15,11 +16,15 @@ from framevory.db.context import set_worker_context
 from framevory.db.engine import create_engine, database_url, session_factory
 from framevory.jobs.handlers import maintenance_job
 from framevory.jobs.service import DueJob, JobQueue
+from framevory.updates.agent import UpdateAgent
+from framevory.updates.host import HostFolder
+from framevory.updates.settings import UpdateSettingsLoader
 from framevory_worker.celery_app import RUN_JOB_TASK, create_celery
 
 logger = logging.getLogger("framevory.scheduler")
 
 POLL_SECONDS = 1.0
+UPDATE_SECONDS = 2.0
 RECURRING = (
     ("uploads.cleanup", 15 * 60),
     ("sources.schedule", 5 * 60),
@@ -71,16 +76,34 @@ class Scheduler:
         return len(due)
 
 
+async def follow_updates(agent: UpdateAgent, stop: asyncio.Event) -> None:
+    """Let the update agent act every few seconds until stopped."""
+    while not stop.is_set():
+        try:
+            await agent.tick()
+        except Exception as exc:
+            logger.warning("Update step failed: %s", type(exc).__name__)
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), UPDATE_SECONDS)
+
+
 async def run_forever(stop: asyncio.Event) -> None:
     """Run the scheduler until stopped."""
     config = load_config(config_path_from_env())
     secrets = SecretResolver()
-    engine = create_engine(database_url(config.database, secrets), pool_size=1)
+    engine = create_engine(database_url(config.database, secrets), pool_size=2)
+    factory, jobs = session_factory(engine), JobQueue()
     scheduler = Scheduler(
-        session_factory(engine),
-        JobQueue(),
-        celery_publisher(create_celery(redis_url(config.redis, secrets))),
+        factory, jobs, celery_publisher(create_celery(redis_url(config.redis, secrets)))
     )
+    agent = UpdateAgent(
+        factory,
+        jobs,
+        AuditLog(factory),
+        HostFolder.from_env(),
+        UpdateSettingsLoader(config.updates),
+    )
+    updates = asyncio.create_task(follow_updates(agent, stop))
     try:
         while not stop.is_set():
             try:
@@ -92,6 +115,7 @@ async def run_forever(stop: asyncio.Event) -> None:
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(stop.wait(), POLL_SECONDS)
     finally:
+        await updates
         await engine.dispose()
 
 

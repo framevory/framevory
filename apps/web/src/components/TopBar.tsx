@@ -1,4 +1,5 @@
 import { useMatch, useNavigate } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SearchBox } from "../features/search/SearchBox";
@@ -6,8 +7,8 @@ import { UploadButton } from "../features/uploads/UploadButton";
 import { useCurrentOrganization } from "../lib/currentOrganization";
 import { Logo } from "./Logo";
 
-/** Bar above a page: the search of the library and the upload button. */
-export function TopBar({ search }: { search: boolean }) {
+/** Bar above a page: the search of the library, the assistant and the upload button. */
+export function TopBar({ search, assistant }: { search: boolean; assistant?: ReactNode }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { organization } = useCurrentOrganization();
@@ -33,7 +34,10 @@ export function TopBar({ search }: { search: boolean }) {
               })
             }
           />
-          {organization.role !== "viewer" && <UploadButton orgId={organization.id} />}
+          <div className="flex items-center gap-2 md:ml-auto">
+            {assistant}
+            {organization.role !== "viewer" && <UploadButton orgId={organization.id} />}
+          </div>
         </>
       )}
     </header>

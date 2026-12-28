@@ -27,3 +27,5 @@ ai:
       model: fake-transcription
       base_url: http://fake-ai:8000/v1
       secret_ref: fake_ai_key
+updates:
+  check: false

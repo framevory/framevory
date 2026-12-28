@@ -394,6 +394,15 @@ prepare_backup_folder() {
   fi
 }
 
+offer_update_button() {
+  if [[ -f "$FRAMEVORY_DIR/state/update-button-off" ]]; then
+    say "Update button: off; 'framevory update-button on' turns it on"
+  elif update_button_possible; then
+    prepare_update_button
+    say "Update button: on"
+  fi
+}
+
 check_ports() {
   local bind port
   for bind in "$(env_value FRAMEVORY_HTTP_BIND)" "$(env_value FRAMEVORY_HTTPS_BIND)"; do
@@ -503,6 +512,7 @@ main() {
   step "folders"
   check_folders
   prepare_backup_folder
+  offer_update_button
   step "start"
   start_stack
   step "admin"

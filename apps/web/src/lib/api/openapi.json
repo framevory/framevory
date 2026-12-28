@@ -3906,6 +3906,54 @@
         "title": "NamedRef",
         "type": "object"
       },
+      "NewVersionOut": {
+        "additionalProperties": false,
+        "description": "The newest version that this server can install.",
+        "properties": {
+          "highlights": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Highlights",
+            "type": "array"
+          },
+          "page_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Url"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "highlights",
+          "page_url",
+          "published_at"
+        ],
+        "title": "NewVersionOut",
+        "type": "object"
+      },
       "OidcLinkStart": {
         "additionalProperties": false,
         "description": "Where to send the browser to link an external account.",
@@ -6489,6 +6537,278 @@
         "title": "TranscriptStatus",
         "type": "string"
       },
+      "UpdateRunOut": {
+        "additionalProperties": false,
+        "description": "One update; the step is the one that runs, or the one that failed.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "from_version": {
+            "title": "From Version",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By"
+          },
+          "state": {
+            "$ref": "#/components/schemas/UpdateState"
+          },
+          "step": {
+            "$ref": "#/components/schemas/UpdateStep"
+          },
+          "to_version": {
+            "title": "To Version",
+            "type": "string"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/UpdateTrigger"
+          }
+        },
+        "required": [
+          "id",
+          "trigger",
+          "from_version",
+          "to_version",
+          "state",
+          "step",
+          "started_by",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "UpdateRunOut",
+        "type": "object"
+      },
+      "UpdateSettingsIn": {
+        "additionalProperties": false,
+        "description": "Whether the server looks for new versions, and when it installs them.",
+        "properties": {
+          "automatic": {
+            "title": "Automatic",
+            "type": "boolean"
+          },
+          "check": {
+            "title": "Check",
+            "type": "boolean"
+          },
+          "hour": {
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Hour",
+            "type": "integer"
+          },
+          "time_zone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check",
+          "automatic",
+          "hour",
+          "time_zone"
+        ],
+        "title": "UpdateSettingsIn",
+        "type": "object"
+      },
+      "UpdateStartIn": {
+        "additionalProperties": false,
+        "description": "The version that the admin confirms, with the password of the admin.",
+        "properties": {
+          "password": {
+            "default": "",
+            "maxLength": 1024,
+            "title": "Password",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "UpdateStartIn",
+        "type": "object"
+      },
+      "UpdateState": {
+        "description": "How far an update is.",
+        "enum": [
+          "requested",
+          "running",
+          "succeeded",
+          "failed"
+        ],
+        "title": "UpdateState",
+        "type": "string"
+      },
+      "UpdateStep": {
+        "description": "The step that runs, or the step that failed.",
+        "enum": [
+          "request",
+          "fetch",
+          "verify",
+          "images",
+          "backup",
+          "start",
+          "return",
+          "interrupted",
+          "done"
+        ],
+        "title": "UpdateStep",
+        "type": "string"
+      },
+      "UpdateTrigger": {
+        "description": "What started an update.",
+        "enum": [
+          "button",
+          "automatic",
+          "command"
+        ],
+        "title": "UpdateTrigger",
+        "type": "string"
+      },
+      "UpdatesOut": {
+        "additionalProperties": false,
+        "description": "New versions, the update settings and the last updates of this server.",
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UpdateRunOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "automatic": {
+            "title": "Automatic",
+            "type": "boolean"
+          },
+          "available": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewVersionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "button": {
+            "title": "Button",
+            "type": "boolean"
+          },
+          "check": {
+            "title": "Check",
+            "type": "boolean"
+          },
+          "check_failed": {
+            "title": "Check Failed",
+            "type": "boolean"
+          },
+          "check_locked": {
+            "title": "Check Locked",
+            "type": "boolean"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "current_version": {
+            "title": "Current Version",
+            "type": "string"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UpdateRunOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/UpdateRunOut"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "hour": {
+            "title": "Hour",
+            "type": "integer"
+          },
+          "needs_password": {
+            "title": "Needs Password",
+            "type": "boolean"
+          },
+          "time_zone": {
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_version",
+          "button",
+          "check_locked",
+          "check",
+          "automatic",
+          "hour",
+          "time_zone",
+          "checked_at",
+          "check_failed",
+          "needs_password",
+          "available",
+          "active",
+          "failure",
+          "history"
+        ],
+        "title": "UpdatesOut",
+        "type": "object"
+      },
       "UploadBucketIn": {
         "additionalProperties": false,
         "description": "An S3 bucket for uploads; omitted keys keep the stored keys of the same bucket.",
@@ -7306,7 +7626,7 @@
   },
   "info": {
     "title": "Framevory API",
-    "version": "0.1.0-beta.2"
+    "version": "0.1.0-beta.3"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -8144,6 +8464,112 @@
         "summary": "Set Search Settings",
         "tags": [
           "search"
+        ]
+      }
+    },
+    "/api/v1/admin/updates": {
+      "get": {
+        "description": "Show the newest version, the update settings and the last updates.",
+        "operationId": "read_updates_api_v1_admin_updates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Updates",
+        "tags": [
+          "updates"
+        ]
+      }
+    },
+    "/api/v1/admin/updates/settings": {
+      "put": {
+        "description": "Turn the check and the automatic updates on or off.",
+        "operationId": "set_update_settings_api_v1_admin_updates_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Update Settings",
+        "tags": [
+          "updates"
+        ]
+      }
+    },
+    "/api/v1/admin/updates/start": {
+      "post": {
+        "description": "Start the update to the version that the admin confirmed with a password.",
+        "operationId": "start_update_api_v1_admin_updates_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Update",
+        "tags": [
+          "updates"
         ]
       }
     },

@@ -6,6 +6,51 @@ This file lists the notable changes of each Framevory release. The format follow
 
 ## [Unreleased]
 
+## [0.1.0-beta.3] - 2026-12-28
+
+### Added
+
+- Instance admins update Framevory in the app. The sidebar shows **Upgrade** when a new
+  version exists, and a page shows each step. If the new version does not start, the old
+  version comes back with your data.
+- **Settings > Updates** has an option for automatic updates, off by default. If
+  an automatic update fails, the old version comes back, automatic updates stop until you
+  update by hand, and Home shows a warning.
+- Framevory asks GitHub one time each day for new versions. The request holds no data about
+  the server. A switch or `updates.check: false` turns this off.
+- `framevory update VERSION` downloads a release and installs it. `framevory update-button on`
+  and `off` turn the button of the app on or off.
+
+### Changed
+
+- An update stops Framevory before it copies the database, so a return to the old version
+  loses no changes.
+- An update removes the images of the old version, and keeps the three newest database dumps.
+- The **Assistant** button beside the search opens the assistant on all library pages. The panel
+  keeps the conversation when you open a file or another page. Before, the assistant showed only
+  beside search results.
+
+### Fixed
+
+- `framevory update` puts a test version before its final version, so `0.1.0-beta.3` can
+  update to `0.1.0`.
+- A backup and an update do not run at the same time.
+
+### Upgrade notes
+
+- Update 0.1.0-beta.2 to this version with the bundle and `framevory update`. Then run
+  `sudo framevory update-button on` one time.
+
+### Known limits
+
+- The update button and automatic updates are tested with releases from a test server, not yet
+  with a release on GitHub. The first real test is the update to the version after this one.
+- Only Anthropic, Ollama and OpenRouter had a test with the real service, and only in part.
+  The other AI providers, the Google Drive and Microsoft 365 connectors and OpenID Connect
+  sign-in are not tested with the real services yet. See
+  [provider tests](https://github.com/framevory/framevory/blob/develop/docs/provider-tests.md).
+- An external bucket for uploads is tested only with RustFS, not with other S3 services.
+
 ## [0.1.0-beta.2] - 2026-12-27
 
 ### Added

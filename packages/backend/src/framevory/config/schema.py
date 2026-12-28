@@ -460,6 +460,15 @@ class ConnectorsConfig(StrictModel):
         return self
 
 
+class UpdatesConfig(StrictModel):
+    """Where the instance looks for new versions; the request holds no data about it."""
+
+    check: bool = True
+    releases_url: AnyHttpUrl = AnyHttpUrl(
+        "https://api.github.com/repos/framevory/framevory/releases"
+    )
+
+
 class FramevoryConfig(StrictModel):
     """Complete instance configuration, schema version 1."""
 
@@ -477,3 +486,4 @@ class FramevoryConfig(StrictModel):
     security: SecurityConfig = Field(default_factory=SecurityConfig)
     auth: AuthConfig = Field(default_factory=AuthConfig)
     connectors: ConnectorsConfig = Field(default_factory=ConnectorsConfig)
+    updates: UpdatesConfig = Field(default_factory=UpdatesConfig)

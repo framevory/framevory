@@ -1,8 +1,16 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { collectionOut, mockApi, ORGANIZATION, POLICIES, USER } from "../test/mockApi";
+import {
+  collectionOut,
+  mockApi,
+  ORGANIZATION,
+  POLICIES,
+  updateRunOut,
+  updatesOut,
+  USER,
+} from "../test/mockApi";
 import { expectAccessible } from "../test/axe";
 import { App } from "./App";
 
@@ -12,6 +20,7 @@ interface Data {
   user?: typeof USER;
   policies?: typeof POLICIES;
   collections?: ReturnType<typeof collectionOut>[];
+  updates?: ReturnType<typeof updatesOut>;
 }
 
 /** Render a page of the test organization for a role. */
@@ -21,6 +30,8 @@ function renderShell(path: string, role: string, data: Data = {}) {
     "GET /api/v1/orgs": () => Response.json([{ ...ORGANIZATION, role }]),
     [`GET ${ORG}/policies`]: () => Response.json(data.policies ?? POLICIES),
     [`GET ${ORG}/collections`]: () => Response.json(data.collections ?? []),
+    "GET /api/v1/admin/updates": () =>
+      Response.json(data.updates ?? updatesOut({ available: null })),
   });
   render(<App history={createMemoryHistory({ initialEntries: [path] })} />);
 }
@@ -103,6 +114,34 @@ describe("app shell", () => {
       .map((link) => link.textContent);
     expect(names.slice(0, 3)).toEqual(["Members and groups", "Account", "Appearance"]);
     expect(within(menu).queryByRole("group", { name: "This server" })).not.toBeInTheDocument();
+  });
+
+  it("offers a new version to an instance admin", async () => {
+    const user = { ...USER, is_instance_admin: true };
+    renderShell("/app/studio/collections", "viewer", { user, updates: updatesOut() });
+    const nav = await screen.findByRole("navigation", { name: "Main navigation" });
+    fireEvent.click(await within(nav).findByRole("button", { name: "Upgrade 0.1.0-beta.4" }));
+    expect(screen.getByRole("dialog", { name: "Upgrade Framevory" })).toBeInTheDocument();
+    await expectAccessible();
+  });
+
+  it("links to the page of an update that runs or that needs a command", async () => {
+    const user = { ...USER, is_instance_admin: true };
+    const active = updateRunOut({ state: "running", step: "images" });
+    renderShell("/app/studio/collections", "viewer", { user, updates: updatesOut({ active }) });
+    expect(await screen.findByRole("link", { name: "Upgrade in progress" })).toHaveAttribute(
+      "href",
+      "/upgrade",
+    );
+    cleanup();
+    renderShell("/app/studio/collections", "viewer", {
+      user,
+      updates: updatesOut({ button: false }),
+    });
+    expect(await screen.findByRole("link", { name: "Upgrade 0.1.0-beta.4" })).toHaveAttribute(
+      "href",
+      "/admin/updates",
+    );
   });
 
   it("opens the full menu of a small screen as a dialog that Escape closes", async () => {

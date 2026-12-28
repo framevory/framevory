@@ -47,6 +47,8 @@ import { SearchPage } from "../features/search/SearchPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { SharedPage } from "../features/sharing/SharedPage";
 import { SharePage } from "../features/sharing/SharePage";
+import { UpdatesPage } from "../features/updates/UpdatesPage";
+import { UpgradePage } from "../features/updates/UpgradePage";
 import { UploadsPage } from "../features/uploads/UploadsPage";
 import { HomeRedirect } from "./HomeRedirect";
 
@@ -126,6 +128,7 @@ const routes = [
   page("/invite", InvitePage),
   page("/reset-password", ResetPasswordPage),
   page("/s", SharePage),
+  page("/upgrade", UpgradePage),
   page("/app/$orgSlug", OrgRedirect),
   page("/app/$orgSlug/home", HomePage, "member"),
   createRoute({
@@ -147,7 +150,7 @@ const routes = [
     path: "/app/$orgSlug/search",
     validateSearch: searchParams,
     component: SearchPage,
-    staticData: { audience: "member", layout: "split" },
+    staticData: { audience: "member" },
   }),
   page("/app/$orgSlug/collections", CollectionsPage, "member"),
   page("/app/$orgSlug/collections/$collectionId", CollectionPage, "member"),
@@ -199,6 +202,7 @@ const routes = [
   page("/admin/organizations", AdminOrganizationsPage, "instanceAdmin", "settings"),
   page("/admin/providers", ProvidersPage, "instanceAdmin", "settings"),
   page("/admin/health", AdminHealthPage, "instanceAdmin", "settings"),
+  page("/admin/updates", UpdatesPage, "instanceAdmin", "settings"),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/admin/activity",

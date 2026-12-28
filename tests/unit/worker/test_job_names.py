@@ -19,6 +19,7 @@ def test_each_job_kind_has_a_name_on_the_pages(repo_root: Path) -> None:
         ai=MagicMock(),
         connectors=MagicMock(),
         quotas=MagicMock(),
+        http=MagicMock(),
     )
     texts = json.loads((repo_root / "apps/web/src/i18n/locales/en.json").read_text("utf-8"))
     assert set(texts["jobs"]["kinds"]) == set(build_handlers(context))
