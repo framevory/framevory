@@ -6,6 +6,8 @@ This file lists the notable changes of each Framevory release. The format follow
 
 ## [Unreleased]
 
+## [0.1.0-beta.3] - 2026-12-28
+
 ### Added
 
 - Instance admins update Framevory in the app. The sidebar shows **Upgrade** when a new
@@ -38,6 +40,16 @@ This file lists the notable changes of each Framevory release. The format follow
 
 - Update 0.1.0-beta.2 to this version with the bundle and `framevory update`. Then run
   `sudo framevory update-button on` one time.
+
+### Known limits
+
+- The update button and automatic updates are tested with releases from a test server, not yet
+  with a release on GitHub. The first real test is the update to the version after this one.
+- Only Anthropic, Ollama and OpenRouter had a test with the real service, and only in part.
+  The other AI providers, the Google Drive and Microsoft 365 connectors and OpenID Connect
+  sign-in are not tested with the real services yet. See
+  [provider tests](https://github.com/framevory/framevory/blob/develop/docs/provider-tests.md).
+- An external bucket for uploads is tested only with RustFS, not with other S3 services.
 
 ## [0.1.0-beta.2] - 2026-12-27
 
