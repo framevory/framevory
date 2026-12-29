@@ -7,12 +7,12 @@ dependencies = ["framevory", "framevory-api", "framevory-worker"]
 [dependency-groups]
 dev = [
     "httpx>=0.28",
-    "mypy>=1.15",
+    "mypy>=2.5.0",
     "pillow-heif>=1.9",
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
     "respx>=0.22",
-    "ruff>=0.11",
+    "ruff>=0.17.8",
     "types-aiobotocore[s3]>=2.23",
     "types-defusedxml>=0.7",
     "types-pyyaml>=6.0",
